@@ -70,7 +70,7 @@ The port pins 193 game files by hash that changed in this version. Ten were remo
 
 ## Reproduction
 
-Follow the README tool bootstrap. Run `python scripts/audit.py --all`, `python scripts/reproduce.py`, `python scripts/dependencies.py`, `python scripts/abi_review.py`, `python scripts/services.py`, then `python scripts/smoke.py`. The second compiler audit uses a new directory and checks six normalized outputs; require `verified.json` there. Both checks use read-only checkout mounts. The browser proof asserts all nine ordered grid points from upstream `GenerateRadialGrid` at center (3.5, -2), radius 1. Clang ignores two `__stdcall` annotations on unrelated UI declarations; no Windows ABI compatibility is implied.
+Follow the README setup. Run `python scripts/audit.py --all`, `python scripts/dependencies.py`, `python scripts/abi_review.py`, `python scripts/services.py`, then `python scripts/verify.py --profile viewer --browser chromium`. The audit uses read-only checkout mounts. The browser check asserts all nine ordered grid points from upstream `GenerateRadialGrid` at center (3.5, -2), radius 1. Clang ignores two `__stdcall` annotations on unrelated UI declarations; no Windows ABI compatibility is implied.
 
 At this pin 34/928 Source and 52/60 ThirdParty files passed syntax only. One additional desktop probe passed. Of 989 probes, 775 reported missing `windows.h`, 433 unknown `__forceinline` and 338 disabled `__declspec`. Counts overlap. See `build/reports/diagnostics.json` for callers and exact commands. First reproduction from the port root:
 

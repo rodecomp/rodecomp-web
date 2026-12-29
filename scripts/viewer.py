@@ -2,7 +2,7 @@
 import argparse
 from functools import partial
 import hashlib
-from http.server import ThreadingHTTPServer
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path
 import shutil
@@ -11,14 +11,17 @@ import sys
 import tempfile
 
 from sandbox import ROOT, BUILD, run, snapshot
-from smoke import Handler
 
 PUBLIC = BUILD / 'viewer'
 GRAPHICS = 'upstream/rodecomp-plugins/Plugins/Graphics'
+FIXTURE = 'probe-v1'
 
 
-def bundle(fixture='probe-v1'):
-    destination = PUBLIC if fixture=='probe-v1' else BUILD/'rotation-viewer'
+class Handler(SimpleHTTPRequestHandler):
+    extensions_map = {'.wasm': 'application/wasm', '.js': 'text/javascript'}
+
+
+def bundle():
     before = snapshot()
     import session_headers
     session_headers.generate_text(BUILD/'viewer-text')
@@ -30,8 +33,8 @@ def bundle(fixture='probe-v1'):
     for module in ('codec','ground','world'):
         subprocess.run([sys.executable, f'platform/{module}/generate.py'], cwd=ROOT, check=True)
     subprocess.run([sys.executable,'renderer/CoreBridge/generate.py'],cwd=ROOT,check=True)
-    manifest = json.loads((BUILD / 'fixtures'/fixture/'manifest.json').read_text())
-    if manifest['id']!=fixture: raise ValueError('Fixture identity mismatch')
+    manifest = json.loads((BUILD / 'fixtures'/FIXTURE/'manifest.json').read_text())
+    if manifest['id']!=FIXTURE: raise ValueError('Fixture identity mismatch')
     with tempfile.TemporaryDirectory(dir=BUILD) as temp:
         out = Path(temp) / 'public'
         out.mkdir()
@@ -63,12 +66,12 @@ def bundle(fixture='probe-v1'):
         if snapshot()!=before:
             raise RuntimeError('Source drift during viewer generation')
         old=Path(temp)/'old'
-        if destination.exists():
-            destination.rename(old)
+        if PUBLIC.exists():
+            PUBLIC.rename(old)
         try:
-            out.rename(destination)
+            out.rename(PUBLIC)
         except OSError:
-            if old.exists(): old.rename(destination)
+            if old.exists(): old.rename(PUBLIC)
             raise
         print(info['build'])
 
@@ -76,12 +79,10 @@ def bundle(fixture='probe-v1'):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--serve', action='store_true')
-    parser.add_argument('--fixture', choices=['probe-v1','rotation-v1'],default='probe-v1')
     args = parser.parse_args()
     if args.serve:
-        directory,port=(PUBLIC,8765) if args.fixture=='probe-v1' else (BUILD/'rotation-viewer',8766)
-        with ThreadingHTTPServer(('127.0.0.1',port),partial(Handler,directory=directory)) as server:
-            print(f'http://127.0.0.1:{port}/',flush=True)
+        with ThreadingHTTPServer(('127.0.0.1',8765),partial(Handler,directory=PUBLIC)) as server:
+            print('http://127.0.0.1:8765/',flush=True)
             server.serve_forever()
     else:
-        bundle(args.fixture)
+        bundle()

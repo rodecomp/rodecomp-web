@@ -2,7 +2,7 @@
 
 Static observations at `upstream.lock`: game `625f1374b1e2a22a7460c8d001f51b193223918f`, plugins `90734ce4b24e1d9c74a000b4f7996d688186041b`. Paths below are relative to `upstream/rodecomp`, except `Plugins/` paths relative to `upstream/rodecomp-plugins`. Versions identify local headers, not verified pristine releases or security clearance.
 
-`build/compile_commands.json` has 989 entries, 60 under ThirdParty. Recount from the web root with `jq -r '.[].file | select(startswith("upstream/rodecomp/ThirdParty/")) | split("/")[3]' build/compile_commands.json | sort | uniq -c`. Counts below are scheduled translation units, not successful builds. Include paths and source calls do not prove linkage, runtime reachability or mandatory first-map use. No library is needed by the standalone P0 smoke module. Profile labels below describe candidate consumers; tests are acceptance work, not observed results.
+`build/compile_commands.json` has 989 entries, 60 under ThirdParty. Recount from the web root with `jq -r '.[].file | select(startswith("upstream/rodecomp/ThirdParty/")) | split("/")[3]' build/compile_commands.json | sort | uniq -c`. Counts below are scheduled translation units, not successful builds. Include paths and source calls do not prove linkage, runtime reachability or mandatory first-map use. Profile labels below describe candidate consumers; tests are acceptance work, not observed results.
 
 ## Compiled dependencies
 

@@ -51,11 +51,9 @@ def compile_slice(profile, config, destination, cache_path='build/objects'):
     units = {overlay / name: info['files'][name]['flags'] for name in info['selected']}
     units[Path('web/grid.cpp')] = ['-std=c++20','-fexceptions']
     units[Path('web/contracts.cpp')] = ['-std=c++20','-fexceptions'] + (['-DCLIENT_PROBE'] if profile == 'client' else [])
-    units[Path('web/smoke.c')] = []
     objects, records = [], []
     for unit, flags in units.items():
-        driver = 'emcc' if unit.suffix == '.c' else 'em++'
-        command = [driver, *flags, *compile_options, '-fno-fast-math', '-I'+str(overlay / 'Source'), str(unit)]
+        command = ['em++', *flags, *compile_options, '-fno-fast-math', '-I'+str(overlay / 'Source'), str(unit)]
         deps = subprocess.check_output([*command, '-MM','-MT','unit'], text=True)
         files = [Path(p) for p in shlex.split(deps.replace('\\\n',' '))[1:]]
         hashes = {}
@@ -76,14 +74,14 @@ def compile_slice(profile, config, destination, cache_path='build/objects'):
             partial.replace(obj)
         objects.append(obj)
         records.append(dict(unit=str(unit), key=key, dependencies=hashes, arguments=command, cached=hit))
-    exports = '_square,_grid_coordinate,_backend_probe,_parse_probe,_allocation_probe'
+    exports = '_grid_coordinate,_backend_probe,_parse_probe,_allocation_probe'
     if profile == 'client':
         exports += ',_queue_probe'
     link = ['em++', *map(str,objects), *options, '-fexceptions','--no-entry','-sMODULARIZE=1',
-            '-sENVIRONMENT=worker','-sEXPORT_NAME=createSmoke','-sEXPORTED_FUNCTIONS='+exports,
+            '-sENVIRONMENT=worker','-sEXPORT_NAME=createProbe','-sEXPORTED_FUNCTIONS='+exports,
             '-sEXPORTED_RUNTIME_METHODS=HEAPU8','-sMIN_WEBGL_VERSION=2','-sMAX_WEBGL_VERSION=2',
             '-sERROR_ON_UNDEFINED_SYMBOLS=1','-sALLOW_MEMORY_GROWTH=1','-sMAXIMUM_MEMORY=64MB',
-            '-sINITIAL_MEMORY=16MB','-sABORTING_MALLOC=0','-Wl,-Map='+str(out/'link-map.txt'),'-o',str(out/'smoke.js')]
+            '-sINITIAL_MEMORY=16MB','-sABORTING_MALLOC=0','-Wl,-Map='+str(out/'link-map.txt'),'-o',str(out/'probe.js')]
     subprocess.run(link, check=True)
     save(out/'build.json', dict(profile=profile, config=config, image=IMAGE, inputs=info['inputs'],
          policy=info['policy'], objects=records, link=link))

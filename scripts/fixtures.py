@@ -44,16 +44,15 @@ def terrain():
         binary('4fi', 0, 0, 0, 0, int(i == 36)) for i in range(64))
 
 
-def model(animated=False):
-    header = binary('4sBBiiB16xi40s40si', b'GRSM', 1, 4, 1600 if animated else 0, 1, 255, 1, b'corners.bmp', b'root', 1)
+def model():
+    header = binary('4sBBiiB16xi40s40si', b'GRSM', 1, 4, 0, 1, 255, 1, b'corners.bmp', b'root', 1)
     node = binary('40s40sii', b'root', b'', 1, 0)
     transform = binary('22f', 1,0,0, 0,1,0, 0,0,1, 0,0,0, 0,0,0, 0, 0,1,0, 1,1,1)
     vertices = binary('i9f', 3, -2,0,0, 2,0,0, 0,-5,0)
     uv = binary('i', 3) + b''.join(binary('Iff', 0xffffffff, u, v) for u,v in [(0,1),(1,1),(.5,0)])
     face = binary('i8H2i', 1, 0,1,2, 0,1,2, 0,0, 1, 1)
-    keys = [(0,0,0,0,1),(800,0,0,1,0),(1600,0,0,0,-1)] if animated else []
-    track = binary('i',len(keys)) + b''.join(binary('i4f',*key) for key in keys)
-    return header + node + transform + vertices + uv + face + track + binary('i',0)
+    # No rotation keys and no volume boxes.
+    return header + node + transform + vertices + uv + face + binary('2i', 0, 0)
 
 
 def bitmap():
@@ -105,10 +104,11 @@ def audio():
     return stream.getvalue()
 
 
-def generate(identifier, animated):
+def main():
+    identifier = 'probe-v1'
     root = BUILD / 'fixtures' / identifier
     sprite, action = actor()
-    files = {'probe.rsw':world(), 'probe.gat':terrain(), 'probe.gnd':ground(), 'model/marker.rsm':model(animated),
+    files = {'probe.rsw':world(), 'probe.gat':terrain(), 'probe.gnd':ground(), 'model/marker.rsm':model(),
              'texture/corners.bmp':bitmap(), 'texture/backside.bmp':bitmap(), 'sprite/probe.spr':sprite,
              'sprite/probe.act':action, 'probe.ttf':font(), 'probe.wav':audio()}
     for name, data in files.items():
@@ -121,10 +121,6 @@ def generate(identifier, animated):
     (root / 'manifest.json').write_text(json.dumps(manifest, indent=2, sort_keys=True)+'\n', encoding='utf-8')
     print(root)
 
-
-def main():
-    generate('probe-v1',False)
-    generate('rotation-v1',True)
 
 if __name__ == '__main__':
     main()
