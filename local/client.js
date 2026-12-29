@@ -1,5 +1,5 @@
 // Classic worker: the linked client is a script, its host services are modules.
-importScripts('/local.js');
+importScripts('/modes.js');
 
 const phases=[];
 let client, running=false, busy=false, stopped=false, leftButton=false, steps=0, stepTime=0;
@@ -34,8 +34,9 @@ function sendPictures(canvas) {
 
 // canvas: the page's own, or null to send pictures instead.
 // folder: the files the player selected, or null to read them from the content server.
+// ports: the phase behind each port the game server names, such as {6121:'character',5121:'map'}.
 // plugins: the page's plugin choices, such as {'ActorLookup.Verify':1} or {ActorLookup:0}.
-async function start({canvas,size,content,folder,windowState,plugins}) {
+async function start({canvas,size,content,folder,windowState,plugins,ports}) {
     enter('capabilities');
     const probe=new OffscreenCanvas(1,1).getContext('webgl2');
     if (!probe) throw new Error('WebGL 2 is not available in this browser');
@@ -46,7 +47,7 @@ async function start({canvas,size,content,folder,windowState,plugins}) {
         await Promise.all(['files','stream','text','media','window-settings'].map(name => import(`/${name}.js`)));
     const files=folder ? await (await import('/folder.js')).openFolder(folder,JSON.parse(new TextDecoder().decode(fetchSync('/replaced.json'))))
         : openServer(content);
-    const fonts=await createText([fetchSync(content+'/font')]);
+    const fonts=await createText([fetchSync('/font')]);
     const decoders=new Map([[949,'euc-kr'],[65001,'utf-8'],[1252,'windows-1252'],[0,'windows-1252']]
         .map(([page,name]) => [page,new TextDecoder(name)]));
     const sound=createSound(message => post('sound',{message}));
@@ -73,12 +74,15 @@ async function start({canvas,size,content,folder,windowState,plugins}) {
             return fonts.layout(decoder.decode(bytes),style);
         },
         uiSettings:windowSettings(windowState,raw => post('windowState',{raw})),
-        // The controller maps each destination to a fixed loopback port, whatever its name.
+        // The server knows the real addresses. The page only says which phase comes next.
         takeGameRoute(address,port,override) {
-            // The account server's port field is unset; its address text names the port.
+            // The account server's port field is unset; its built-in address text names port 6900.
             const wanted=Number(override.split(':')[1]) || port;
-            const phase={6900:'login',6121:'character',5121:'map'}[wanted];
-            if (!phase) return '';
+            const phase=wanted===6900 ? 'login' : ports[wanted];
+            if (!phase) {
+                post('log',{text:`The game server named port ${wanted}, which is not in server.json`});
+                return '';
+            }
             try { return new TextDecoder().decode(fetchSync('/route/'+phase)); }
             catch { return ''; }
         },

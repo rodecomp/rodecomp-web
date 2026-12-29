@@ -5,8 +5,10 @@ Results of 2026-12-29 on the owner's Windows machine, for game `625f137` and plu
 | Build | ID |
 |---|---|
 | Offline viewer | `70656aa3f00c9c1b`, WASM SHA-256 `e4d20a1e350a9c7f7dbc6bb86109095cc805f91adf6d4791d2fc207a2122fb94` |
-| Release client | WASM SHA-256 starting with `2007d99845cdfd13` |
-| Local test client | WASM SHA-256 starting with `1937577d53a04ae8` |
+| Earlier release client | WASM SHA-256 starting with `2007d99845cdfd13` |
+| Earlier local test client | WASM SHA-256 starting with `1937577d53a04ae8` |
+
+The two client builds have since been merged into one, which has its own section below.
 
 The contract records are in `build/evidence/<viewer WASM SHA-256>/`. Each one names the pins, the commands and the hash of its log. Console output is in `build/gates/`. Both folders stay out of git.
 
@@ -36,11 +38,15 @@ The contract records are in `build/evidence/<viewer WASM SHA-256>/`. Each one na
 | 95th percentile frame interval, last sample | 20.3 ms | 33.3 ms |
 | WASM heap | 16,973,824 bytes | 33,554,432 bytes |
 
-Heap and texture count did not change over the five loads. These limits apply to the viewer only; none has been agreed for the full client.
+Heap and texture count did not change over the five loads. These limits apply to the viewer only; those for the full client are in [operations](operations.md).
 
 ## Full client startup
 
-One run per browser with KRo data, from the start of the worker to the login screen, headless on the same machine: 17.3 seconds in Firefox 155 and 15.1 seconds in Chromium 153. Loading the English item table took about 5.8 and 5.0 seconds of that. No limit has been agreed.
+One run per browser with KRo data, from the start of the worker to the login screen, headless on the same machine: 17.3 seconds in Firefox 155 and 15.1 seconds in Chromium 153. Loading the English item table took about 5.8 and 5.0 seconds of that. The agreed limit is 20 seconds.
+
+## Installed copy
+
+On 2026-12-29 `install.py` made a copy of the merged client, and its questions set the game server, page address, port and plugins. The page and the game server were both reached through the machine's network address, with a self-made certificate. OptimizeSwitch and ActorLookup were on. Firefox 155 and Chromium 153, both headless, passed login, chat, a skill, map changes, character selection and exit, at 74.7 and 3.4 frames per second; Chromium drew in software. Wrong addresses, ports and plugin names were refused without changing the settings. A public address, a trusted certificate, a reverse proxy and an installation on Linux were not tested.
 
 ## Not covered
 

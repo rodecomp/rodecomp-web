@@ -41,7 +41,7 @@ GATES={
                 *) finish; em++ "$@" ;;
             esac
         }
-        for unit in client_modes mode_windows mode_login mode_game mode_session mode_connection mode_send mode_providers mode_granny mode_guards mode_guards_local mode_launch mode_pump mode_sound mode_fade mode_replay mode_skills mode_resources; do
+        for unit in client_modes mode_windows mode_login mode_game mode_session mode_connection mode_send mode_providers mode_granny mode_guards mode_launch mode_pump mode_sound mode_fade mode_replay mode_skills mode_resources; do
             mode_compile -Iplatform -Ibuild/gateway -c platform/$unit.cpp -o build/modes/$unit.o
         done
         mode_compile -c platform/granny/codec.cpp -o build/modes/granny_codec.o

@@ -1,0 +1,171 @@
+"""Install the web game for your own server, or change an installed copy.
+
+    python install.py [folder]
+
+Asks for the game server's address, the page's address and the plugins, then writes a folder that
+runs by itself. Run it again on that folder, or run the copy inside it, to change the answers.
+From the source checkout it also replaces the game files, so plugin updates arrive the same way;
+--build compiles them first, which needs Docker. --yes keeps every answer that has no option.
+"""
+import argparse
+import json
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+from urllib.parse import urlsplit
+import venv
+
+ROOT=Path(__file__).resolve().parent
+SOURCE=(ROOT/'scripts/link_modes.py').is_file()
+PLUGINS='build/modes/plugins/manifests.json'
+PACKAGES=('websockets==13.1','cryptography==50.0.2')
+# Its own modules are imported only after its packages are installed, so these repeat local/serve.py.
+FILES=('install.py','local/serve.py','local/index.html','local/shell.js','local/client.js','local/files.js','local/choose.js',
+       'local/folder.js','local/replaced.json','gateway/stream.py','gateway/worker.mjs','platform/text/text.js',
+       'platform/media/media.js','platform/input/window-settings.js','platform/granny/LICENSE.txt',
+       'build/modes/modes.js','build/modes/modes.wasm','build/modes/archive.mjs',PLUGINS)
+
+
+def ask(question,default,check=str,given=None,quiet=False):
+    """The option's value, or the answer to the question. Enter keeps the default."""
+    if given is not None or quiet: return check(str(default if given is None else given))
+    while True:
+        answer=input(f'{question} [{default}]: ').strip()
+        try: return check(answer or str(default))
+        except ValueError as error: print(f'  {error}')
+
+
+def port(text):
+    if not text.isdigit() or not 1<=int(text)<=65535: raise ValueError('Enter a port from 1 to 65535.')
+    return int(text)
+
+
+def host(text):
+    if not text or any(c in text for c in '/: @'): raise ValueError('Enter a name or IP address only, such as ro.example.com.')
+    return text
+
+
+def yes(text):
+    if text.lower() not in ('y','yes','n','no'): raise ValueError('Enter y or n.')
+    return text.lower().startswith('y')
+
+
+def address(text):
+    if text=='local': return ''
+    parts=urlsplit(text if '//' in text else 'https://'+text)
+    if parts.scheme!='https' or not parts.hostname or parts.path.strip('/') or parts.query or parts.username:
+        raise ValueError('Enter a name such as play.example.com, or local.')
+    parts.port # Raises ValueError when invalid.
+    return 'https://'+parts.netloc.lower().removesuffix(':443')
+
+
+def existing(text):
+    if not text: raise ValueError('Enter the path of the file.')
+    path=Path(text).expanduser().resolve()
+    if not path.is_file(): raise ValueError(f'{path} does not exist.')
+    return str(path)
+
+
+def build():
+    subprocess.run([sys.executable,'-m','pip','install','-r','adapters/parser-requirements.txt','fonttools==4.67.0'],cwd=ROOT,check=True)
+    for script in ('checkout','fixtures','viewer','link_modes'):
+        print(f'Building: {script}',flush=True)
+        subprocess.run([sys.executable,'-B',f'scripts/{script}.py'],cwd=ROOT,check=True)
+
+
+def configure(config,options):
+    game,page,quiet=config.setdefault('game',{}),config.setdefault('page',{}),options.yes
+    print('\nGame server (rAthena with packet version 20260219)')
+    game['host']=ask('Address of the game server',game.get('host','127.0.0.1'),host,options.server,quiet)
+    for phase,default in (('login',6900),('character',6121),('map',5121)):
+        game[phase]=ask(f'Port of the {phase} server',game.get(phase,default),port,getattr(options,phase),quiet)
+    # The client tells its connections apart by port, and always asks for its login server on 6900.
+    if game['character']==game['map'] or 6900 in (game['character'],game['map']):
+        raise ValueError('The character and map servers need two different ports, and neither may be 6900.')
+
+    print('\nWeb page. "local" opens it on this computer only.')
+    before=page.get('address','')
+    page['address']=ask("Address players open, such as play.example.com",before or 'local',address,options.address,quiet)
+    if not page['address']: page.update(listen='127.0.0.1',port=page.get('port',8443) if not before else 8443,proxy=False,certificate='',key='')
+    else:
+        given='proxy' if options.proxy else 'files' if options.certificate else 'none' if options.self_signed else None
+        kind='proxy' if page.get('proxy') else 'files' if page.get('certificate') or not before else 'none'
+        def certificate(text):
+            if text not in ('files','proxy','none'): raise ValueError('Enter files, proxy or none.')
+            return text
+        print('Players need HTTPS: "files" uses your certificate, "proxy" means nginx or similar provides it,\n'
+              '"none" makes a certificate that every browser warns about.')
+        kind=ask('Certificate',kind,certificate,given,quiet)
+        page['proxy']=kind=='proxy'
+        for name in ('certificate','key'):
+            page[name]=ask(f'PEM file with the {name}',page.get(name,''),existing,getattr(options,name),quiet) if kind=='files' else ''
+        page['listen']='127.0.0.1' if kind=='proxy' else '0.0.0.0'
+        default=page['port'] if before==page['address'] else 8080 if kind=='proxy' else urlsplit(page['address']).port or 443
+        page['port']=ask('Port this server listens on',default,port,options.port,quiet)
+    if not page['address'] and options.port: page['port']=port(str(options.port))
+
+    available,_=json.loads((ROOT/PLUGINS).read_text(encoding='utf-8'))
+    chosen=config.get('plugins',{})
+    print('\nPlugins')
+    config['plugins']={}
+    for name,manifest in available.items():
+        given=None if options.plugins is None else 'y' if name in options.plugins else 'n'
+        if given is None and not quiet: print(f"{name} {manifest['version']}: {manifest['description']}")
+        config['plugins'][name]=ask(f'Turn on {name}?','y' if chosen.get(name) else 'n',yes,given,quiet)
+    if options.plugins and (unknown:=set(options.plugins)-set(available)): raise SystemExit(f'Not in this build: {sorted(unknown)}')
+    if options.font: config['font']=existing(options.font)
+    return config
+
+
+def main():
+    parser=argparse.ArgumentParser(description=__doc__,formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument('folder',nargs='?',type=Path,help='where the web game is or will be installed')
+    parser.add_argument('--yes',action='store_true',help='ask nothing')
+    parser.add_argument('--server',help='address of the game server')
+    for phase in ('login','character','map'): parser.add_argument(f'--{phase}',type=int,metavar='PORT',help=f'port of the {phase} server')
+    parser.add_argument('--address',help='address players open, or local')
+    parser.add_argument('--port',type=int,help='port the page is served on')
+    kind=parser.add_mutually_exclusive_group()
+    kind.add_argument('--proxy',action='store_true',help='a web server in front provides HTTPS')
+    kind.add_argument('--self-signed',action='store_true',help='make a certificate that browsers warn about')
+    kind.add_argument('--certificate',help='PEM file with the certificate chain; needs --key')
+    parser.add_argument('--key',help='PEM file with the private key')
+    parser.add_argument('--plugins',nargs='*',metavar='NAME',help='plugins to turn on; the others are turned off')
+    parser.add_argument('--font',help='TrueType font with Korean characters, sent to every player')
+    parser.add_argument('--build',action='store_true',help='compile the game and plugins first')
+    options=parser.parse_args()
+    if options.build and not SOURCE: parser.error('--build needs the source checkout')
+    folder=options.folder or (Path(ask('Install folder',ROOT/'build/web-game',quiet=options.yes)) if SOURCE else ROOT)
+    folder=folder.expanduser().resolve()
+    if folder==ROOT and SOURCE: parser.error('choose a folder other than the source checkout')
+    if options.build: build()
+    if missing:=[name for name in FILES if not (ROOT/name).is_file()]:
+        raise SystemExit(f"Missing: {', '.join(missing)}. Run python install.py --build first.")
+
+    settings=folder/'server.json'
+    if folder.exists() and any(folder.iterdir()) and not settings.is_file():
+        raise SystemExit(f'{folder} is not empty and holds no web game.')
+    config=configure(json.loads(settings.read_text(encoding='utf-8')) if settings.is_file() else {},options)
+
+    if folder!=ROOT:
+        for name in FILES:
+            (folder/name).parent.mkdir(parents=True,exist_ok=True)
+            shutil.copyfile(ROOT/name,folder/name)
+    windows=sys.platform=='win32'
+    python=folder/('.venv/Scripts/python.exe' if windows else '.venv/bin/python')
+    if not python.is_file(): venv.create(folder/'.venv',with_pip=True)
+    subprocess.run([python,'-m','pip','install','--quiet','--disable-pip-version-check',*PACKAGES],check=True)
+    if windows: (folder/'start.bat').write_text('@"%~dp0.venv\\Scripts\\python.exe" "%~dp0local\\serve.py" %*\n@pause\n',encoding='utf-8')
+    else:
+        (folder/'start.sh').write_text('#!/bin/sh\ncd "$(dirname "$0")" && exec .venv/bin/python local/serve.py "$@"\n',encoding='utf-8')
+        (folder/'start.sh').chmod(0o755)
+    settings.write_text(json.dumps(config,indent=2)+'\n',encoding='utf-8')
+    print(f"\nInstalled in {folder}\nStart it with {'start.bat' if windows else './start.sh'}. Restart it after every change.")
+
+
+if __name__=='__main__':
+    if sys.version_info<(3,11): raise SystemExit('Python 3.11 or newer is needed.')
+    try: main()
+    except (KeyboardInterrupt,EOFError): raise SystemExit('\nNothing was changed.')
+    except ValueError as error: raise SystemExit(str(error))

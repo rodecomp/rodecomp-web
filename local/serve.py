@@ -1,185 +1,130 @@
-"""Serve the operator-approved test client to this machine and connect it to the local server.
+"""Serve the web game and connect its players to the game server.
 
-    python local/serve.py [--content <client folder>]
+    python local/serve.py
 
-Everything listens on 127.0.0.1. The page can only reach the fixed loopback game ports below,
-through the gateway. Without --content the page asks for the client folder and reads it itself;
-with it, this server reads the files in place and sends each one when the game opens it.
+server.json, written by install.py, names the game server, the page's address and the plugins that
+are on. Without it the page is https://127.0.0.1:8443 and the game server runs on this machine.
+Players select their own client folder in the page; its files are never sent here. --content is for
+tests on this machine: the server then reads the folder in place.
 """
 import argparse
 import asyncio
 import base64
 from contextlib import asynccontextmanager
+from copy import deepcopy
+from datetime import datetime, timedelta, timezone
+import gzip
 import hashlib
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from html import escape
+import ipaddress
 import json
 import os
 from pathlib import Path
 import ssl
-import struct
-import subprocess
 import sys
 import tempfile
 import threading
-import tomllib
-from urllib.parse import unquote
-import zlib
+from urllib.parse import urlsplit
 
+from cryptography import x509
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import ec
 from websockets.datastructures import Headers
 from websockets.http11 import Response
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
 from gateway.stream import COOKIE, HOST, Gateway, Route
-from local.archive import SEALED, archive_keys, extract
 
-PORTS={'login':6900,'character':6121,'map':5121}
+CONFIG=ROOT/'server.json'
+# page.address is empty for a page on this machine only. page.proxy means that a web server in front
+# provides HTTPS. Without a proxy or certificate files, a certificate is made at every start.
+DEFAULT={'game':{'host':HOST,'login':6900,'character':6121,'map':5121},
+         'page':{'address':'','listen':HOST,'port':8443,'proxy':False,'certificate':'','key':''},
+         'plugins':{},'font':''}
 SESSION=12*3600
-PAGES={'/':('local/index.html','text/html; charset=utf-8'),
-       '/shell.js':('local/shell.js','text/javascript'),
+PLAYERS=1000
+# A slow connection needs this long to download the client.
+DOWNLOAD=300
+PAGES={'/shell.js':('local/shell.js','text/javascript'),
        '/client.js':('local/client.js','text/javascript'),
        '/files.js':('local/files.js','text/javascript'),
        '/choose.js':('local/choose.js','text/javascript'),
        '/folder.js':('local/folder.js','text/javascript'),
        '/replaced.json':('local/replaced.json','application/json'),
        '/archive.mjs':('build/modes/archive.mjs','text/javascript'),
-       '/local.js':('build/modes/local.js','text/javascript'),
-       '/local.wasm':('build/modes/local.wasm','application/wasm'),
+       '/modes.js':('build/modes/modes.js','text/javascript'),
+       '/modes.wasm':('build/modes/modes.wasm','application/wasm'),
        '/stream.js':('gateway/worker.mjs','text/javascript'),
        '/text.js':('platform/text/text.js','text/javascript'),
        '/media.js':('platform/media/media.js','text/javascript'),
        '/window-settings.js':('platform/input/window-settings.js','text/javascript')}
-FOLDERS=('System','SystemEN','AI','data','BGM')
-# The desktop CustomPaths plugin's settings, and the client files each one replaces.
-REPLACED=json.loads((ROOT/'local/replaced.json').read_text(encoding='utf-8'))
+INDEX='local/index.html'
+# The plugins linked into the client.
+PLUGINS='build/modes/plugins/manifests.json'
 
 
-def decode(name):
-    """The client's own rule: CP949, else one character per byte."""
-    try: return name.decode('cp949')
-    except UnicodeDecodeError: return name.decode('latin-1')
+def load_config(path=CONFIG):
+    """The defaults, with the file's values over them."""
+    config=deepcopy(DEFAULT)
+    if path.is_file():
+        for key,value in json.loads(path.read_text(encoding='utf-8')).items():
+            if key not in config: raise ValueError(f'{path.name}: unknown setting {key}')
+            if isinstance(value,dict): config[key].update(value)
+            else: config[key]=value
+    return config
 
 
-def plugin(folder,name):
-    """A desktop plugin's manifest, or None when the client folder does not use it."""
-    path,disabled=folder/'plugins'/f'{name}.toml',folder/'plugins/disabled.txt'
-    if not path.is_file() or disabled.is_file() and name in disabled.read_text(encoding='utf-8').split(): return None
-    return tomllib.loads(path.read_text(encoding='utf-8'))
-
-
-class Content:
-    """Archive entries and loose files, by lower-case path. Later archives win.
-
-    The client reads archives first. File choices the desktop plugins make are applied here.
-    local/folder.js applies the same rules in the page. No folder means no files."""
-    def __init__(self,folder):
-        self.archive,self.loose={},{}
-        if folder is None: return
-        order=[]
-        for line in (folder/'DATA.INI').read_text(encoding='latin-1').splitlines():
-            number,_,name=line.partition('=')
-            if name.strip() and number.strip().isdigit(): order.append((int(number),folder/name.strip()))
-        for _,path in sorted(order,reverse=True): self.index(path)
-        for name in FOLDERS:
-            for path in (folder/name).rglob('*'):
-                if path.is_file(): self.loose[path.relative_to(folder).as_posix().lower()]=path
-        if plugin(folder,'ReadDataFolderFirst') is not None:
-            for name in self.loose: self.archive.pop(name,None)
-        for setting,options in (plugin(folder,'CustomPaths') or {}).get('settings',{}).items():
-            wanted=options.get('value','').replace('\\','/').lower()
-            if not wanted or setting not in REPLACED: continue
-            # Script names have no extension.
-            source=next((self.loose[name] for name in (wanted,wanted+'.lub',wanted+'.lua') if name in self.loose),None)
-            if source is None: raise ValueError(f'CustomPaths {setting}: {wanted} is missing')
-            for name in REPLACED[setting]:
-                self.archive.pop(name,None)
-                self.loose[name]=source
-
-    def index(self,path):
-        with path.open('rb') as file:
-            header=file.read(46)
-            offset,count,version=struct.unpack('<QII',header[30:])
-            if header[:14]!=b'Event Horizon\0' or version!=0x300: raise ValueError(f'{path.name}: unsupported archive')
-            file.seek(46+offset)
-            extra,packed,size=struct.unpack('<3I',file.read(12))
-            table=zlib.decompress(file.read(packed))
-            keys=archive_keys(file.read(extra))
-        if len(table)!=size: raise ValueError(f'{path.name}: damaged index')
-        at=0
-        for _ in range(count):
-            end=table.index(0,at)
-            stored,aligned,decoded,flags,start=struct.unpack_from('<IIIBQ',table,end+1)
-            # Folder records have neither flag and no data.
-            if flags&(1|SEALED) or not flags and decoded:
-                raw=table[at:end]
-                self.archive[decode(raw).replace('\\','/').lower()]=(path,46+start,stored,decoded,aligned,flags,raw,keys)
-            at=end+22
-
-    def listing(self):
-        return json.dumps({'archive':[[name,entry[3]] for name,entry in self.archive.items()],
-                           'loose':[[name,path.stat().st_size] for name,path in self.loose.items()]}).encode()
-
-    def read(self,root,name):
-        if root=='loose': return self.loose[name].read_bytes()
-        path,offset,stored,decoded,aligned,flags,raw,keys=self.archive[name]
-        if not decoded: return b''
-        with path.open('rb') as file:
-            file.seek(offset)
-            # Only encrypted entries need their padding.
-            data=file.read(aligned if flags&~1 else stored)
-        data=extract(data,raw,flags,stored,keys)
-        if len(data)!=decoded: raise ValueError(f'{name}: damaged entry')
-        return data
-
-
-def content_server(content,origin,font):
-    listing=content.listing()
-
-    class Handler(BaseHTTPRequestHandler):
-        protocol_version='HTTP/1.1'
-        def log_message(self,*args): pass
-
-        def do_GET(self):
-            status,body=200,b''
-            if self.headers.get('Host')!=f'{HOST}:{self.server.server_port}' or self.headers.get('Origin')!=origin(): status=403
-            elif self.path=='/index': body=listing
-            elif self.path=='/font': body=font.read_bytes()
-            else:
-                root,_,name=self.path[1:].partition('/')
-                try: body=content.read(root,unquote(name))
-                except (KeyError,OSError): status=404
-                except (ValueError,zlib.error) as error:
-                    print(error,file=sys.stderr)
-                    status=500
-            self.send_response(status)
-            self.send_header('Content-Length',str(len(body)))
-            self.send_header('Content-Type','application/octet-stream')
-            self.send_header('Cache-Control','no-store')
-            if status!=403: self.send_header('Access-Control-Allow-Origin',origin())
-            self.end_headers()
-            self.wfile.write(body)
-    return ThreadingHTTPServer((HOST,0),Handler)
-
-
-def certificate(folder):
+def certificate(name,folder):
     """A key for this run only. Returns its TLS context and the pin a test browser can trust."""
-    key,cert=folder/'key.pem',folder/'cert.pem'
-    subprocess.run(['openssl','req','-newkey','rsa:2048','-nodes','-x509','-days','7','-subj','/CN=localhost',
-                    '-addext',f'subjectAltName=IP:{HOST}','-keyout',key,'-out',cert],check=True,capture_output=True)
+    key=ec.generate_private_key(ec.SECP256R1())
+    try: subject=x509.IPAddress(ipaddress.ip_address(name))
+    except ValueError: subject=x509.DNSName(name)
+    issuer=x509.Name([x509.NameAttribute(x509.NameOID.COMMON_NAME,'rodecomp-web')])
+    now=datetime.now(timezone.utc)
+    signed=(x509.CertificateBuilder().subject_name(issuer).issuer_name(issuer).public_key(key.public_key())
+            .serial_number(x509.random_serial_number()).not_valid_before(now-timedelta(days=1)).not_valid_after(now+timedelta(days=30))
+            .add_extension(x509.SubjectAlternativeName([subject]),False).sign(key,hashes.SHA256()))
+    file=folder/'certificate.pem'
+    file.write_bytes(key.private_bytes(serialization.Encoding.PEM,serialization.PrivateFormat.PKCS8,serialization.NoEncryption())
+                     +signed.public_bytes(serialization.Encoding.PEM))
     tls=ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
-    tls.load_cert_chain(cert,key)
-    public=subprocess.check_output(['openssl','x509','-in',cert,'-pubkey','-noout'])
-    der=subprocess.check_output(['openssl','pkey','-pubin','-outform','DER'],input=public)
-    return tls,base64.b64encode(hashlib.sha256(der).digest()).decode()
+    tls.load_cert_chain(file)
+    public=key.public_key().public_bytes(serialization.Encoding.DER,serialization.PublicFormat.SubjectPublicKeyInfo)
+    return tls,base64.b64encode(hashlib.sha256(public).digest()).decode()
+
+
+class Files:
+    """The page's files, compressed once and read again when they change."""
+    def __init__(self,font):
+        self.paths={path:(ROOT/name,mime) for path,(name,mime) in PAGES.items()}
+        self.paths['/font']=(font,'font/ttf')
+        self.cache={}
+        for path in self.paths: self.get(path)
+
+    def get(self,path):
+        file,mime=self.paths[path]
+        changed=file.stat().st_mtime_ns
+        if path not in self.cache or self.cache[path][0]!=changed:
+            body=file.read_bytes()
+            self.cache[path]=changed,body,gzip.compress(body,6),'"'+hashlib.sha256(body).hexdigest()[:32]+'"',mime
+        return self.cache[path][1:]
 
 
 @asynccontextmanager
-async def serve(folder,font,port=0):
-    """Run both servers. Yields the page address and the certificate pin."""
-    gateway=Gateway({phase:Route(phase,number) for phase,number in PORTS.items()},SESSION)
+async def serve(folder,font,port=0,config=None):
+    """Run the server. Yields the page address and the pin of a certificate made here."""
+    config=config or DEFAULT
+    game,page=config['game'],config['page']
+    if folder and page['address']: raise ValueError('--content works only for a page on this machine')
+    gateway=Gateway({phase:Route(phase,game[phase],game['host']) for phase in ('login','character','map')},SESSION,PLAYERS)
     authorize=gateway.authorize
-    address=''
-    files=content_server(Content(folder),lambda:address,font)
+    address=page['address']
+    pages=Files(font)
+    files=None
+    if folder:
+        from local.content import Content, content_server
+        files=content_server(Content(folder),lambda:address)
 
     def token(request):
         cookies=[part.strip().partition('=') for header in request.headers.get_all('Cookie') for part in header.split(';')]
@@ -187,7 +132,7 @@ async def serve(folder,font,port=0):
 
     async def route(request,phase):
         """Grant the next connection. Each login starts a new session."""
-        if request.headers.get('Sec-Fetch-Site')!='same-origin' or phase not in PORTS: raise ValueError('route denied')
+        if request.headers.get('Sec-Fetch-Site')!='same-origin' or phase not in gateway.routes: raise ValueError('route denied')
         current=token(request)
         # The client opens the next connection right after closing the previous one.
         for _ in range(60):
@@ -200,34 +145,51 @@ async def serve(folder,font,port=0):
             extra=[('Set-Cookie',cookie)]
         return gateway.grant(current,phase,phase).encode(),extra
 
+    def index():
+        linked,_=json.loads((ROOT/PLUGINS).read_text(encoding='utf-8'))
+        values={'content':f'http://{HOST}:{files.server_port}' if files else '','choose':'' if files else 'yes',
+                'ports':json.dumps({str(game[phase]):phase for phase in ('character','map')}),
+                'plugins':json.dumps({name:int(config['plugins'].get(name,False)) for name in linked})}
+        text=(ROOT/INDEX).read_text(encoding='utf-8')
+        for name,value in values.items(): text=text.replace('{{'+name+'}}',escape(value))
+        return text.encode()
+
     async def respond(ws,request,response):
         path=request.path.partition('?')[0]
         if path.startswith('/game/'): return await authorize(ws,request,response)
-        extra=[]
-        if request.headers.get('Host')!=address.removeprefix('https://'): status,body,mime=403,b'','text/plain'
+        extra,status,mime=[('Cache-Control','no-store')],200,'text/plain'
+        if request.headers.get('Host')!=urlsplit(address).netloc: status,body=403,b''
         elif path.startswith('/route/'):
-            mime='text/plain'
-            status=200
-            try: body,extra=await route(request,path[7:])
-            except ValueError: status,body=403,b''
-        elif path in PAGES:
-            name,mime=PAGES[path]
-            status,body=200,(ROOT/name).read_bytes()
-            if path=='/':
-                body=body.replace(b'{{content}}',f'http://{HOST}:{files.server_port}'.encode())
-                body=body.replace(b'{{choose}}',b'' if folder else b'yes')
-        else: status,body,mime=404,b'','text/plain'
+            try:
+                body,cookie=await route(request,path[7:])
+                extra+=cookie
+            except (ValueError,RuntimeError): status,body=403,b''
+        elif path=='/': body,mime=index(),'text/html; charset=utf-8'
+        elif path in pages.paths:
+            body,packed,tag,mime=pages.get(path)
+            extra=[('Cache-Control','no-cache'),('ETag',tag),('Vary','Accept-Encoding')]
+            if request.headers.get('If-None-Match')==tag: status,body=304,b''
+            elif 'gzip' in request.headers.get('Accept-Encoding',''):
+                body=packed
+                extra.append(('Content-Encoding','gzip'))
+        else: status,body=404,b''
         return Response(status,'',Headers([('Content-Type',mime),('Content-Length',str(len(body))),
-                                           ('Cache-Control','no-store'),('Connection','close'),*extra]),body)
+                                           ('X-Content-Type-Options','nosniff'),('Connection','close'),*extra]),body)
     gateway.authorize=respond
-    with tempfile.TemporaryDirectory() as temp: tls,pin=certificate(Path(temp))
-    async with await gateway.start(tls,port) as server:
-        address=f'https://{HOST}:{server.sockets[0].getsockname()[1]}'
-        threading.Thread(target=files.serve_forever,daemon=True).start()
+    tls,pin=None,''
+    if page['certificate']:
+        tls=ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        tls.load_cert_chain(ROOT/page['certificate'],ROOT/page['key'])
+    elif not page['proxy']:
+        with tempfile.TemporaryDirectory() as temp: tls,pin=certificate(urlsplit(address).hostname or HOST,Path(temp))
+    async with await gateway.start(tls,port,page['listen'],urlsplit(address).netloc or None,DOWNLOAD) as server:
+        address=address or f'https://{HOST}:{server.sockets[0].getsockname()[1]}'
+        if files: threading.Thread(target=files.serve_forever,daemon=True).start()
         try: yield address,pin
         finally:
-            files.shutdown()
-            files.server_close()
+            if files:
+                files.shutdown()
+                files.server_close()
 
 
 def korean_font():
@@ -236,20 +198,21 @@ def korean_font():
     return next((path for path in places if path.is_file()),None)
 
 
-def arguments(description):
-    parser=argparse.ArgumentParser(description=description)
-    font=korean_font()
-    parser.add_argument('--content',type=Path,help='client folder with DATA.INI and its archives; without it the page asks')
+def arguments(description,font=None):
+    parser=argparse.ArgumentParser(description=description,formatter_class=argparse.RawDescriptionHelpFormatter)
+    font=font or korean_font()
+    parser.add_argument('--content',type=Path,help='for tests: client folder with DATA.INI and its archives; without it the page asks')
     parser.add_argument('--font',type=Path,default=font,required=font is None,help='TrueType font with Korean characters; found by itself on Windows and with fonts-nanum on Debian or Ubuntu')
     return parser
 
 
 async def main():
-    parser=arguments(__doc__)
-    parser.add_argument('--port',type=int,default=8443)
+    config=load_config()
+    parser=arguments(__doc__,ROOT/config['font'] if config['font'] else None)
+    parser.add_argument('--port',type=int,default=config['page']['port'])
     options=parser.parse_args()
-    async with serve(options.content,options.font,options.port) as (address,_):
-        print(f'{address}/  (accept the certificate warning; Ctrl+C stops)')
+    async with serve(options.content,options.font,options.port,config) as (address,pin):
+        print(f"{address}/  ({'accept the certificate warning; ' if pin else ''}Ctrl+C stops)",flush=True)
         await asyncio.Event().wait()
 
 

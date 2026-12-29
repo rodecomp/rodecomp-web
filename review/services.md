@@ -46,18 +46,19 @@ Run `python -B scripts/services.py` from the web checkout. It checks clean detac
 
 **Screenshots:** Print Screen in the local test client saves the native JPEG, with its date text and logo, as a browser download.
 
-## Release blockers
+## Launcher checks and services
 
-A public release is blocked until every row except GameGuard has an approved provider or an owner decision to remove it. The release build reports the others as failed and stops before login.
+On 2026-12-29 the owner asked for the launcher checks to be answered as the desktop plugins answer them. There is now one client build, and `platform/mode_guards.cpp` holds these answers. The game server has to do its own cheat checks.
 
-| Service | Release build | Local test build | Owner decision |
-|---|---|---|---|
-| GameGuard | Not included, nothing is monitored | Stand-in, verifies nothing | 2026-12-29: not wanted in the public client |
-| Signed file list `RagHash.dat` | Invalid signature | Stand-in, verifies nothing | 2026-12-24: local server only |
-| Process list check | Fails | Stand-in, verifies nothing | 2026-12-24: local server only |
-| Patcher switch | Missing | Passed by the page's build | 2026-12-24: local server only |
-| HTTP services (libcurl) | Library missing | Every request fails to connect | None recorded for a release |
-| Stove identity and shop (BaseSDK, IAPSDK) | Manager absent, calls throw | Same | None recorded; needed only for a Stove launch |
+| Service | Desktop | Web client |
+|---|---|---|
+| Signed file list `RagHash.dat` | AllowModifiedGrfs and ReadDataFolderFirst accept every file | Every file is accepted |
+| Patcher switch | SystemTweaks starts the game without it | The switch is built in |
+| Gravity's login agency | ClientInfo sends the login to the configured server | The login goes to the configured server |
+| GameGuard | The rebuilt executable links a stand-in that reports success | Not included; its calls succeed and nothing is monitored |
+| Process list check | Reads the running processes | A page cannot list processes, so the check passes |
+| HTTP services (libcurl) | Off unless the WebServices plugin names an address | Every request fails to connect: no guild emblem upload, saved vending shops or adventurer agency |
+| Stove identity and shop (BaseSDK, IAPSDK) | Used only by a Stove launch | Manager absent, calls throw; Stove launches are not supported |
 
 ## Candidate local server
 
@@ -75,7 +76,7 @@ The owner's rAthena containers, which the owner approved for the local test clie
 | Unsupported request | The server disconnects a client that sends 0x0BF7, the styling shop request. This also happened before the first browser login. |
 | GameGuard | No match for `gameguard` or `nprotect` in the server's login, char, map, common, config or custom sources |
 
-The desktop build links `Recovered/nProtect/GameGuard.cpp`, a stand-in that reports success and performs no checks. The release browser build answers the same calls with success, because the owner does not want GameGuard in it. On 2026-12-24 the owner confirmed running this server and approved stand-ins for GameGuard and the three other startup checks, for this server only. They are in `platform/mode_guards_local.cpp`, linked only by `scripts/link_modes.py --local`. The test page's gateway reaches only the three loopback ports above.
+The desktop build links `Recovered/nProtect/GameGuard.cpp`, a stand-in that reports success and performs no checks. The browser build answers the same calls with success, because the owner does not want GameGuard in it. The gateway reaches only the server and ports in `server.json`.
 
 ## Representative content evidence
 

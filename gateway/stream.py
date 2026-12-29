@@ -1,4 +1,7 @@
-"""Synthetic loopback transport. Only the trusted test controller can issue grants."""
+"""Carries game connections between the browser and the configured game server.
+
+Only the server that owns the Gateway can issue grants; a browser never names a destination.
+"""
 import asyncio
 import logging
 import secrets
@@ -26,10 +29,12 @@ log = logging.getLogger('gateway.events')
 class Route:
     phase: str
     port: int
+    host: str = HOST
 
     def __post_init__(self):
-        if self.phase not in ('login', 'character', 'map') or type(self.port) is not int or not 1 <= self.port <= 65535:
-            raise ValueError('invalid loopback route')
+        if (self.phase not in ('login', 'character', 'map') or type(self.port) is not int
+                or not 1 <= self.port <= 65535 or not self.host):
+            raise ValueError('invalid route')
 
 
 @dataclass
@@ -38,14 +43,17 @@ class Session:
     phase: str = ''
     next_phase: str = ''
     route: str = ''
+    host: str = HOST
     port: int = 0
     busy: bool = False
 
 
 class Gateway:
-    def __init__(self, routes, longest=300):
+    def __init__(self, routes, longest=300, limit=64):
         self.routes = dict(routes)
         self.longest = longest
+        self.limit = limit
+        self.authority = None
         if not all(isinstance(k, str) and type(v) is Route for k, v in self.routes.items()):
             raise ValueError('expected logical identity -> Route')
         self.sessions = {}
@@ -57,8 +65,12 @@ class Gateway:
             raise ValueError('invalid lifetime')
         now = time.monotonic()
         self.sessions = {k: v for k, v in self.sessions.items() if v.expires > now}
-        if len(self.sessions) >= 64:
-            raise RuntimeError('session limit')
+        if len(self.sessions) >= self.limit:
+            # Closed pages leave idle sessions behind. The oldest one makes room.
+            idle = next((k for k, v in self.sessions.items() if not v.busy), None)
+            if idle is None:
+                raise RuntimeError('session limit')
+            del self.sessions[idle]
         token = secrets.token_urlsafe(32)
         self.sessions[token] = Session(now + ttl)
         return token, f'{COOKIE}={token}; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age={int(ttl)}'
@@ -72,18 +84,26 @@ class Gateway:
                 or route.phase != phase or session.phase not in previous[phase]):
             raise ValueError('handoff denied')
         session.route = secrets.token_urlsafe(24)
-        session.port = route.port
+        session.host, session.port = route.host, route.port
         session.next_phase = phase
         return session.route
 
-    async def start(self, tls, port=0):
-        if not isinstance(tls, ssl.SSLContext) or tls.protocol != ssl.PROTOCOL_TLS_SERVER:
+    async def start(self, tls, port=0, listen=HOST, authority=None, answer=6):
+        """authority: the host[:port] in the page's address, when it is not the listening one.
+        Without TLS a reverse proxy must provide HTTPS for that address.
+        answer: seconds until a request must be answered, downloads included."""
+        self.authority = authority
+        if tls is None and authority:
+            timeout = None
+        elif not isinstance(tls, ssl.SSLContext) or tls.protocol != ssl.PROTOCOL_TLS_SERVER:
             raise ValueError('server TLS required')
-        tls.minimum_version = ssl.TLSVersion.TLSv1_2
-        return await serve(self.handle, HOST, port, ssl=tls, ssl_handshake_timeout=5,
+        else:
+            tls.minimum_version = ssl.TLSVersion.TLSv1_2
+            timeout = 5
+        return await serve(self.handle, listen, port, ssl=tls, ssl_handshake_timeout=timeout,
                            subprotocols=[PROTOCOL], process_response=self.authorize,
                            compression=None, max_size=MESSAGE, max_queue=(4, 1), write_limit=(HIGH, LOW),
-                           open_timeout=6, close_timeout=1, ping_interval=15, ping_timeout=10,
+                           open_timeout=answer, close_timeout=1, ping_interval=15, ping_timeout=10,
                            server_header=None, logger=_quiet)
 
     async def authorize(self, ws, request, response):
@@ -100,7 +120,7 @@ class Gateway:
         if self.attempts > 32:
             return deny(429)
         headers = request.headers
-        authority = f'{HOST}:{ws.local_address[1]}'
+        authority = self.authority or f'{HOST}:{ws.local_address[1]}'
         cookies = [c.strip().partition('=')[2] for h in headers.get_all('Cookie') for c in h.split(';')
                    if c.strip().partition('=')[0] == COOKIE]
         session = self.sessions.get(cookies[0]) if len(cookies) == 1 else None
@@ -114,7 +134,7 @@ class Gateway:
         writer = None
         try:
             async with asyncio.timeout(min(CONNECT, session.expires - now)):
-                reader, writer = await asyncio.open_connection(HOST, session.port, limit=HIGH)
+                reader, writer = await asyncio.open_connection(session.host, session.port, limit=HIGH)
             if ws.transport.is_closing() or session.expires <= time.monotonic():
                 return deny(403)
             writer.transport.set_write_buffer_limits(HIGH, LOW)

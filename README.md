@@ -38,38 +38,45 @@ This is a fixed offline proof, not a general KRo viewer. It checks the selected 
 
 `python scripts/verify.py --profile viewer --browser chromium` and the corresponding `client` command test separate P1 contract slices, not the interactive bundle. They also compare nine points from the original radial grid function, reject a wrong protocol version and block the module load on purpose, so one network error in the log is expected. Their exact omitted TU lists are in `build/overlay/<profile>/sources.json`. For the viewer's guarded source selections see `platform/{codec,ground,world}/generate.py`, `scripts/projection.py` and `scripts/viewer.py`. All other game translation units are outside this viewer.
 
-## Full client startup
+## Install the web game for a server
 
-The full client links and loads, but it is not playable. It does not include GameGuard. Startup stops at the signed file list check, which has no approved browser provider.
+The installer makes a folder that serves the game page and connects its players to one rAthena server with packet version 20260219. It needs Python 3.11 or newer; the first build also needs the setup above.
 
 ```sh
-python scripts/link_modes.py
-python tests/client/check.py
-python tests/client/check.py --content <client folder>
+python install.py --build
 ```
 
-The first command compiles and links the native modes into `build/modes/modes.wasm`. The second checks in Chromium that startup stops at the signed file list. With `--content`, the check also mounts the `System` tables from a local client folder and requires all of them to load. The files are served on the loopback address for the test only and are not copied.
+It asks for the install folder, the game server's address and ports, the address players open and the plugins to turn on. Start the result with `start.bat` on Windows or `./start.sh` elsewhere. The answers are in `server.json`.
 
-## Local test client
+- **Change the server or plugins:** run `python install.py` inside the installed folder, or `python install.py <folder>` from this checkout, then restart it. Nothing is compiled.
+- **Update the game or its plugins:** run `python install.py <folder> --build` from this checkout.
+- **Without questions:** `--yes` keeps every current answer; `python install.py --help` lists the options.
 
-This separate build is for an rAthena server on the same machine, with packet version 20260219 and login, character and map ports 6900, 6121 and 5121. It replaces GameGuard, the signed file check, the process check and the patcher switch with stand-ins that verify nothing, and works only on a page served from `https://127.0.0.1`. It is not part of a release.
+Browsers require HTTPS. For a public address, give the installer a certificate and its key, or let a web server such as nginx provide HTTPS and forward to this one, including WebSocket connections and the original `Host` header. A page set to `local` opens only on the same computer, with a certificate warning.
+
+The page asks each player for their own client folder, the one with `DATA.INI`, and reads it in the browser; nothing is uploaded, although the browser may ask to confirm an upload. The folder must be selected again each time the page loads. It reads GRF 3 archives, including encrypted entries, and follows the folder's `ReadDataFolderFirst` and `CustomPaths` desktop plugin settings.
+
+Text needs a TrueType font with Korean characters, which every player downloads. The server finds Malgun Gothic on Windows and the `fonts-nanum` package on Debian or Ubuntu. Check that the font's licence allows this before opening the page to others, or choose another with `--font`.
+
+The client answers the launcher's checks as the desktop plugins do: it accepts modified files, needs no patcher and has no GameGuard. The server has to do its own cheat checks. Web services, such as guild emblem upload and saved vending shops, are not available: every request fails to connect.
+
+## Client tests
 
 ```sh
 python -m pip install websockets==13.1 cryptography==50.0.2 lz4==4.4.5 xxhash==3.7.0
-python scripts/link_modes.py --local
+python scripts/link_modes.py
+python tests/client/check.py
 python local/serve.py
 python tests/client/login.py --content <client folder>
 ```
 
-The server needs the `openssl` command and a TrueType font with Korean characters. It finds Malgun Gothic on Windows and the `fonts-nanum` package on Debian or Ubuntu; elsewhere pass `--font <file>`.
+The first script compiles and links the client into `build/modes/`. The second checks in Chromium that startup passes the launcher's checks; with `--content` it also requires every `System` table of a client folder to load. `local/serve.py` runs the page from this checkout for a game server on the same machine. With `--content <client folder>` it reads the folder itself instead of asking in the page. `python tests/client/folder.py --content <client folder>` checks that both ways return the same files.
 
-The third command prints the page address. The page asks for the client folder, the one with `DATA.INI`, and reads it in the browser; nothing is uploaded, although the browser may ask to confirm an upload. The folder must be selected again each time the page loads. With `--content <client folder>` the server reads the folder instead and sends each file when the game opens it. Both ways read GRF 3 archives, including encrypted entries, and follow the folder's `ReadDataFolderFirst` and `CustomPaths` desktop plugin settings. `python tests/client/folder.py --content <client folder>` checks that both return the same files.
-
-The last command opens the login window in Chromium, types in both fields and saves screenshots to `build/login/`; look at them, since it only checks for errors and drawn frames. With `--account` and `--password` it also logs in to the local server and opens character selection; `--enter` then presses Game Start. `--play` also chats, casts a skill, fights and changes maps, `--disconnect` cuts the map connection and logs in again (`--cycles` repeats this), `--exit` leaves through the game menu, `--models` shows the Granny models, `--select` selects the folder in the page, `--gpu` draws with the graphics card in Chromium, which otherwise draws in software, and `--browser firefox` runs the test in Firefox. Web requests always fail to connect. Granny models are drawn by `platform/mode_granny.cpp`; one missing from the client folder appears as a placeholder sprite.
+`tests/client/login.py` opens the login window in Chromium, types in both fields and saves screenshots to `build/login/`; look at them, since it only checks for errors and drawn frames. With `--account` and `--password` it also logs in and opens character selection; `--enter` then presses Game Start. `--play` also chats, casts a skill, fights and changes maps, `--disconnect` cuts the map connection and logs in again (`--cycles` repeats this), `--exit` leaves through the game menu, `--models` shows the Granny models, `--select` selects the folder in the page, `--address` tests a running installed copy, `--gpu` draws with the graphics card in Chromium, which otherwise draws in software, and `--browser firefox` runs the test in Firefox. Granny models are drawn by `platform/mode_granny.cpp`; one missing from the client folder appears as a placeholder sprite.
 
 ### Plugins
 
-The local client links the desktop plugins named in `SELECTED` in `scripts/plugin_units.py`, compiled from their unmodified sources in `upstream/rodecomp-plugins`. The linker routes every call of a function they hook through a slot, and `platform/plugins/host.cpp` provides the plugin API. Typed hooks of game functions and number or on/off settings work. `Replace`, `HookSystem`, `HookNamed` and text settings do not, and there is no plugin manager. The linked plugins are off by default, because none made the measured scene faster. Page options turn them on or change a setting, for example `https://127.0.0.1:8443/?ActorLookup=1&ActorLookup.Verify=1`. With `?OptimizeSwitch=1`, typing `/optimize on` or `/optimize off` in chat switches the enabled plugins while playing. `tests/client/login.py --crowd 100 --query "?OptimizeSwitch=1&ActorLookup=1"` compares both states with a crowd on screen; without `OptimizeSwitch` its two states are the same.
+The client links the desktop plugins named in `SELECTED` in `scripts/plugin_units.py`, compiled from their unmodified sources in `upstream/rodecomp-plugins`. The linker routes every call of a function they hook through a slot, and `platform/plugins/host.cpp` provides the plugin API. Typed hooks of game functions and number or on/off settings work. `Replace`, `HookSystem`, `HookNamed` and text settings do not, so most desktop plugins cannot be added yet. The installer turns the linked ones on or off. They are off by default, because none made the measured scene faster. Page options do the same for one visit and can change a setting, for example `https://127.0.0.1:8443/?ActorLookup=1&ActorLookup.Verify=1`. With `?OptimizeSwitch=1`, typing `/optimize on` or `/optimize off` in chat switches the enabled plugins while playing. `tests/client/login.py --crowd 100 --query "?OptimizeSwitch=1&ActorLookup=1"` compares both states with a crowd on screen; without `OptimizeSwitch` its two states are the same.
 
 ## Ownership
 

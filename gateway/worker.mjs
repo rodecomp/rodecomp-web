@@ -17,8 +17,8 @@ export class Stream {
   get pending() { return this.#size; }
 
   connect(route) {
-    if (typeof route !== 'string' || !/^[\w-]{32}$/.test(route) || location.protocol !== 'https:' ||
-        location.hostname !== '127.0.0.1') throw new TypeError('invalid route or origin');
+    if (typeof route !== 'string' || !/^[\w-]{32}$/.test(route) || location.protocol !== 'https:')
+      throw new TypeError('invalid route or origin');
     this.close();
     this.#generation++;
     this.#notified = false;

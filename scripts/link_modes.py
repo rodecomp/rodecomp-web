@@ -1,9 +1,4 @@
-"""Attempt the real mode link and retain actionable failures; no unresolved imports allowed.
-
---local links the operator-approved test build for the loopback server instead. It has its own
-output names and is never part of a release.
-"""
-import argparse
+"""Link the client with its plugins and retain actionable failures; no unresolved imports allowed."""
 import json
 from pathlib import Path
 import re
@@ -20,16 +15,10 @@ from window_units import C_UNITS, CRT_UNITS, SERIAL_UNITS, WINDOW_UNITS
 
 
 def main():
-    parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--local',action='store_true')
-    local=parser.parse_args().local
-    prefix='local-' if local else ''
-    stem='local' if local else 'modes'
     pins=snapshot()
     directory=BUILD/'modes'
-    # The local page keeps serving its previous build until this one links.
-    for name in (f'{prefix}link.json',f'{prefix}link.log',f'{prefix}link-map.txt',*(() if local else (f'{stem}.js',f'{stem}.wasm'))):
-        (directory/name).unlink(missing_ok=True)
+    # The page keeps serving its previous build until this one links.
+    for name in ('link.json','link.log','link-map.txt'): (directory/name).unlink(missing_ok=True)
     subprocess.run([sys.executable,'scripts/contracts.py','--gate','modes'],cwd=ROOT,check=True)
     command=['em++','-std=c++20','-fexceptions','-Icompat/include','-Iupstream/rodecomp/Source',
              'build/modes/SnapObject.o','build/modes/SnapMgr.o','build/modes/SnapRectangle.o','build/modes/WindowSnapping.o',
@@ -76,7 +65,7 @@ def main():
              '-Iupstream/rodecomp/ThirdParty/jsoncons/include','-sASYNCIFY=1',
              *(f'build/modes/core_{name}.o' for name in ('RenderSystem','Surface','Texture','Renderer','Queues','RenderDevice','GameSystem','WebGLDevice')),
              '-sMIN_WEBGL_VERSION=2','-sMAX_WEBGL_VERSION=2',
-             'build/modes/mode_connection.o','build/modes/mode_send.o','build/modes/mode_providers.o','build/modes/mode_granny.o','build/modes/granny_codec.o',f'build/modes/mode_guards{"_local" if local else ""}.o','build/modes/mode_launch.o','build/modes/mode_pump.o','build/modes/mode_sound.o','build/modes/mode_fade.o','build/modes/mode_session.o',
+             'build/modes/mode_connection.o','build/modes/mode_send.o','build/modes/mode_providers.o','build/modes/mode_granny.o','build/modes/granny_codec.o','build/modes/mode_guards.o','build/modes/mode_launch.o','build/modes/mode_pump.o','build/modes/mode_sound.o','build/modes/mode_fade.o','build/modes/mode_session.o',
              'upstream/rodecomp/Source/Network/Connection/PacketQueue.cpp',
              'upstream/rodecomp/Source/Utility/Cipher/XorBytes.cpp',
              'upstream/rodecomp/Source/Utility/Threading/NSyncObject.cpp',
@@ -84,20 +73,19 @@ def main():
              '-O2','--no-entry','-sENVIRONMENT=worker','-sMODULARIZE=1','-sERROR_ON_UNDEFINED_SYMBOLS=1',
              # Native code and installed files disagree on letter case, as Windows allows.
              '-sCASE_INSENSITIVE_FS=1','-sALLOW_MEMORY_GROWTH=1','-sSTACK_SIZE=1MB','-sEXPORTED_RUNTIME_METHODS=FS,ccall,HEAPU8',
-             '-sEXPORTED_FUNCTIONS=_web_step_mode','-Wl,--error-limit=0',f'-Wl,-Map=build/modes/{prefix}link-map.txt']
-    if local:
-        build_plugins()
-        command+=(directory/'plugins/link.txt').read_text(encoding='utf-8').split()
-        # Keep function names, so a failure in the test build names its native function.
-        command+=['--profiling-funcs','-sEXPORT_EXCEPTION_HANDLING_HELPERS=1']
-    log=directory/f'{prefix}link.log'
+             '-sEXPORTED_FUNCTIONS=_web_step_mode','-Wl,--error-limit=0','-Wl,-Map=build/modes/link-map.txt',
+             # Keep function names, so a failure names its native function.
+             '--profiling-funcs','-sEXPORT_EXCEPTION_HANDLING_HELPERS=1']
+    build_plugins()
+    command+=(directory/'plugins/link.txt').read_text(encoding='utf-8').split()
+    log=directory/'link.log'
     import hashlib
     def fingerprint(path):
         return hashlib.sha256(path.read_bytes()).hexdigest()
     objects=[ROOT/path for path in command if path.endswith('.o')]
     identities={path.name:fingerprint(path) for path in objects}
     with tempfile.TemporaryDirectory(dir=directory) as temp:
-        output=Path(temp)/f'{stem}.js'
+        output=Path(temp)/'modes.js'
         try:
             # The object list is too long for a Windows command line.
             arguments=Path(temp)/'link.rsp'
@@ -114,15 +102,15 @@ def main():
                 raise
         if pins!=snapshot() or any(fingerprint(path)!=identities[path.name] for path in objects):
             raise RuntimeError('Source or object drift during link')
-        result=dict(inputs=pins,image=IMAGE,command=shlex.join(command),reproduce='python scripts/link_modes.py'+(' --local' if local else ''),
+        result=dict(inputs=pins,image=IMAGE,command=shlex.join(command),reproduce='python scripts/link_modes.py',
                     object_sha256=identities['client_modes.o'],objects=identities,origins_sha256=fingerprint(directory/'origins.json'),
                     link='failed' if unresolved else 'passed',unresolved=unresolved,runtime='not attempted')
         if not unresolved:
-            for name in (f'{stem}.js',f'{stem}.wasm'):
+            for name in ('modes.js','modes.wasm'):
                 (Path(temp)/name).replace(directory/name)
                 result[name]=fingerprint(directory/name)
-        (directory/f'{prefix}link.json').write_text(json.dumps(result,indent=2)+'\n',encoding='utf-8')
-        if local and not unresolved: build_archive()
+        (directory/'link.json').write_text(json.dumps(result,indent=2)+'\n',encoding='utf-8')
+        if not unresolved: build_archive()
         for item in unresolved: print(item)
         return int(bool(unresolved))
 

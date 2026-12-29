@@ -11,7 +11,7 @@ import random
 from playwright.async_api import async_playwright
 
 from login import arguments, serve
-from serve import Content
+from local.content import Content
 
 READ='''async ({names}) => {
     const files=Array.from(document.querySelector('input').files,file => [file.webkitRelativePath.split('/').slice(1).join('/'),file]);

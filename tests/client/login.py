@@ -1,11 +1,13 @@
-"""Start the local test client in Chromium and save what it shows.
+"""Start the client in Chromium and save what it shows.
 
     python tests/client/login.py --content <client folder> [--account NAME --password TEXT]
 
-Needs scripts/link_modes.py --local. Screenshots go to build/login/. Without an account it
-types placeholder text and does not log in. With --select the page reads the folder itself.
+Needs scripts/link_modes.py. Screenshots go to build/login/. Without an account it types
+placeholder text and does not log in. With --select the page reads the folder itself.
+--address tests a running installed copy instead of starting a server.
 """
 import asyncio
+from contextlib import nullcontext
 from pathlib import Path
 import statistics
 import sys
@@ -36,12 +38,12 @@ async def drive(address,pin,seconds,account,password,enter,play,gpu=False,cut=No
     output.mkdir(parents=True,exist_ok=True)
     async with async_playwright() as playwright:
         options={}
-        if engine=='chromium': options['args']=['--ignore-certificate-errors-spki-list='+pin]
+        if engine=='chromium' and pin: options['args']=['--ignore-certificate-errors-spki-list='+pin]
         # The default headless shell draws in software; the full browser uses the graphics card.
         if gpu: options['channel']='chromium'
         browser=await getattr(playwright,engine).launch(**options)
         # Only Chromium can trust a single certificate; the page is on this machine.
-        page=await browser.new_page(viewport={'width':1100,'height':900},ignore_https_errors=engine!='chromium')
+        page=await browser.new_page(viewport={'width':1100,'height':900},ignore_https_errors=engine!='chromium' or not pin)
         print('browser:',engine,browser.version)
         page.on('console',lambda message:print('console:',message.text[:1500]))
         page.on('pageerror',lambda error:print('page error:',error))
@@ -254,15 +256,19 @@ async def main():
     parser.add_argument('--crowd',type=int,default=0,help='with --enter, summon this many plants (rAthena allows 100 by default) and print the frame rate; needs an administrator account')
     parser.add_argument('--query',default='',help='page options, such as ?ActorLookup=0 to turn a plugin off')
     parser.add_argument('--select',action='store_true',help='select the folder in the page instead of serving its files')
+    parser.add_argument('--address',help='page of a running installed copy; implies --select')
     options=parser.parse_args()
     if not options.content: parser.error('--content is needed')
+    if options.address:
+        if options.disconnect: parser.error('--disconnect needs the server started here')
+        options.select=True
     if options.gpu and options.browser!='chromium': parser.error('--gpu is for Chromium')
     if options.exit and not options.enter: parser.error('--exit needs --enter')
     if options.disconnect and not options.enter: parser.error('--disconnect needs --enter')
     cut=track_connections() if options.disconnect else None
     if (options.play or options.models or options.crowd) and not options.enter: parser.error('--play, --models and --crowd need --enter')
     if bool(options.account)!=bool(options.password): parser.error('--account and --password go together')
-    async with serve(None if options.select else options.content,options.font) as (address,pin):
+    async with nullcontext((options.address,'')) if options.address else serve(None if options.select else options.content,options.font) as (address,pin):
         # Playwright needs a loop with subprocess support, unlike the server's.
         state=await asyncio.to_thread(asyncio.run,drive(address,pin,options.seconds,options.account,options.password,options.enter,options.play,options.gpu,cut,options.exit,options.character,options.cycles,options.browser,options.models,options.content if options.select else None,options.crowd,options.query))
     assert not state['error'] and state['frames']>120

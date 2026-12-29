@@ -105,8 +105,8 @@ function showPicture(bitmap) {
 const folder=document.body.dataset.choose ? await chooseFolder(document.querySelector('#folder'),show) : null;
 show('Starting…');
 worker.postMessage({kind:'start',canvas:offscreen,size,content:document.body.dataset.content,folder,
-    // Off by default: none made a crowd faster (review/operations.md). ?ActorLookup=1 turns one on,
-    // ?ActorLookup.Verify=1 changes a setting.
-    plugins:{OptimizeSwitch:0,ResourceNameCache:0,ActorLookup:0,ActorPickPool:0,ActorInstances:0,
+    ports:JSON.parse(document.body.dataset.ports),
+    // The installer's choices. ?ActorLookup=1 turns one on for this page, ?ActorLookup.Verify=1 changes a setting.
+    plugins:{...JSON.parse(document.body.dataset.plugins),
         ...Object.fromEntries(Array.from(new URLSearchParams(location.search),([name,value]) => [name,Number(value)]))},
     windowState:localStorage.getItem(storageKey)},offscreen ? [offscreen] : []);

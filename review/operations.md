@@ -30,7 +30,7 @@ The optimized build then ran the full gameplay test with KRo data, the folder se
 
 In all three runs WASM memory stayed at 340,066,304 bytes over the three logins, with 206 or 207 live textures. For the first two runs the server's records were also compared: three account logins, four map logins and four logoffs each, and the seven administrator commands the test typed. No discrepancy was found.
 
-The owner played the local test client on 2026-12-29 and reported good rendering, but a game cursor that trailed the real pointer. The owner did not comment on the other steps, so this is not a full approval. A public release is planned for later.
+The owner played the local test client on 2026-12-29 and reported good rendering, but a game cursor that trailed the real pointer. The owner did not comment on the other steps, so this is not a full approval. A public release is planned for later. After the fix the owner called the cursor perfect, and accepted these limits for now: login screen within 20 seconds, at least 30 frames per second on the owner's machine and at most 400 MB of game memory.
 
 The cursor trailed because each frame took one queued mouse move. Waiting moves are now merged, while button and wheel changes keep their order. The time from the last pointer move until the game showed its cursor there was measured at the login screen, headless, with a script sending the moves for one second. Each figure is the median of five tries.
 

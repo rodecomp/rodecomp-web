@@ -1,4 +1,4 @@
-"""Load the linked client in a worker and check that startup stops at the signed file list.
+"""Load the linked client in a worker and check that startup passes the launcher's checks.
 
 --content names a local client folder. Its System tables are mounted before the session is
 constructed and must all load. They are served from that folder and never copied.
@@ -26,7 +26,9 @@ const phases=[],notices=[];
             module.FS.writeFile(path,bytes,{canOwn:true});
         }
     };
-    const client=await Module({preRun:[mount],onPhase:phase => phases.push(phase),modeNotice:reason => notices.push(reason)});
+    const [{windowSettings},{createSound}]=await Promise.all(['/window-settings.js','/media.js'].map(name => import(name)));
+    // A canvas without WebGL ends startup at the game window, after every launcher check.
+    const client=await Module({canvas:{getContext:() => null},uiSettings:windowSettings(null,() => {}),sound:createSound(() => {}),preRun:[mount],onPhase:phase => phases.push(phase),modeNotice:reason => notices.push(reason)});
     const loading=notices.splice(0);
     const start=[client._web_start(),client._web_start()];
     postMessage({start,login:client._web_begin_login(),step:client._web_step_mode(0),phases,notices,loading});
@@ -40,6 +42,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 
     def do_GET(self):
         page={'/':(b'<!doctype html>','text/html'),'/worker.js':(WORKER,'text/javascript'),
+              **{f'/{Path(name).name}':((ROOT/name).read_bytes(),'text/javascript')
+                 for name in ('platform/input/window-settings.js','platform/media/media.js')},
               '/files.json':(json.dumps(list(self.content)).encode(),'application/json')}.get(self.path)
         if self.path.startswith('/content/'):
             page=self.content[unquote(self.path[9:])].read_bytes(),'application/octet-stream'
@@ -77,10 +81,11 @@ def main():
     print(version,result)
     assert 'error' not in result
     if content: assert not result['loading'],'A System table failed to load'
-    # GameGuard is not part of this client, so it reports nothing. The file list has no approved
-    # provider, so neither a retry nor a direct mode call may get past it.
-    assert result['start']==[-2,-2] and result['login']==-1 and result['step']==-1
-    assert not result['notices']
+    # -7 is the game window. A failed start is not repeatable, and no direct mode call may get past it.
+    assert result['start']==[-7,-10]
+    assert result['login']==-1 and result['step']==-1
+    # Without game files the client reports each missing table, but no integrity error.
+    assert set(result['notices'])<={'native-error'}
     assert set(result['phases'])=={'error'}
 
 
