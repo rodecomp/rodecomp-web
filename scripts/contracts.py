@@ -34,7 +34,7 @@ GATES={
         # MSVC also gives wrapping integers and aliased reads a defined result.
         # Plugins hook functions at link time, which an inlined copy would bypass.
         mode_compile() {
-            set -- -std=c++20 -O2 -finline-hint-functions -fwrapv -fno-strict-aliasing -fno-delete-null-pointer-checks -fexceptions -fdeclspec -include windows.h -Ibuild/modes -Icompat/include -Iupstream/rodecomp/Source -Iupstream/rodecomp/ThirdParty/fmt/include -Iupstream/rodecomp/ThirdParty/jsoncons/include "$@"
+            set -- -std=c++20 -O2 -finline-hint-functions -fwrapv -fno-strict-aliasing -fno-delete-null-pointer-checks -fexceptions -fdeclspec -include windows.h -Ibuild/modes -Icompat/include -Icompat/case -Iupstream/rodecomp/Source -Iupstream/rodecomp/ThirdParty/fmt/include -Iupstream/rodecomp/ThirdParty/jsoncons/include "$@"
             case " $* " in
                 *" -c "*)
                     compile_job "$@" ;;
@@ -194,6 +194,8 @@ def main():
         (evidence/(gate+'.json')).write_text(json.dumps(record,indent=2))
         print(gate,'PASS' if record['passed'] else f'FAILED: {log}',flush=True)
         if failure:
+            # Failed commands are repeated in full, so long lines would hide the error.
+            for line in log.read_text(encoding='utf-8',errors='replace').splitlines()[-60:]: print(line[:300])
             print('Reproduce:',failure['gateCommand'],flush=True)
     if pins!=snapshot() or identity!=hashlib.sha256(runtime.read_bytes()).hexdigest():
         raise RuntimeError('Source or viewer changed during tests')
