@@ -15,6 +15,12 @@ export async function createText(fonts) {
     const ctx = canvas.getContext('2d', {willReadFrequently: true});
     for (const face of faces) registry.add(face);
     let closed = false;
+    const segmenters = new Map();
+    function segmenter(locale, granularity) {
+        const key = `${locale} ${granularity}`;
+        if (!segmenters.has(key)) segmenters.set(key, new Intl.Segmenter(locale, {granularity}));
+        return segmenters.get(key);
+    }
 
     function select(size, locale, bold, italic) {
         if (closed) throw Error('Text surface closed');
@@ -28,8 +34,6 @@ export async function createText(fonts) {
     function layout(text, {size = 16, locale = 'en_US', maxWidth = Infinity, lineHeight, bold = false, italic = false} = {}) {
         if (!(Number.isFinite(size) && size > 0 && maxWidth > 0)) throw RangeError('Invalid text bounds');
         locale = locale.replaceAll('_', '-');
-        const graphemes = new Intl.Segmenter(locale, {granularity: 'grapheme'});
-        const words = new Intl.Segmenter(locale, {granularity: 'word'});
         select(size, locale, bold, italic);
         const sample = ctx.measureText('T');
         const ascent = sample.fontBoundingBoxAscent, descent = sample.fontBoundingBoxDescent;
@@ -50,9 +54,9 @@ export async function createText(fonts) {
         function paragraph(start, end) {
             if (maxWidth !== Infinity && start < end) {
                 const value = text.slice(start, end);
-                const breaks = new Set(Array.from(words.segment(value), part => start + part.index));
+                const breaks = new Set(Array.from(segmenter(locale, 'word').segment(value), part => start + part.index));
                 let preferred = start;
-                for (const part of graphemes.segment(value)) {
+                for (const part of segmenter(locale, 'grapheme').segment(value)) {
                     const index = end - value.length + part.index;
                     if (breaks.has(index)) preferred = index;
                     const after = index + part.segment.length;
@@ -79,7 +83,7 @@ export async function createText(fonts) {
             if (line.stops) return line.stops;
             select(size, locale, bold, italic);
             const positions = [{index: line.start, x: 0}];
-            for (const part of graphemes.segment(line.value)) {
+            for (const part of segmenter(locale, 'grapheme').segment(line.value)) {
                 const end = part.index + part.segment.length;
                 const x = end === line.value.length ? line.width : ctx.measureText(line.value.slice(0, end)).width;
                 positions.push({index: line.start + end, x});
@@ -102,29 +106,67 @@ export async function createText(fonts) {
             return {...best, y: row.y, height: lineHeight, upstream: best.index === row.end};
         }
 
+        // Draws the lines on the shared canvas and returns the coverage of the given physical area.
+        function rasterize(x, y, scale, dw, dh) {
+            if (canvas.width < dw) canvas.width = dw;
+            if (canvas.height < dh) canvas.height = dh;
+            select(size, locale, bold, italic);
+            ctx.resetTransform();
+            ctx.clearRect(0, 0, dw, dh);
+            ctx.setTransform(scale, 0, 0, scale, x, y);
+            for (const line of lines) ctx.fillText(line.value, 0, line.baseline);
+            return ctx.getImageData(0, 0, dw, dh).data;
+        }
+
+        // The covered pixels of hard text as x, y pairs from the origin. They are the same at every whole
+        // position, so repeated draws need no canvas. Null when the text is too large to keep.
+        let covered;
+        function coverage() {
+            if (covered !== undefined) return covered;
+            const x0 = Math.floor(left) - 1, y0 = Math.floor(top) - 1;
+            const dw = Math.ceil(right) + 1 - x0, dh = Math.ceil(bottom) + 1 - y0;
+            if (!(dw > 0 && dh > 0)) return covered = new Int16Array(0);
+            if (dw > 4096 || dh > 4096 || dw * dh > 262144) return covered = null;
+            const mask = rasterize(-x0, -y0, 1, dw, dh), points = [];
+            for (let j = 0, m = 3; j < dh; ++j)
+                for (let i = 0; i < dw; ++i, m += 4) if (mask[m] >= 80) points.push(i + x0, j + y0);
+            return covered = Int16Array.from(points);
+        }
+        function stamp(pixels, w, h, pitch, x, y, [b, g, r]) {
+            let xmin = w, ymin = h, xmax = -1, ymax = -1;
+            for (let n = 0; n < covered.length; n += 2) {
+                const i = x + covered[n], j = y + covered[n + 1];
+                if (i < 0 || j < 0 || i >= w || j >= h) continue;
+                const p = j * pitch + i * 4;
+                if (pixels[p] === b && pixels[p + 1] === g && pixels[p + 2] === r && pixels[p + 3] === 255) continue;
+                pixels[p] = b; pixels[p + 1] = g; pixels[p + 2] = r; pixels[p + 3] = 255;
+                if (i < xmin) xmin = i;
+                if (i > xmax) xmax = i;
+                if (j < ymin) ymin = j;
+                if (j > ymax) ymax = j;
+            }
+            return xmax < 0 ? null : {x: xmin, y: ymin, width: xmax - xmin + 1, height: ymax - ymin + 1};
+        }
+
         // Physical origin and half-open clip. Only covered pixels are written; padding is untouched.
         // hard disables edge smoothing, like the client's fonts: its surfaces mark transparent
         // pixels with a key color, which a smoothed edge would blend into.
         function draw({pixels, width: w, height: h, pitch = w * 4}, {
-            x = 0, y = 0, scale = 1, color = [255, 255, 255, 255], clip = {x: 0, y: 0, width: w, height: h}, hard = false
+            x = 0, y = 0, scale = 1, color = [255, 255, 255, 255], clip, hard = false
         } = {}) {
             if (!(pixels instanceof Uint8Array || pixels instanceof Uint8ClampedArray) ||
                 ![w, h, pitch].every(Number.isSafeInteger) || w < 0 || h < 0 || pitch < w * 4 || pixels.length < pitch * h ||
                 !(scale > 0 && Number.isFinite(scale))) throw RangeError('Invalid BGRA surface');
+            if (hard && !clip && scale === 1 && (color[3] ?? 255) === 255 && Number.isInteger(x) && Number.isInteger(y) && coverage())
+                return stamp(pixels, w, h, pitch, x, y, [color[2], color[1], color[0]]);
+            clip ??= {x: 0, y: 0, width: w, height: h};
             const x0 = Math.max(0, Math.ceil(clip.x), Math.floor(x + left * scale) - 1);
             const y0 = Math.max(0, Math.ceil(clip.y), Math.floor(y + top * scale) - 1);
             const x1 = Math.min(w, Math.floor(clip.x + clip.width), Math.ceil(x + right * scale) + 1);
             const y1 = Math.min(h, Math.floor(clip.y + clip.height), Math.ceil(y + bottom * scale) + 1);
             const dw = x1 - x0, dh = y1 - y0;
             if (dw <= 0 || dh <= 0) return null;
-            if (canvas.width < dw) canvas.width = dw;
-            if (canvas.height < dh) canvas.height = dh;
-            select(size, locale, bold, italic);
-            ctx.resetTransform();
-            ctx.clearRect(0, 0, dw, dh);
-            ctx.setTransform(scale, 0, 0, scale, x - x0, y - y0);
-            for (const line of lines) ctx.fillText(line.value, 0, line.baseline);
-            const mask = ctx.getImageData(0, 0, dw, dh).data;
+            const mask = rasterize(x - x0, y - y0, scale, dw, dh);
             const [r, g, b, alpha = 255] = color;
             let xmin = x1, ymin = y1, xmax = -1, ymax = -1;
             for (let j = y0, m = 3; j < y1; ++j) {

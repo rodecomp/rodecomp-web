@@ -112,7 +112,7 @@ def configure(config,options):
     for name,manifest in available.items():
         given=None if options.plugins is None else 'y' if name in options.plugins else 'n'
         if given is None and not quiet: print(f"{name} {manifest['version']}: {manifest['description']}")
-        config['plugins'][name]=ask(f'Turn on {name}?','y' if chosen.get(name) else 'n',yes,given,quiet)
+        config['plugins'][name]=ask(f'Turn on {name}?','y' if chosen.get(name,True) else 'n',yes,given,quiet)
     if options.plugins and (unknown:=set(options.plugins)-set(available)): raise SystemExit(f'Not in this build: {sorted(unknown)}')
     if options.font: config['font']=existing(options.font)
     return config

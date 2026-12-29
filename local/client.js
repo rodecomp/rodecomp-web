@@ -50,6 +50,8 @@ async function start({canvas,size,content,folder,windowState,plugins,ports}) {
     const fonts=await createText([fetchSync('/font')]);
     const decoders=new Map([[949,'euc-kr'],[65001,'utf-8'],[1252,'windows-1252'],[0,'windows-1252']]
         .map(([page,name]) => [page,new TextDecoder(name)]));
+    // The client draws and measures the same few texts again on most frames.
+    const runs=new Map();
     const sound=createSound(message => post('sound',{message}));
     self.soundEnded=sound.ended;
     const jpeg=(pixels,width,height) => {
@@ -71,7 +73,15 @@ async function start({canvas,size,content,folder,windowState,plugins,ports}) {
         textRun(bytes,page,style) {
             const decoder=decoders.get(page);
             if (!decoder) throw new Error(`Unsupported code page ${page}`);
-            return fonts.layout(decoder.decode(bytes),style);
+            const text=decoder.decode(bytes), key=`${style.size} ${style.bold} ${style.italic} ${text}`;
+            let run=runs.get(key);
+            if (run) runs.delete(key);
+            else {
+                run=fonts.layout(text,style);
+                if (runs.size>=1024) runs.delete(runs.keys().next().value);
+            }
+            runs.set(key,run); // Last in the map is most recently used.
+            return run;
         },
         uiSettings:windowSettings(windowState,raw => post('windowState',{raw})),
         // The server knows the real addresses. The page only says which phase comes next.

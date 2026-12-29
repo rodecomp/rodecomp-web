@@ -15,7 +15,10 @@ ROOT=Path(__file__).resolve().parents[1]
 PLUGINS=ROOT/'upstream/rodecomp-plugins/Plugins'
 OUT=ROOT/'build/modes/plugins'
 # In load order: a plugin follows the ones it depends on.
-SELECTED=('OptimizeSwitch','ResourceNameCache','ActorLookup','ActorPickPool','ActorInstances')
+SELECTED=('OptimizeSwitch','ResourceNameCache','ActorLookup','ActorPickPool','ActorInstances','UiDrawCache',
+          'FixMinimapWindowFps','FixShortcutWindowFps','FixNameBalloonFps','TerrainPickCache')
+# Functions that plugins hook by their MSVC name.
+NAMED={'??1CDCBitmap@@UAE@XZ':'_ZN9CDCBitmapD2Ev'}
 # platform/plugins/host.cpp provides these.
 PROVIDED={'SleepDelays'}
 VALUES={0x7f:'i32',0x7e:'i64',0x7d:'f32',0x7c:'f64'}
@@ -128,7 +131,7 @@ def manifests():
 
 def compile_unit(source,output,*extra):
     return ['em++','-std=c++20','-O2','-fwrapv','-fno-strict-aliasing','-fno-delete-null-pointer-checks','-fexceptions','-fdeclspec',
-            '-msimd128','-msse2','-include','windows.h','-Ibuild/modes','-Icompat/include','-Iupstream/rodecomp/Source',
+            '-msimd128','-msse2','-include','windows.h','-Iplatform/plugins/include','-Ibuild/modes','-Icompat/include','-Iupstream/rodecomp/Source',
             '-Iupstream/rodecomp/ThirdParty/fmt/include','-Iupstream/rodecomp/ThirdParty/jsoncons/include',
             '-Iupstream/rodecomp/ThirdParty/lua/src','-Iplatform','-Iplatform/plugins',f'-I{OUT.relative_to(ROOT).as_posix()}',
             *extra,'-c',str(source),'-o',str(output)]
@@ -136,11 +139,22 @@ def compile_unit(source,output,*extra):
 
 def stubs(points,types):
     """points: {function: virtual target symbol or None}."""
-    lines=[]
+    lines,originals=[],{}
     for index,name in enumerate(points):
         parameters,results,_=types[name]
         signature=f"({', '.join(parameters)}) -> ({', '.join(results)})"
         if '?' in signature: raise ValueError(f'{name}: unsupported signature')
+        if re.search(r'D[12]Ev$',name) and (parameters,results)==(('i32',),('i32',)):
+            # Destructors return their object here and nothing in MSVC, whose form the detours have.
+            original=originals[name]=f'web_hook_original{index}'
+            lines+=[f'\t.functype __real_{name} {signature}',
+                    f'\t.section .text.original{index},"",@',f'\t.type {original},@function',f'{original}:',f'\t.functype {original} (i32) -> ()',
+                    '\tlocal.get 0',f'\tcall __real_{name}','\tdrop','\tend_function',
+                    f'\t.section .text.hook{index},"",@',f'\t.globl __wrap_{name}',
+                    f'\t.type __wrap_{name},@function',f'__wrap_{name}:',f'\t.functype __wrap_{name} {signature}',
+                    '\tlocal.get 0','\ti32.const 0',f'\ti32.load web_hook_slots+{4*index}','\tcall_indirect (i32) -> ()',
+                    '\tlocal.get 0','\tend_function']
+            continue
         lines+=[f'\t.functype __real_{name} {signature}',f'\t.section .text.hook{index},"",@',f'\t.globl __wrap_{name}',
                 f'\t.type __wrap_{name},@function',f'__wrap_{name}:',f'\t.functype __wrap_{name} {signature}',
                 *(f'\tlocal.get {i}' for i in range(len(parameters))),'\ti32.const 0',f'\ti32.load web_hook_slots+{4*index}',
@@ -148,7 +162,7 @@ def stubs(points,types):
     def data(name,rows,align=2,public=True):
         lines.extend([f'\t.section .data.{name},"",@',*([f'\t.globl {name}'] if public else []),f'\t.type {name},@object',f'\t.p2align {align}',
                       f'{name}:',*rows,f'.Lend_{name}:',f'\t.size {name}, .Lend_{name}-{name}'])
-    data('web_hook_slots',[f'\t.int32 __real_{name}' for name in points])
+    data('web_hook_slots',[f"\t.int32 {originals.get(name,f'__real_{name}')}" for name in points])
     for index,(name,target) in enumerate(points.items()):
         data(f'web_hook_name{index}',[f'\t.asciz "{name}"'],0,False)
         if target: data(target,['\t.int8 0'],0)
@@ -169,6 +183,10 @@ def table(selected):
             if setting['type'] not in ('bool','int','float'): raise ValueError(f"{name}.{key}: the web host has no {setting['type']} settings")
             settings.append(f'{{"{name}","{key}",{float(setting["default"])}}}')
     lines.append(f"static constexpr PluginSetting settings[]={{{','.join(settings) or '{}'}}};")
+    lines+=['struct NamedFunction { const char* decorated; const char* name; };',
+            'extern const std::span<const NamedFunction> namedFunctions;',
+            f"static constexpr NamedFunction named[]={{{','.join(f'{{{json.dumps(a)},{json.dumps(b)}}}' for a,b in NAMED.items())}}};",
+            'const std::span<const NamedFunction> namedFunctions(named);']
     units=','.join(f'{{"{name}","{manifest["version"]}",RoPlugin_Init_{name}}}' for name,manifest in selected.items())
     lines+=[f'static constexpr PluginUnit units[]={{{units}}};',
             f'extern const std::span<const PluginSetting> pluginSettings; const std::span<const PluginSetting> pluginSettings(settings,{len(settings)});',
@@ -203,12 +221,16 @@ def inside():
     for name in selected:
         path=OUT/f'{name}.o'
         for function in sorted(read_object(path)[1]): points.setdefault(function,None)
+        source=(ROOT/folders[name]/'Plugin.cpp').read_text(encoding='utf-8')
+        for decorated in re.findall(r'HookNamed\(\s*host,\s*"([^"]+)"',source):
+            if decorated not in NAMED: raise ValueError(f'{name}: add {decorated} to NAMED')
+            points.setdefault(NAMED[decorated],None)
         undefined=subprocess.check_output(['/emsdk/upstream/bin/llvm-nm','-u','--format=just-symbols',path],text=True).split()
         for symbol in undefined:
             # ro::VirtualTarget<&Class::Function>::target names the function inside the template argument.
             if found:=re.fullmatch(r'_ZN2ro13VirtualTargetIXadL(_Z\w+)EEE6targetE',symbol): points[found[1]]=symbol
     types={}
-    for path in sorted((ROOT/'build/modes').glob('*.o')):
+    for path in (*sorted((ROOT/'build/modes').glob('*.o')),OUT/'host.o'):
         for name,entry in read_object(path)[0].items():
             if name in points and entry[2]: types[name]=entry
     # Library functions whose address a plugin takes are not the game's, and are left alone.

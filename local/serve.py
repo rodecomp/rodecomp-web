@@ -149,7 +149,7 @@ async def serve(folder,font,port=0,config=None):
         linked,_=json.loads((ROOT/PLUGINS).read_text(encoding='utf-8'))
         values={'content':f'http://{HOST}:{files.server_port}' if files else '','choose':'' if files else 'yes',
                 'ports':json.dumps({str(game[phase]):phase for phase in ('character','map')}),
-                'plugins':json.dumps({name:int(config['plugins'].get(name,False)) for name in linked})}
+                'plugins':json.dumps({name:int(config['plugins'].get(name,True)) for name in linked})}
         text=(ROOT/INDEX).read_text(encoding='utf-8')
         for name,value in values.items(): text=text.replace('{{'+name+'}}',escape(value))
         return text.encode()

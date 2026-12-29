@@ -1,6 +1,7 @@
 // Runs desktop plugins that are linked into the client. scripts/plugin_units.py gives every
 // function they hook a slot, and all calls of that function go through its slot.
 #include "RoPlugin.h"
+#include "Render/DX7/DeviceOwnerDX7.h"
 #include <cstdarg>
 #include <cstdio>
 #include <cstring>
@@ -15,10 +16,12 @@ struct HookPoint {
 };
 struct PluginSetting { const char* plugin; const char* key; double value; };
 struct PluginUnit { const char* name; const char* version; bool (*init)(const RoHostApi*); };
+struct NamedFunction { const char* decorated; const char* name; };
 extern "C" const HookPoint web_hook_points[];
 extern "C" const unsigned web_hook_count;
 extern const std::span<const PluginSetting> pluginSettings;
 extern const std::span<const PluginUnit> pluginUnits;
+extern const std::span<const NamedFunction> namedFunctions;
 
 // The page's choice for a setting, or for the whole plugin when the key is empty; -1 when it has none.
 EM_JS(double,pluginChoice,(const char* plugin,const char* key),{
@@ -49,6 +52,16 @@ bool hook(void* target,const void* detour,void** original,const char* plugin) {
     return true;
 }
 
+// Only functions that a selected plugin hooks by name.
+void* resolve(const char* decorated) {
+    for (const auto& item:namedFunctions) {
+        if (std::strcmp(item.decorated,decorated)) continue;
+        for (const auto& point:std::span(web_hook_points,web_hook_count))
+            if (!std::strcmp(point.name,item.name)) return const_cast<void*>(point.function);
+    }
+    return nullptr;
+}
+
 double setting(const char* plugin,const char* key) {
     if (const auto choice=pluginChoice(plugin,key);choice>=0) return choice;
     for (const auto& item:pluginSettings)
@@ -69,7 +82,7 @@ const char* version(const char* name) {
 
 const RoHostApi api={
     .version=RoHostApiVersion,
-    .Resolve=[](const char*) -> void* { return nullptr; },
+    .Resolve=resolve,
     .Replace=replace,
     .Log=log,
     .PluginVersion=version,
@@ -87,6 +100,8 @@ const RoHostApi api={
     .SettingPathItem=[](const char*,const char*,int) { return L""; },
 };
 }
+
+int DeviceOwnerDX7::RestoreLostSurfaces() { return 0; }
 
 // The browser paces frames, so the game's own frame sleep does not exist here.
 extern "C" void SleepDelays_SetActive(bool) {}

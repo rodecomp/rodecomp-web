@@ -22,13 +22,21 @@ struct Image {
         color = framebuffer = depth = 0;
     }
 
-    bool allocate(bool scene = false) {
-        glGenTextures(1, &color);
-        glBindTexture(GL_TEXTURE_2D, color);
-        glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA8, w, h);
+    // Most textures are only sampled, so a framebuffer waits for the first copy from or to them.
+    void attach() {
+        if (framebuffer) return;
         glGenFramebuffers(1, &framebuffer);
         glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
         glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, color, 0);
+    }
+
+    bool allocate(bool target = false, bool scene = false) {
+        glGenTextures(1, &color);
+        glBindTexture(GL_TEXTURE_2D, color);
+        glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA8, w, h);
+        // Asking for errors waits for the graphics process. Flush reports a failed plain texture.
+        if (!target) return true;
+        attach();
         if (scene) {
             glGenRenderbuffers(1, &depth);
             glBindRenderbuffer(GL_RENDERBUFFER, depth);
@@ -186,13 +194,13 @@ struct Device final : NativeDevice {
             glSamplerParameteri(samplers[i], GL_TEXTURE_WRAP_T, wrap[i%4]);
         }
         scene = {w,h};
-        if (!scene.allocate(true) || !white.allocate()) return E_FAIL;
+        if (!scene.allocate(true,true) || !white.allocate()) return E_FAIL;
         baseline();
         DWORD pixel = 0xffffffff;
         white.upload(&pixel,0,0,1,1);
         for (auto& [id,t] : textures) {
             auto& im = t.image;
-            if (!fits(im.w,im.h) || !im.allocate()) return E_FAIL;
+            if (!fits(im.w,im.h) || !im.allocate(t.target)) return E_FAIL;
             if (!t.rgba.empty()) im.upload(t.rgba.data(),0,0,im.w,im.h);
         }
         scene.bind();
@@ -204,7 +212,7 @@ struct Device final : NativeDevice {
         if (!w || !h || (w == scene.w && h == scene.h)) return S_OK;
         if (!fits(w,h)) return E_FAIL;
         Image next{w,h};
-        if (!next.allocate(true)) {
+        if (!next.allocate(true,true)) {
             scene.bind();
             return E_FAIL;
         }
@@ -233,8 +241,8 @@ struct Device final : NativeDevice {
         static uintptr_t generation = 0;
         if (!active() || resource.native || generation == UINTPTR_MAX || !fits(resource.width,resource.height)) return false;
         Image image{resource.width,resource.height};
-        bool ok = image.allocate();
-        scene.bind();
+        bool ok = image.allocate(target);
+        if (target) scene.bind();
         if (!ok) return false;
         resource.native = reinterpret_cast<void*>(++generation);
         textures.emplace(resource.native, Texture{image,target,{}});
@@ -262,6 +270,8 @@ struct Device final : NativeDevice {
         auto* b = lookup(dst);
         if (!a || !b || a == b || !active()) return;
         UINT w = std::min(src.width,dst.width), h = std::min(src.height,dst.height);
+        a->image.attach();
+        b->image.attach();
         glBindFramebuffer(GL_READ_FRAMEBUFFER,a->image.framebuffer);
         glBindFramebuffer(GL_DRAW_FRAMEBUFFER,b->image.framebuffer);
         glBlitFramebuffer(0,0,w,h,0,0,w,h,GL_COLOR_BUFFER_BIT,GL_NEAREST);
@@ -292,6 +302,7 @@ struct Device final : NativeDevice {
     void Blit(GpuResource& source, const RECT& from, const RECT& to) override {
         auto* t = lookup(source);
         if (!active() || !t) return;
+        t->image.attach();
         glBindFramebuffer(GL_READ_FRAMEBUFFER,t->image.framebuffer);
         glBindFramebuffer(GL_DRAW_FRAMEBUFFER,scene.framebuffer);
         glBlitFramebuffer(from.left,from.top,from.right,from.bottom,to.left,to.top,to.right,to.bottom,
