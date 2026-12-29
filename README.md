@@ -42,7 +42,7 @@ This is a fixed offline proof, not a general KRo viewer. It checks the selected 
 
 ## Full client startup
 
-The full client links and loads, but it is not playable. Startup stops at the native GameGuard check, which has no approved browser provider.
+The full client links and loads, but it is not playable. It does not include GameGuard. Startup stops at the signed file list check, which has no approved browser provider.
 
 ```sh
 python scripts/link_modes.py
@@ -50,7 +50,7 @@ python tests/client/check.py
 python tests/client/check.py --content <client folder>
 ```
 
-The first command compiles and links the native modes into `build/modes/modes.wasm`. The second checks in Chromium that startup stops at the integrity service. With `--content`, the check also mounts the `System` tables from a local client folder and requires all of them to load. The files are served on the loopback address for the test only and are not copied.
+The first command compiles and links the native modes into `build/modes/modes.wasm`. The second checks in Chromium that startup stops at the signed file list. With `--content`, the check also mounts the `System` tables from a local client folder and requires all of them to load. The files are served on the loopback address for the test only and are not copied.
 
 ## Local test client
 

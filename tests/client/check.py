@@ -1,4 +1,4 @@
-"""Load the linked client in a worker and check that startup stops at the integrity service.
+"""Load the linked client in a worker and check that startup stops at the signed file list.
 
 --content names a local client folder. Its System tables are mounted before the session is
 constructed and must all load. They are served from that folder and never copied.
@@ -77,9 +77,10 @@ def main():
     print(version,result)
     assert 'error' not in result
     if content: assert not result['loading'],'A System table failed to load'
-    # No provider is approved, so neither a retry nor a direct mode call may get past the check.
-    assert result['start']==[-1,-1] and result['login']==-1 and result['step']==-1
-    assert result['notices']==['integrity-service-error']*2
+    # GameGuard is not part of this client, so it reports nothing. The file list has no approved
+    # provider, so neither a retry nor a direct mode call may get past it.
+    assert result['start']==[-2,-2] and result['login']==-1 and result['step']==-1
+    assert not result['notices']
     assert set(result['phases'])=={'error'}
 
 

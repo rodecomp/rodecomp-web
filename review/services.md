@@ -36,7 +36,7 @@ Run `python -B scripts/services.py` from the web checkout. It checks clean detac
 
 **Hard release gate:** `Client/Application/Launcher.cpp:892–897,1047,1058–1079,1355` includes protector, packet manager and GameGuard paths; `Security/NProtectGameGuardMgr.cpp:109–136` checks monitoring and rejects uninitialized managers. Desktop build also adds `Recovered/nProtect/GameGuard.cpp` and describes protected postprocessing (`scripts/exe/build_exe.py:32–37,377–379`). Obtain explicit operator and provider requirements and sanctioned browser support, including denial behavior. No simulated checks, launch workaround or inference of authorization from source availability. Native setup process wait (`Launcher.cpp:1275`) and callback pumps need supported nonblocking equivalents. No approved target deployment is established by this scan.
 
-**Second integrity gate:** after GameGuard, `Launcher.cpp:1071–1076` requires `CGGHashMgr::Create`, which loads and checks the signed `RagHash.dat` (`Utility/Hash/GGHashMgr.cpp`). The browser build has no verifier for that signature and reports it as invalid, so startup would also end here. A GameGuard decision alone does not cover this check.
+**Second integrity gate:** after GameGuard, `Launcher.cpp:1071–1076` requires `CGGHashMgr::Create`, which loads and checks the signed `RagHash.dat` (`Utility/Hash/GGHashMgr.cpp`). The browser build has no verifier for that signature and reports it as invalid, so startup ends here. The decision to leave out GameGuard does not cover this check.
 
 **Third integrity gate:** `Launcher.cpp:1313–1319` requires the client's executable to appear in the process list. A page cannot list processes, so the check fails. `web_start` runs these gates in native order and stops at the first failure. `platform/mode_launch.cpp` also keeps the launcher's refusal to start without a patcher switch; the page passes none.
 
@@ -48,11 +48,11 @@ Run `python -B scripts/services.py` from the web checkout. It checks clean detac
 
 ## Release blockers
 
-A public release is blocked until each row has an approved provider. The release build reports each one as failed and stops before login; it has no stand-ins.
+A public release is blocked until every row except GameGuard has an approved provider or an owner decision to remove it. The release build reports the others as failed and stops before login.
 
 | Service | Release build | Local test build | Owner decision |
 |---|---|---|---|
-| GameGuard | Initialization error | Stand-in, verifies nothing | 2026-12-29: not wanted in the public client. The release build still stops here until the check is removed from its startup |
+| GameGuard | Not included, nothing is monitored | Stand-in, verifies nothing | 2026-12-29: not wanted in the public client |
 | Signed file list `RagHash.dat` | Invalid signature | Stand-in, verifies nothing | 2026-12-24: local server only |
 | Process list check | Fails | Stand-in, verifies nothing | 2026-12-24: local server only |
 | Patcher switch | Missing | Passed by the page's build | 2026-12-24: local server only |
@@ -75,7 +75,7 @@ The owner's rAthena containers, which the owner approved for the local test clie
 | Unsupported request | The server disconnects a client that sends 0x0BF7, the styling shop request. This also happened before the first browser login. |
 | GameGuard | No match for `gameguard` or `nprotect` in the server's login, char, map, common, config or custom sources |
 
-The desktop build links `Recovered/nProtect/GameGuard.cpp`, a stand-in that reports success and performs no checks. The normal browser build does not use one. On 2026-12-24 the owner confirmed running this server and approved stand-ins for GameGuard and the three other startup checks, for this server only. They are in `platform/mode_guards_local.cpp`, linked only by `scripts/link_modes.py --local`. The test page's gateway reaches only the three loopback ports above.
+The desktop build links `Recovered/nProtect/GameGuard.cpp`, a stand-in that reports success and performs no checks. The release browser build answers the same calls with success, because the owner does not want GameGuard in it. On 2026-12-24 the owner confirmed running this server and approved stand-ins for GameGuard and the three other startup checks, for this server only. They are in `platform/mode_guards_local.cpp`, linked only by `scripts/link_modes.py --local`. The test page's gateway reaches only the three loopback ports above.
 
 ## Representative content evidence
 

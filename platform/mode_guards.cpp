@@ -1,5 +1,6 @@
-// The launcher's checks as the released build answers them: no provider is approved,
-// so each one fails natively and the client stops before login.
+// The launcher's checks as the released build answers them. The owner does not want
+// GameGuard in it. The other checks have no approved provider, so each one fails
+// natively and the client stops before login.
 #include "mode_guards.h"
 #include "Security/NProtectGameMon.h"
 #include "Utility/Hash/GGHash.h"
@@ -17,13 +18,15 @@ INT (*GetProcAddress(HMODULE,LPCSTR))() { return nullptr; }
 bool checkClientProcess() { return false; }
 bool usePlainAccountLogin() { return false; }
 
+// This client has no GameGuard. The native manager stays, because other checks report
+// their errors through it, but nothing is monitored.
 void PreInitNPGameMonA(const char*) {}
-int InitNPGameMon() { return NPGAMEMON_INIT_ERROR; }
-int CheckNPGameMon() { return NPGAMEMON_COMM_CLOSE; }
+int InitNPGameMon() { return NPGAMEMON_SUCCESS; }
+int CheckNPGameMon() { return NPGAMEMON_SUCCESS; }
 void CloseNPGameMon() {}
 void SetCallbackToGameMon(int (*)(int,const int*)) {}
-int Send_CSAuth3ToGameMon(const unsigned char*,unsigned long,unsigned long) { return NPGAMEMON_COMM_CLOSE; }
-int SendUserIDToGameMon(const char*) { return NPGAMEMON_COMM_CLOSE; }
+int Send_CSAuth3ToGameMon(const unsigned char*,unsigned long,unsigned long) { return 0; }
+int SendUserIDToGameMon(const char*) { return 1; }
 void SetHwndToGameMon(unsigned long) {}
 
 // The hash table's signature needs the Windows crypto provider. An unsigned table is

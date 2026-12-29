@@ -44,6 +44,6 @@ One run per browser with KRo data, from the start of the worker to the login scr
 
 ## Not covered
 
-- Hosted CI has never run.
+- Hosted CI first passed on 2026-12-29, for port commit `4549d0d`, on Ubuntu 24.04. Its release client matched the Windows and Debian builds byte for byte. It does not cover login, gameplay or real client data.
 - WebKit is not supported: the viewer stopped with its missing-features message.
 - Native parity, distribution rights and the services listed in [services](services.md) are not approved.
