@@ -1,0 +1,35 @@
+schema = 1
+# Sorted, LF-separated manifest paths; changes require explicit review.
+membership = '0a395f8f08712457286f5d57f6a354f69ea5441156f476aeb5d086cb7c15c9eb'
+exclusion = 'Outside the P1 utility, data and renderer contract proof. Not approved for a linked browser client.'
+
+[[rule]]
+id = 'grid'
+profiles = ['viewer', 'client']
+source = 'Source/Utility/Math/RadialGrid.cpp'
+operation = 'unchanged'
+prelude = 'Use libc++ vector relocation and emplacement instead of MSVC private helpers.'
+tests = ['grid-order']
+
+[[rule]]
+id = 'hex'
+profiles = ['viewer', 'client']
+source = 'Source/Utility/Text/HexString.cpp'
+operation = 'unchanged'
+tests = ['mixed-case-hex']
+
+[[rule]]
+id = 'backend-data'
+profiles = ['viewer', 'client']
+source = 'Source/Render/Device/RenderBackends.cpp'
+operation = 'unchanged'
+prelude = 'Use libc++ string assignment and vector emplacement; enumerated desktop identities are test data, not available browser backends.'
+tests = ['backend-order']
+
+[[rule]]
+id = 'packet-data'
+profiles = ['client']
+source = 'Source/Network/Connection/PacketQueue.cpp'
+operation = 'unchanged'
+prelude = 'Use libc++ allocator and vector resize, preserving contiguous byte storage and testing compaction.'
+tests = ['queue-partial', 'queue-compaction']

@@ -1,0 +1,15 @@
+/upstream/
+/build/
+/private/
+/fixtures/private/
+/tests/fixtures/private/
+/captures/
+/secrets/
+.env
+.env.*
+*.pem
+*.key
+*.grf
+*.pcap*
+.venv/
+__pycache__/

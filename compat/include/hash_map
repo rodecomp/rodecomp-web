@@ -1,0 +1,12 @@
+#pragma once
+#if !defined(__EMSCRIPTEN__)
+#error Browser profile only
+#endif
+#include <unordered_map>
+
+// NRecycleObjectPoolMgr uses insert/find and destroys all remaining values.
+// This is not a serialized container and no iterator order is required.
+namespace stdext {
+template<class Key, class Value>
+using hash_map = std::unordered_map<Key, Value>;
+}

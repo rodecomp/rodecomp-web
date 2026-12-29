@@ -1,0 +1,156 @@
+let serial = 0;
+
+// The host supplies approved font bytes in priority order, never CSS or URLs.
+// Browser shaping and platform sans-serif cover characters absent from the set.
+export async function createText(fonts) {
+    if (!fonts.length) throw TypeError('Approved font required');
+    const registry = globalThis.document?.fonts ?? globalThis.fonts;
+    const faces = await Promise.all(fonts.map(async bytes => {
+        if (bytes instanceof Blob) bytes = await bytes.arrayBuffer();
+        if (!(bytes instanceof ArrayBuffer || ArrayBuffer.isView(bytes))) throw TypeError('Expected font bytes');
+        return new FontFace(`SurfaceFont${++serial}`, bytes).load();
+    }));
+    const family = [...faces.map(face => face.family), 'sans-serif'].join(',');
+    const canvas = new OffscreenCanvas(1, 1);
+    const ctx = canvas.getContext('2d', {willReadFrequently: true});
+    for (const face of faces) registry.add(face);
+    let closed = false;
+
+    function select(size, locale, bold, italic) {
+        if (closed) throw Error('Text surface closed');
+        ctx.font = `${italic?'italic ':''}${bold?'bold ':''}${size}px ${family}`;
+        ctx.lang = locale;
+        ctx.direction = 'ltr';
+        ctx.textBaseline = 'alphabetic';
+    }
+
+    // Positions are logical pixels; indices are UTF-16 offsets in the original LTR string.
+    function layout(text, {size = 16, locale = 'en_US', maxWidth = Infinity, lineHeight, bold = false, italic = false} = {}) {
+        if (!(Number.isFinite(size) && size > 0 && maxWidth > 0)) throw RangeError('Invalid text bounds');
+        locale = locale.replaceAll('_', '-');
+        const graphemes = new Intl.Segmenter(locale, {granularity: 'grapheme'});
+        const words = new Intl.Segmenter(locale, {granularity: 'word'});
+        select(size, locale, bold, italic);
+        const sample = ctx.measureText('T');
+        const ascent = sample.fontBoundingBoxAscent, descent = sample.fontBoundingBoxDescent;
+        lineHeight ??= Math.ceil(ascent + descent);
+        if (!(Number.isFinite(lineHeight) && lineHeight > 0)) throw RangeError('Invalid line height');
+        const lines = [];
+        let width = 0, left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
+        function emit(start, end) {
+            const value = text.slice(start, end), metrics = ctx.measureText(value);
+            const y = lines.length * lineHeight, baseline = y + ascent;
+            width = Math.max(width, metrics.width);
+            left = Math.min(left, -metrics.actualBoundingBoxLeft);
+            top = Math.min(top, baseline - metrics.actualBoundingBoxAscent);
+            right = Math.max(right, metrics.actualBoundingBoxRight);
+            bottom = Math.max(bottom, baseline + metrics.actualBoundingBoxDescent);
+            lines.push({start, end, value, y, baseline, width: metrics.width});
+        }
+        function paragraph(start, end) {
+            if (maxWidth !== Infinity && start < end) {
+                const value = text.slice(start, end);
+                const breaks = new Set(Array.from(words.segment(value), part => start + part.index));
+                let preferred = start;
+                for (const part of graphemes.segment(value)) {
+                    const index = end - value.length + part.index;
+                    if (breaks.has(index)) preferred = index;
+                    const after = index + part.segment.length;
+                    if (index === start || ctx.measureText(text.slice(start, after)).width <= maxWidth) continue;
+                    const split = preferred > start ? preferred : index;
+                    emit(start, split);
+                    start = split;
+                    if (start < index && ctx.measureText(text.slice(start, after)).width > maxWidth) {
+                        emit(start, index);
+                        start = index;
+                    }
+                }
+            }
+            emit(start, end);
+        }
+        let start = 0;
+        for (const newline of text.matchAll(/\r\n|[\r\n]/g)) {
+            paragraph(start, newline.index);
+            start = newline.index + newline[0].length;
+        }
+        paragraph(start, text.length);
+
+        function stops(line) {
+            if (line.stops) return line.stops;
+            select(size, locale, bold, italic);
+            const positions = [{index: line.start, x: 0}];
+            for (const part of graphemes.segment(line.value)) {
+                const end = part.index + part.segment.length;
+                const x = end === line.value.length ? line.width : ctx.measureText(line.value.slice(0, end)).width;
+                positions.push({index: line.start + end, x});
+            }
+            return line.stops = positions;
+        }
+        function caret(index, upstream = false) {
+            const row = (upstream && lines.find(line => line.end === index)) ||
+                lines.findLast(line => line.start <= index) || lines[0];
+            const positions = stops(row);
+            const point = positions.findLast(stop => stop.index <= index) ?? positions[0];
+            return {...point, y: row.y, height: lineHeight};
+        }
+        function hit(x, y, scale = 1) {
+            if (!(scale > 0 && Number.isFinite(scale))) throw RangeError('Invalid text scale');
+            const row = lines[Math.max(0, Math.min(lines.length - 1, Math.floor(y / scale / lineHeight)))];
+            const positions = stops(row);
+            let best = positions[0];
+            for (const point of positions) if (Math.abs(point.x - x / scale) < Math.abs(best.x - x / scale)) best = point;
+            return {...best, y: row.y, height: lineHeight, upstream: best.index === row.end};
+        }
+
+        // Physical origin and half-open clip. Only covered pixels are written; padding is untouched.
+        // hard disables edge smoothing, like the client's fonts: its surfaces mark transparent
+        // pixels with a key color, which a smoothed edge would blend into.
+        function draw({pixels, width: w, height: h, pitch = w * 4}, {
+            x = 0, y = 0, scale = 1, color = [255, 255, 255, 255], clip = {x: 0, y: 0, width: w, height: h}, hard = false
+        } = {}) {
+            if (!(pixels instanceof Uint8Array || pixels instanceof Uint8ClampedArray) ||
+                ![w, h, pitch].every(Number.isSafeInteger) || w < 0 || h < 0 || pitch < w * 4 || pixels.length < pitch * h ||
+                !(scale > 0 && Number.isFinite(scale))) throw RangeError('Invalid BGRA surface');
+            const x0 = Math.max(0, Math.ceil(clip.x), Math.floor(x + left * scale) - 1);
+            const y0 = Math.max(0, Math.ceil(clip.y), Math.floor(y + top * scale) - 1);
+            const x1 = Math.min(w, Math.floor(clip.x + clip.width), Math.ceil(x + right * scale) + 1);
+            const y1 = Math.min(h, Math.floor(clip.y + clip.height), Math.ceil(y + bottom * scale) + 1);
+            const dw = x1 - x0, dh = y1 - y0;
+            if (dw <= 0 || dh <= 0) return null;
+            if (canvas.width < dw) canvas.width = dw;
+            if (canvas.height < dh) canvas.height = dh;
+            select(size, locale, bold, italic);
+            ctx.resetTransform();
+            ctx.clearRect(0, 0, dw, dh);
+            ctx.setTransform(scale, 0, 0, scale, x - x0, y - y0);
+            for (const line of lines) ctx.fillText(line.value, 0, line.baseline);
+            const mask = ctx.getImageData(0, 0, dw, dh).data;
+            const [r, g, b, alpha = 255] = color;
+            let xmin = x1, ymin = y1, xmax = -1, ymax = -1;
+            for (let j = y0, m = 3; j < y1; ++j) {
+                for (let i = x0, p = j * pitch + x0 * 4; i < x1; ++i, p += 4, m += 4) {
+                    // Small unhinted strokes often cover less than half of each pixel they cross.
+                    const src = (hard ? (mask[m] < 80 ? 0 : 255) : mask[m]) * alpha / 255;
+                    if (!src) continue;
+                    const dst = pixels[p + 3] * (1 - src / 255), a = src + dst;
+                    const blue = Math.round((src * b + dst * pixels[p]) / a);
+                    const green = Math.round((src * g + dst * pixels[p + 1]) / a);
+                    const red = Math.round((src * r + dst * pixels[p + 2]) / a);
+                    const opacity = Math.round(a);
+                    if (blue === pixels[p] && green === pixels[p + 1] && red === pixels[p + 2] && opacity === pixels[p + 3]) continue;
+                    pixels[p] = blue; pixels[p + 1] = green; pixels[p + 2] = red; pixels[p + 3] = opacity;
+                    xmin = Math.min(xmin, i); xmax = Math.max(xmax, i);
+                    ymin = Math.min(ymin, j); ymax = Math.max(ymax, j);
+                }
+            }
+            return xmax < 0 ? null : {x: xmin, y: ymin, width: xmax - xmin + 1, height: ymax - ymin + 1};
+        }
+        return {width, height: lines.length * lineHeight, ascent, descent, lineHeight, lines, caret, hit, draw};
+    }
+    function close() {
+        for (const face of faces) registry.delete(face);
+        closed = true;
+        canvas.width = canvas.height = 1;
+    }
+    return {layout, close};
+}

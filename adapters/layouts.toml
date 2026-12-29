@@ -1,0 +1,26 @@
+# All other sites (including STL objects) remain enforced and blocked for adaptation.
+unknown = "block"
+assertions_sha256 = "89f3c456cbb8aaf1545db07885f56fd3349b4d2603ff14e1d8932fa694405930"
+source = "Source/Client/Replay/Replay.cpp"
+test = "tests/layouts/replay.cpp"
+
+[[layout]]
+type = "ReplayMetadataTag"
+line = 99
+assertions = ["static_assert(sizeof(ReplayMetadataTag) == 6);"]
+policy = "preserve"
+evidence = "Replay.cpp:525-543 reads signed tag and unsigned payload length, advancing six bytes before payload."
+
+[[layout]]
+type = "ReplayRecordHeader"
+line = 100
+assertions = ["static_assert(sizeof(ReplayRecordHeader) == 10);"]
+policy = "preserve"
+evidence = "Replay.cpp:638-645 reads a record, then bytes of payload including a two-byte packet ID."
+
+[[layout]]
+type = "ReplayStatusPacket"
+line = 101
+assertions = ["static_assert(sizeof(ReplayStatusPacket) == 29);", "static_assert(offsetof(ReplayStatusPacket, mode) == 17);"]
+policy = "preserve"
+evidence = "Replay.cpp:993-1001 writes packet fields including unaligned mode; retain eight trailing bytes."

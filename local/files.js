@@ -1,0 +1,74 @@
+// A read-only filesystem over the client's files. The client opens files synchronously,
+// so each one is read whole, by a blocking call, when first opened.
+const ENOENT=44, EROFS=69;
+
+export function fetchSync(url) {
+    const request=new XMLHttpRequest();
+    request.open('GET',url,false);
+    request.responseType='arraybuffer';
+    request.send();
+    if (request.status!==200) throw new Error(`${url}: HTTP ${request.status}`);
+    return new Uint8Array(request.response);
+}
+
+// Reads files from the loopback content server.
+export function openServer(base) {
+    return {index:JSON.parse(new TextDecoder().decode(fetchSync(base+'/index'))),
+        read:(root,path) => fetchSync(`${base}/${root}/${path.split('/').map(encodeURIComponent).join('/')}`)};
+}
+
+// entries: [lower-case path, size]. read returns one file's bytes.
+export function contentFs(FS,entries,read) {
+    const tree=new Map();
+    for (const [path,size] of entries) {
+        const parts=path.split('/'), name=parts.pop();
+        let folder=tree;
+        for (const part of parts) {
+            let next=folder.get(part);
+            if (!(next instanceof Map)) folder.set(part,next=new Map());
+            folder=next;
+        }
+        folder.set(name,{path,size});
+    }
+    const denied=() => { throw new FS.ErrnoError(EROFS); };
+    function create(parent,name,item) {
+        const directory=item instanceof Map;
+        const node=FS.createNode(parent,name,directory ? 0o40555 : 0o100444,0);
+        node.item=item; node.node_ops=node_ops; node.stream_ops=directory ? {} : stream_ops;
+        return node;
+    }
+    const node_ops={
+        getattr(node) {
+            const size=node.item instanceof Map ? 4096 : node.item.size, time=new Date(0);
+            return {dev:1,ino:node.id,mode:node.mode,nlink:1,uid:0,gid:0,rdev:0,size,
+                atime:time,mtime:time,ctime:time,blksize:4096,blocks:Math.ceil(size/4096)};
+        },
+        lookup(parent,name) {
+            const item=parent.item.get(name.toLowerCase());
+            if (!item) throw new FS.ErrnoError(ENOENT);
+            return create(parent,name,item);
+        },
+        readdir:node => ['.','..',...node.item.keys()],
+        setattr:denied, mknod:denied, rename:denied, unlink:denied, rmdir:denied, symlink:denied
+    };
+    const stream_ops={
+        open(stream) {
+            const {node}=stream;
+            node.users=(node.users ?? 0)+1;
+            if (node.bytes) return;
+            node.bytes=read(node.item.path);
+        },
+        close({node}) { if (--node.users===0) node.bytes=null; },
+        read({node},buffer,offset,length,position) {
+            const part=node.bytes.subarray(position,position+length);
+            buffer.set(part,offset);
+            return part.length;
+        },
+        llseek(stream,offset,whence) {
+            const position=offset+(whence===1 ? stream.position : whence===2 ? stream.node.item.size : 0);
+            if (position<0) throw new FS.ErrnoError(28);
+            return position;
+        }
+    };
+    return {mount:() => create(null,'/',tree)};
+}

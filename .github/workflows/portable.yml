@@ -1,0 +1,70 @@
+name: Portable client contracts
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  portable:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11.6'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.21.0'
+      - name: Install host tools
+        run: |
+          python -m pip install -r adapters/parser-requirements.txt playwright==1.63.0 fonttools==4.67.0 Pillow==13.0.0 websockets==13.1
+          python -m playwright install --with-deps chromium
+          python -m pip download --only-binary=:all: --no-deps --platform manylinux2014_x86_64 ninja==1.11.1.4 -d build/tools
+          sudo apt-get update && sudo apt-get install -y ffmpeg
+          clang++ --version
+      - name: Fetch and verify independent inputs
+        run: bash scripts/gate-evidence.sh python scripts/checkout.py
+      - name: Audit immutable source and dependencies
+        run: |
+          bash scripts/gate-evidence.sh python scripts/audit.py --all
+          bash scripts/gate-evidence.sh python scripts/dependencies.py
+          bash scripts/gate-evidence.sh python scripts/services.py
+      - name: Clean and incremental profiles
+        run: |
+          bash scripts/gate-evidence.sh python scripts/smoke.py
+          for profile in viewer client; do
+            bash scripts/gate-evidence.sh python scripts/verify.py --profile "$profile" --browser chromium --compare
+          done
+      - name: Build offline artifact and verify contracts
+        run: |
+          bash scripts/gate-evidence.sh python scripts/fixtures.py
+          bash scripts/gate-evidence.sh python scripts/viewer.py
+          bash scripts/gate-evidence.sh python scripts/contracts.py --before-link
+      - name: Link original application modes without unresolved symbols
+        run: |
+          bash scripts/gate-evidence.sh python scripts/link_modes.py
+          bash scripts/gate-evidence.sh python scripts/client_roots.py
+          bash scripts/gate-evidence.sh python tests/client/check.py
+      - name: Retain diagnostic evidence only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: contract-evidence-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            build/inputs.json
+            build/first-failure.txt
+            build/reports/dependency-graph.json
+            build/reports/summary.txt
+            build/reports/diagnostics.json
+            build/modes/roots.json
+            build/modes/link.json
+            build/modes/origins.json
+            build/overlay/*/sources.json
+            build/evidence/*/*.json
+            build/profiles/*/*/build.json
+            build/profiles/*/*/browser.json
+            build/profiles/*/*/equivalence.json
+          retention-days: 7

@@ -1,0 +1,81 @@
+<!doctype html><meta charset="utf-8"><title>Worker protocol checks</title>
+<script type="module">
+import {version,build,content} from './version.js';
+const result = document.createElement('output'); document.body.append(result);
+async function test(changes,expected) {
+    const worker = new Worker('./viewer.js',{type:'module'});
+    const canvas = new OffscreenCanvas(48,48);
+    let next = 0;
+    const messages=[];
+    worker.addEventListener('message',e=>messages.push(e.data));
+    function send(kind, props={}, transfer=[]) {
+        worker.postMessage({kind,id:++next,version,generation:1,...props}, transfer);
+    }
+    function receive(kind) {
+        return new Promise((resolve,reject) => {
+            const timeout=setTimeout(()=>reject(Error('Timeout: '+kind)),5000);
+            worker.onmessage = ({data:m}) => {
+                if (m.kind==='phase') return;
+                clearTimeout(timeout);
+                if(m.kind!==kind || m.generation!==1 || m.id!==next) reject(Error(JSON.stringify(m)));
+                else resolve(m);
+            };
+            worker.onerror = e => reject(Error(e.message));
+        });
+    }
+    try {
+        send('init',{canvas,build,content,locale:'en_US',width:48,height:48,...changes},[canvas]);
+        const started = await receive(expected);
+        if(expected==='error') {
+            if(!started.fatal) throw Error('Expected fatal mismatch');
+            return;
+        }
+        send('stop',{generation:0});
+        send('pause'); send('resume'); send('input',{type:3,x:0,y:0});
+        send('frame',{time:150}); await receive('frameDone');
+        send('resize',{width:96,height:72});
+        const size=await receive('resized');
+        if(size.width!==96 || size.height!==72) throw Error('Resize failed');
+        const files=Array.from({length:2048},(_,i)=>({path:`data/${i}.bmp`,file:new File(['abc'],'test.bmp')}));
+        async function waitFor(kind,id) {
+            return new Promise((resolve,reject)=>{
+                const timeout=setTimeout(()=>reject(Error('Missing '+kind)),5000);
+                function match(e) {
+                    if(e.data.kind===kind && e.data.id===id) {
+                        worker.removeEventListener('message',match);clearTimeout(timeout);resolve(e.data);
+                    }
+                }
+                worker.addEventListener('message',match);
+            });
+        }
+        send('openContent',{files});
+        const cancelled=waitFor('error',next);
+        send('cancel');
+        if ((await cancelled).message!=='Load cancelled') throw Error('Cancellation lost');
+        send('openContent',{files});
+        const progress=await waitFor('progress',next);
+        send('resize',{width:128,height:96});
+        const resized=await waitFor('resized',next);
+        if (resized.width!==128 || resized.height!==96) throw Error('Blocked resize');
+        send('frame',{time:175});
+        const tick=await waitFor('frameDone',next);
+        if(tick.clock!==25) throw Error('Heartbeat stalled');
+        send('pause'); send('resume'); send('frame',{time:999999});
+        const resumed=await waitFor('frameDone',next);
+        if (resumed.clock!==tick.clock) throw Error('Background catch-up');
+        send('openContent',{files});
+        await waitFor('progress',next);
+        send('stop'); const stopped=await waitFor('stopped',next);
+        if(stopped.jobs || stopped.textures) throw Error('Retained worker resources');
+        const phases=messages.filter(m=>m.kind==='phase').map(m=>m.phase);
+        if(phases.slice(0,3).join()!=='capabilities,renderer,ready' || !phases.includes('mount') ||
+            phases.slice(-2).join()!=='stopping,stopped') throw Error('Invalid shutdown order: '+phases);
+        if(messages.some(m=>m.id===progress.id && m.kind==='loaded')) throw Error('Late load after stop');
+    } finally { worker.terminate(); }
+}
+try {
+    for (const mismatch of [{version:42},{build:'old'},{content:'old'}]) await test(mismatch,'error');
+    await test({},'ready');
+    result.textContent='PASS';
+} catch(e) {result.textContent=String(e);}
+</script>

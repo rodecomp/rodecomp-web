@@ -1,0 +1,66 @@
+# Offline viewer operating guide
+
+Follow the [clean setup and import instructions](../README.md). Local testing only. The owner approved continuing offline client engineering with the authored baseline. That decision does not authorize distribution, a public service or pretending that an unavailable client service succeeded.
+
+## Tested matrix and limits
+
+On Windows, Chromium 153 (ANGLE with a desktop graphics card, DPR 2, and SwiftShader, DPR 1) and Firefox 155 (ANGLE, DPR 1) loaded the local fixture. WebKit 26.6 on this machine reported missing browser capabilities before canvas startup. Playwright WebKit is not a Safari test. macOS, Safari, Linux browser execution and mobile are not verified. No minimum GPU has been established. en_US is the initial locale. Pointer, keyboard, mouse wheel, volume, test audio, label, reset, rotate and pause operate locally; this build does not expose a game login.
+
+Run `python -m playwright install chromium firefox webkit`, then `python scripts/browser_matrix.py`. Keep `build/browser-matrix.json` with the software and hardware captures. Identical reset frames must have zero changed pixels on the same renderer at a matching animation phase. During progression only the sprite region should change. No cross-driver tolerance or native parity follows from this test. `python scripts/measure.py` records the hardware, compressed bundle estimate, frame intervals, loading and heap samples in `build/viewer-metrics.json`. It measures completion at the worker, not scanout. CPU-side buffers are not a complete GPU allocation census. Do not extrapolate synthetic map throughput to production.
+
+The owner-approved regression limits for this reference machine and `probe-v1` at 860×650 with Chromium SwiftShader are: cold worker first frame ≤1,000 ms, p95 frame interval ≤33.3 ms, WASM heap ≤32 MiB and stable texture count and heap after warm-up. These gates are not production performance claims.
+
+The local test client was run separately on 2026-12-24, on a desktop graphics card and the owner's server. Chromium 153 passed login, map entry, chat, a skill, combat, map changes, five disconnect and login cycles, a screenshot and exit. It drew about 55 frames per second on `pay_fild01`. WASM memory stayed at 283,377,664 bytes over the five cycles, with 202 or 203 live textures. Firefox 155 passed the same steps with one disconnect and login. It drew about 35 frames per second on the same map, and WASM memory was 408,092,672 bytes before and after the reconnect, with 204 live textures. Its attacks showed damage, but no monster died in that run, so a kill was not confirmed in Firefox. The owner dropped Safari from the supported browsers on 2026-12-25; it was never tested.
+
+The server's records were compared with the Firefox run. It logged three logins and three logoffs, matching the first entry, the return from character selection and the reconnect. The saved position, 141,175 on `pay_fild01`, matched the client's minimap after combat. Experience did not change, which fits a run without a kill. The map server logged no warnings or errors for the run. This is one test account on the owner's machine, not operator approval for wider access. No frame rate or memory budget has been agreed for this client.
+
+On 2026-12-29 the game code was first compiled with optimization, and the KRo folder was selected in the page. One startup was timed per browser and build, from the start of the worker to the login screen: headless Firefox 155 went from 21.9 to 16.8 seconds, and headless Chromium 153 from 18.7 to 13.7 seconds. The WASM file went from 26.4 to 20.4 MB, with five plugins added. In headless Firefox with up to 100 summoned plants (300 were requested, but the server's `atcommand_spawn_quantity_limit` is 100), the game spent 25.8 ms per frame in the one run of the old build, and 20.4 and 19.4 ms in two runs of the new build with the four actor and resource plugins off. Equal runs differed by up to 3.2 ms, so read these as rough figures.
+
+The desktop plugins ResourceNameCache, ActorLookup, ActorPickPool and ActorInstances load in the browser from unmodified sources. In one run, the self-checks of ActorLookup compared 7,185,822 answers and those of ActorPickPool 281,149, with no mismatch. The other two have no self-check. Switching all four within one session, eight times 20 seconds with the same crowd, gave medians of 19.61 ms per frame without them and 19.84 ms with them: no measurable gain. One session per plugin gave, without and with it: ResourceNameCache 21.09 and 22.23 ms, ActorLookup 19.98 and 20.27 ms, ActorPickPool 22.67 and 22.67 ms, ActorInstances 18.24 and 18.57 ms. A control session with none of them gave 20.08 and 19.95 ms. They are therefore off by default. Plants are monsters without equipment, so this scene does not exercise what ActorInstances does for players.
+
+Firefox 155 often showed a black or flickering picture for the canvas drawn by the worker, although the worker's own picture was complete. In Firefox the worker therefore sends each picture to the page, which shows it. Login and map entry were then displayed correctly.
+
+The optimized build then ran the full gameplay test with KRo data, the folder selected in the page and plugins off: login, chat, a skill, map changes, clicks on monsters, return to character selection, two cut connections with a new login each, and exit. A kill was not checked. An update build was running on the same machine, so the frame rates are rough.
+
+| Browser | Renderer | Frames per second on `pay_fild01` | Last position in the picture and in the database |
+|---|---|---:|---|
+| Firefox 155, headless | ANGLE Direct3D 11 (the browser masks the exact card) | 47.5 | 139,171 |
+| Chromium 153, headless shell | SwiftShader, software | 4.0 | 136,172 |
+| Chromium 153, new headless | ANGLE Direct3D 11, desktop graphics card | 176.6 | 137,168 |
+
+In all three runs WASM memory stayed at 340,066,304 bytes over the three logins, with 206 or 207 live textures. For the first two runs the server's records were also compared: three account logins, four map logins and four logoffs each, and the seven administrator commands the test typed. No discrepancy was found.
+
+The owner played the local test client on 2026-12-29 and reported good rendering, but a game cursor that trailed the real pointer. The owner did not comment on the other steps, so this is not a full approval. A public release is planned for later.
+
+The cursor trailed because each frame took one queued mouse move. Waiting moves are now merged, while button and wheel changes keep their order. The time from the last pointer move until the game showed its cursor there was measured at the login screen, headless, with a script sending the moves for one second. Each figure is the median of five tries.
+
+| Moves sent | Firefox 155, before | Firefox 155, after | Chromium 153, before | Chromium 153, after |
+|---|---:|---:|---:|---:|
+| One per displayed frame | 903 ms | 34 ms | 31 ms | 25 ms |
+| 250 per second | 412 ms | 29 ms | 437 ms | 24 ms |
+| 1,000 per second | 200 ms | 33 ms | 279 ms | 27 ms |
+
+Chrome's folder picker API hides `.ini` files from pages, so the page could not find `DATA.INI`. The page now uses a folder field in every browser. Chrome 159, Chromium 153 and Firefox 155 then reached the login screen with KRo data, and a folder without `DATA.INI` was still refused.
+
+## HTTPS and version selection
+
+Use `python scripts/https_viewer.py --cert <certificate-chain> --key <private-key>` on a trusted development machine. Supply a certificate valid for 127.0.0.1. Keep keys outside build output and source control. Open `https://127.0.0.1:9443/`. Only the public viewer directory is served. `python scripts/check_https.py` uses a temporary test certificate and OpenSSL CLI to verify the TLS endpoint, MIME types, CSP, cache and origin constraints. The controller checks the certificate separately; the isolated browser test accepts the temporary certificate. Do not disable browser validation for deployment.
+
+The local HTTPS process snapshots one bundle. For hosting after approval, publish each immutable `/build/<digest>/` directory separately and retain earlier versions until sessions drain. Serve `/current.json` with revalidation, route `/` to its entry and keep worker and WASM URLs within that version directory. Use the same MIME, CSP and same-origin resource policies as `scripts/https_viewer.py`. No cross-origin CDN, shared memory, public TCP routing or production auth is enabled. Never publish `build/` as a whole. A failed stage must not change the active pointer. Rollback affects new sessions, not an already running game.
+
+The optional `--fixture` switch on `scripts/https_viewer.py` also serves the authored fixture by digest on loopback. Select **Load bundled fixture** instead of the folder picker. A complete validated pack is required before switching the cache pointer. `scripts/check_https.py` evicts a ground file, supplies a corrupt response, verifies that the old pointer survives and then reloads the valid data. This does not publish an asset release.
+
+## Archive boundary
+
+The supplied local `DATA.INI` selects `data.grf`. Its 46-byte header reports version 0x300, a 64-bit table offset of 4,647,995,354 and 241,538 entries. It is not the supported unencrypted GRF 2.0 format. Do not mount that archive as the authored pack. `PakRegistry.cpp` uses last-registered archive first, then loose fallback; the VFS test exercises this order. `PakName::Assign` lowercases the path using `_strlwr` but does not itself translate separators. Windows CRT checks on `DATA\\Texture\\한.BMP` preserved the CP949 character and lowercased the ASCII components. `MakeResourcePath` adds `data\\` and collapses doubled forward slashes. The browser intentionally canonicalizes both separators at its boundary and rejects ambiguous names. This is not a claim of byte-for-byte equivalence for all legacy filenames. No encrypted archive payload was decoded.
+## Diagnostics and recovery
+
+- **Storage loss or quota:** reopen the selected files. OPFS is disposable scratch. Read directly from the selected File when scratch is unavailable. Regenerate the fixture if it was removed locally.
+- **Unsupported graphics:** use an engine with transferable canvas, wasm32 SIMD and WebGL 2 in a worker. Check shader diagnostics, backend, texture limits and browser GPU settings. Context restoration reinitializes the device. Restart replaces the canvas and releases the previous worker if recovery fails.
+- **Load errors:** verify the named logical file and the matching fixture manifest. Never mix revisions. Cancel or reselect the whole directory. A failed reload must leave the previous scene intact.
+- **Authentication or integrity:** the offline viewer does not authenticate. For any future deployment, reject an expired or unauthorized session and use the operator's approved sign-in. Do not pass credentials in URLs or diagnostics. If a mandatory service is missing, stop at that boundary.
+- **Upgrade failure:** keep the existing version, attach redacted build ID, pins, rule, observed diagnostic and reproduction command. Do not upload chat, local paths, private files or credentials. If stale browser data persists, close the viewer and reopen the entry URL; avoid forcing a reload during active play.
+
+## Responsibilities
+
+The local maintainer owns offline fixture and compatibility reviews. The release owner must verify clean pins, exact payload hashes, negative fixtures and the whole gate matrix, including rights, hardware, provider and operator acceptance. `scripts/update.py --check` and `--build --ci` require a clean committed downstream checkout. `--promote <run> --review <review>` requires a signed approval and evidence bound to that artifact. `--rollback <version>` is restricted to the verified predecessor. Do not promote the local-only pack. A release operator must retain the previous compatible assets, gateway and client and rehearse rollback with connected sessions before publication. See [controlled transport](../gateway/README.md) for the loopback-only test boundary.

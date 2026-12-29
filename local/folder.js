@@ -1,0 +1,112 @@
+// Reads a client folder the player selected, without sending it anywhere. The same rules as
+// Content in local/serve.py: later archives win, and the desktop plugins' file choices apply.
+import createArchive from './archive.mjs';
+
+export const FOLDERS=['system','systemen','ai','data','bgm'];
+const SEALED=0x80;
+const korean=new TextDecoder('euc-kr',{fatal:true}), utf8=new TextDecoder();
+
+// The client's own rule: CP949, else one character per byte.
+function decode(bytes) {
+    try { return korean.decode(bytes); }
+    catch { return Array.from(bytes,byte => String.fromCharCode(byte)).join(''); }
+}
+
+// The value of each [settings.<name>] table in a plugin manifest.
+function settings(text) {
+    const result=new Map();
+    let name=null;
+    for (const line of text.split(/\r?\n/)) {
+        const section=/^\s*\[(.+?)\]/.exec(line);
+        if (section) { name=/^settings\.(\w+)$/.exec(section[1])?.[1]; continue; }
+        const value=/^\s*value\s*=\s*("(?:[^"\\]|\\.)*")/.exec(line);
+        if (name && value) result.set(name,JSON.parse(value[1]));
+    }
+    return result;
+}
+
+// files: [path inside the folder, File]. replaced: local/replaced.json.
+export async function openFolder(files,replaced) {
+    const module=await createArchive(), reader=new FileReaderSync();
+    const all=new Map(files.map(([path,file]) => [path.toLowerCase(),file]));
+    const archive=new Map(), loose=new Map();
+    const bytes=(file,start=0,end=file.size) => new Uint8Array(reader.readAsArrayBuffer(file.slice(start,end)));
+    const text=path => all.has(path) ? utf8.decode(bytes(all.get(path))) : null;
+
+    // Copies the inputs in, runs one call and returns its output, or null when it failed.
+    function call(name,size,inputs,run) {
+        const pointers=[...inputs.map(input => input.length),size].map(length => module._malloc(length || 1));
+        try {
+            inputs.forEach((input,i) => module.HEAPU8.set(input,pointers[i]));
+            if (!run(...pointers)) return null;
+            return module.HEAPU8.slice(pointers.at(-1),pointers.at(-1)+size);
+        } catch (error) {
+            throw typeof error==='number' ? new Error(`${name}: decoder failed`) : error;
+        } finally { for (const pointer of pointers) module._free(pointer); }
+    }
+
+    function index(path) {
+        const file=all.get(path.toLowerCase());
+        if (!file) throw new Error(`${path} is listed in DATA.INI but is not in this folder`);
+        const header=bytes(file,0,46), view=new DataView(header.buffer);
+        if (header.length<46 || utf8.decode(header.subarray(0,14))!=='Event Horizon\0' || view.getUint32(42,true)!==0x300)
+            throw new Error(`${path}: unsupported archive`);
+        const offset=46+Number(view.getBigUint64(30,true)), count=view.getUint32(38,true);
+        const lengths=new DataView(bytes(file,offset,offset+12).buffer);
+        const extra=lengths.getUint32(0,true), packed=lengths.getUint32(4,true), size=lengths.getUint32(8,true);
+        const start=offset+12, source=bytes(file,start,start+packed), block=bytes(file,start+packed,start+packed+extra);
+        const table=call(path,size,[source],(input,output) => module._pak_inflate(input,packed,output,size));
+        if (!table) throw new Error(`${path}: damaged index`);
+        let id;
+        call(path,0,[block],input => { id=module._pak_open(input,extra); return true; });
+        const records=new DataView(table.buffer);
+        for (let i=0,at=0;i<count;++i) {
+            const end=table.indexOf(0,at), flags=records.getUint8(end+13), decoded=records.getUint32(end+9,true);
+            // Folder records have neither flag and no data.
+            if (flags&(1|SEALED) || (!flags && decoded)) {
+                const raw=table.subarray(at,end);
+                archive.set(decode(raw).replaceAll('\\','/').toLowerCase(),{file,id,raw,flags,decoded,
+                    offset:46+Number(records.getBigUint64(end+14,true)),stored:records.getUint32(end+1,true),aligned:records.getUint32(end+5,true)});
+            }
+            at=end+22;
+        }
+    }
+
+    const list=text('data.ini');
+    if (list===null) throw new Error('This folder has no DATA.INI. Select the game client folder itself.');
+    const order=[];
+    for (const line of list.split(/\r?\n/)) {
+        const found=/^\s*(\d+)\s*=\s*(.+?)\s*$/.exec(line);
+        if (found) order.push([Number(found[1]),found[2].replaceAll('\\','/')]);
+    }
+    order.sort((a,b) => b[0]-a[0]);
+    for (const [,path] of order) index(path);
+
+    for (const [path,file] of all) if (path.includes('/') && FOLDERS.includes(path.split('/')[0])) loose.set(path,file);
+    const disabled=(text('plugins/disabled.txt') ?? '').split(/\s+/);
+    const plugin=name => disabled.includes(name) ? null : text(`plugins/${name.toLowerCase()}.toml`);
+    if (plugin('ReadDataFolderFirst')!==null) for (const path of loose.keys()) archive.delete(path);
+    for (const [setting,value] of settings(plugin('CustomPaths') ?? '')) {
+        const wanted=value.replaceAll('\\','/').toLowerCase();
+        if (!wanted || !replaced[setting]) continue;
+        // Script names have no extension.
+        const source=[wanted,wanted+'.lub',wanted+'.lua'].map(path => loose.get(path)).find(Boolean);
+        if (!source) throw new Error(`CustomPaths ${setting}: ${wanted} is missing`);
+        for (const path of replaced[setting]) { archive.delete(path); loose.set(path,source); }
+    }
+
+    function read(root,path) {
+        if (root==='loose') return bytes(loose.get(path));
+        const {file,id,raw,flags,decoded,offset,stored,aligned}=archive.get(path);
+        if (!decoded) return new Uint8Array();
+        // Only encrypted entries need their padding.
+        const data=bytes(file,offset,offset+(flags&~1 ? aligned : stored));
+        const name=raw.map(byte => byte>=65 && byte<=90 ? byte+32 : byte);
+        const result=call(path,decoded,[data,name],(input,key,output) =>
+            module._pak_extract(id,input,data.length,stored,flags,key,name.length,output,decoded));
+        if (!result) throw new Error(`${path}: damaged entry`);
+        return result;
+    }
+    return {read,index:{archive:Array.from(archive,([path,entry]) => [path,entry.decoded]),
+        loose:Array.from(loose,([path,file]) => [path,file.size])}};
+}
