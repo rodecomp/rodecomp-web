@@ -4,7 +4,7 @@ import {chooseFolder} from './choose.js';
 
 // The hidden field holds the keyboard focus, so input methods can compose text.
 const canvas=document.querySelector('canvas'), editor=document.querySelector('textarea'), status=document.querySelector('output');
-const worker=new Worker('/client.js');
+const worker=new Worker(new URL('client.js',import.meta.url));
 const state=window.client={events:[],frames:0,files:0,fades:0,stats:[],measure:() => worker.postMessage({kind:'stats'}),phase:'boot',error:null};
 const show=text => { status.textContent=text; };
 const ended=channel => worker.postMessage({kind:'soundEnded',channel});

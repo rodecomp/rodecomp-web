@@ -1,5 +1,5 @@
 // Classic worker: the linked client is a script, its host services are modules.
-importScripts('/modes.js');
+importScripts('modes.js');
 
 const phases=[];
 let client, running=false, busy=false, stopped=false, leftButton=false, steps=0, stepTime=0;
@@ -26,8 +26,8 @@ async function start({canvas,content,folder,windowState,plugins,ports}) {
     probe.getExtension('WEBGL_lose_context')?.loseContext();
     enter('mount');
     const [{contentFs,fetchSync,openServer},{Stream},{createText},{createSound,encodeScreenshot},{windowSettings}]=
-        await Promise.all(['files','stream','text','media','window-settings'].map(name => import(`/${name}.js`)));
-    const files=folder ? await (await import('/folder.js')).openFolder(folder,JSON.parse(new TextDecoder().decode(fetchSync('/replaced.json'))))
+        await Promise.all(['files','stream','text','media','window-settings'].map(name => import(`./${name}.js`)));
+    const files=folder ? await (await import('./folder.js')).openFolder(folder,JSON.parse(new TextDecoder().decode(fetchSync('replaced.json'))))
         : openServer(content);
     const fonts=await createText([fetchSync('/font')]);
     const decoders=new Map([[949,'euc-kr'],[65001,'utf-8'],[1252,'windows-1252'],[0,'windows-1252']]

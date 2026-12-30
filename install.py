@@ -4,8 +4,9 @@
 
 Asks for the game server's address, the page's address and the plugins, then writes a folder that
 runs by itself. Run it again on that folder, or run the copy inside it, to change the answers.
-From the source checkout it also replaces the game files, so plugin updates arrive the same way;
---build compiles them first, which needs Docker. --yes keeps every answer that has no option.
+From the source checkout it also publishes the game files as a new version, so plugin updates arrive
+the same way; --build compiles them first, which needs Docker. The version before stays in the folder,
+and --rollback returns to it. --yes keeps every answer that has no option.
 """
 import argparse
 import json
@@ -18,13 +19,11 @@ import venv
 
 ROOT=Path(__file__).resolve().parent
 SOURCE=(ROOT/'scripts/link_modes.py').is_file()
-PLUGINS='build/modes/plugins/manifests.json'
+sys.path.insert(0,str(ROOT))
+from local import release
 PACKAGES=('websockets==13.1','cryptography==50.0.2')
-# Its own modules are imported only after its packages are installed, so these repeat local/serve.py.
-FILES=('install.py','local/dashboard.py','local/dashboard.html','local/serve.py','local/index.html','local/shell.js','local/client.js','local/files.js','local/choose.js',
-       'local/folder.js','local/replaced.json','gateway/stream.py','gateway/worker.mjs','platform/text/text.js',
-       'platform/media/media.js','platform/input/window-settings.js','platform/granny/LICENSE.txt',
-       'build/modes/modes.js','build/modes/modes.wasm','build/modes/archive.mjs',PLUGINS)
+# The server's own files. local/release.py lists the ones players load.
+FILES=('install.py','local/dashboard.py','local/dashboard.html','local/serve.py','local/release.py','gateway/stream.py','platform/granny/LICENSE.txt')
 
 
 def ask(question,default,check=str,given=None,quiet=False):
@@ -104,7 +103,7 @@ def configure(config,options):
         page['port']=ask('Port this server listens on',default,port,options.port,quiet)
     if not page['address'] and options.port: page['port']=port(str(options.port))
 
-    available=json.loads((ROOT/PLUGINS).read_text(encoding='utf-8'))['plugins']
+    available=json.loads(release.files(ROOT)[release.PLUGINS].read_text(encoding='utf-8'))['plugins']
     chosen=config.get('plugins',{})
     def names(text):
         wanted=[] if text=='none' else text.replace(',',' ').split()
@@ -141,13 +140,17 @@ def main():
     parser.add_argument('--plugins',nargs='*',metavar='NAME',help='plugins to turn on; the others are turned off')
     parser.add_argument('--font',help='TrueType font with Korean characters, sent to every player')
     parser.add_argument('--build',action='store_true',help='compile the game and plugins first')
+    parser.add_argument('--rollback',action='store_true',help='return to the version before the current one, and change nothing else')
     options=parser.parse_args()
     if options.build and not SOURCE: parser.error('--build needs the source checkout')
     folder=options.folder or (Path(ask('Install folder',ROOT/'build/web-game',quiet=options.yes)) if SOURCE else ROOT)
     folder=folder.expanduser().resolve()
     if folder==ROOT and SOURCE: parser.error('choose a folder other than the source checkout')
+    if options.rollback:
+        print(f'New players now get version {release.rollback(folder)}.')
+        return
     if options.build: build()
-    if missing:=[name for name in FILES if not (ROOT/name).is_file()]:
+    if missing:=[str(path) for path in (*(ROOT/name for name in FILES),*release.files(ROOT).values()) if not path.is_file()]:
         raise SystemExit(f"Missing: {', '.join(missing)}. Run python install.py --build first.")
 
     settings=folder/'server.json'
@@ -159,6 +162,7 @@ def main():
         for name in FILES:
             (folder/name).parent.mkdir(parents=True,exist_ok=True)
             shutil.copyfile(ROOT/name,folder/name)
+        print(f'\nPublished version {release.publish(ROOT,folder)}')
     windows=sys.platform=='win32'
     python=folder/('.venv/Scripts/python.exe' if windows else '.venv/bin/python')
     if not python.is_file(): venv.create(folder/'.venv',with_pip=True)
@@ -169,7 +173,7 @@ def main():
             (folder/f'{name}.sh').write_text(f'#!/bin/sh\ncd "$(dirname "$0")" && exec .venv/bin/python local/{script}.py "$@"\n',encoding='utf-8')
             (folder/f'{name}.sh').chmod(0o755)
     settings.write_text(json.dumps(config,indent=2)+'\n',encoding='utf-8')
-    print(f"\nInstalled in {folder}\nStart it with {'start.bat' if windows else './start.sh'}. Restart it after every change.")
+    print(f"\nInstalled in {folder}\nStart it with {'start.bat' if windows else './start.sh'}. Restart it after changing an answer.")
 
 
 if __name__=='__main__':

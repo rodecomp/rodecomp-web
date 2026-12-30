@@ -19,6 +19,7 @@ import webbrowser
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
 import install
+from local import release
 
 HOST='127.0.0.1'
 CONFIG=ROOT/'server.json'
@@ -58,7 +59,7 @@ LOCK=threading.Lock()
 
 
 def manifests():
-    path=ROOT/install.PLUGINS
+    path=release.files(ROOT)[release.PLUGINS]
     return json.loads(path.read_text(encoding='utf-8')) if path.is_file() else dict(plugins={},left={})
 
 

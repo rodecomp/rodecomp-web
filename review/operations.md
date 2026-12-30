@@ -85,6 +85,12 @@ FastItemTable 1.1.0 also hashes long strings whole while the item table loads. L
 
 The step is shorter in both browsers. The whole startup varied too much to show a gain: its median fell in Chromium and rose in Firefox. In a separate Node program that ran the same table with the plugin's code on and off, the 575,056 calls that pass item data to the game were identical.
 
+## Updating an installed copy (2026-12-30)
+
+`install.py` publishes the files players load as `versions/<id>/`, named after their contents, and then replaces `current.json`. The server follows that file without a restart and keeps the version before it available. `python install.py --rollback` returns to that version.
+
+`tests/client/versions.py` rehearses this on this machine with the built client, a script changed by one comment line and a local echo server in place of the game server. Two updates and a rollback passed while one game connection stayed open, and a damaged version was refused. The slowest answer on that connection while the server loaded an update was 5 ms in one run. A copy made by `install.py` then reached the first game screen with KRo data in headless Chromium 153 and Firefox 155. An update during real play, and an update of the server's own code, which needs a restart, were not tested.
+
 ## All linked plugins in game (2026-12-30)
 
 One session in Chromium 153 with the desktop graphics card ran the gameplay test with all 94 linked plugins on and their default settings: login, chat, a skill, map changes, clicks on monsters, return to character selection and exit. All 94 loaded and the game drew 180.0 frames per second. The pictures show some effects, such as the AP bar of ApBarAllJobs, but most plugins were not checked one by one, and many do nothing visible with their default settings. CustomShields reported `[GetShieldID] attempt to call a nil value` repeatedly: it needs the `ShieldTable` and `ShieldTable_F` scripts, whose function was not defined with this client folder. Leave it off without them.

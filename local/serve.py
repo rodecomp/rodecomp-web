@@ -35,6 +35,8 @@ from websockets.http11 import Response
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
 from gateway.stream import COOKIE, HOST, Gateway, Route
+from local import release
+from local.release import PAGES
 
 CONFIG=ROOT/'server.json'
 # page.address is empty for a page on this machine only. page.proxy means that a web server in front
@@ -47,22 +49,6 @@ SESSION=12*3600
 PLAYERS=1000
 # A slow connection needs this long to download the client.
 DOWNLOAD=300
-PAGES={'/shell.js':('local/shell.js','text/javascript'),
-       '/client.js':('local/client.js','text/javascript'),
-       '/files.js':('local/files.js','text/javascript'),
-       '/choose.js':('local/choose.js','text/javascript'),
-       '/folder.js':('local/folder.js','text/javascript'),
-       '/replaced.json':('local/replaced.json','application/json'),
-       '/archive.mjs':('build/modes/archive.mjs','text/javascript'),
-       '/modes.js':('build/modes/modes.js','text/javascript'),
-       '/modes.wasm':('build/modes/modes.wasm','application/wasm'),
-       '/stream.js':('gateway/worker.mjs','text/javascript'),
-       '/text.js':('platform/text/text.js','text/javascript'),
-       '/media.js':('platform/media/media.js','text/javascript'),
-       '/window-settings.js':('platform/input/window-settings.js','text/javascript')}
-INDEX='local/index.html'
-# The plugins linked into the client. The ones that make it faster are on unless server.json says otherwise.
-PLUGINS='build/modes/plugins/manifests.json'
 
 
 def load_config(path=CONFIG):
@@ -95,21 +81,59 @@ def certificate(name,folder):
     return tls,base64.b64encode(hashlib.sha256(public).digest()).decode()
 
 
+def page(body,mime): return body,gzip.compress(body,6),'"'+hashlib.sha256(body).hexdigest()[:32]+'"',mime
+
+
 class Files:
     """The page's files, compressed once and read again when they change."""
     def __init__(self,font):
-        self.paths={path:(ROOT/name,mime) for path,(name,mime) in PAGES.items()}
-        self.paths['/font']=(font,'font/ttf')
+        self.paths={'/font':(font,'font/ttf')}
+        self.versions={} # The current version and the one before it: {id: {name: page}}, all in memory.
+        self.version=None
+        self.lock=threading.Lock()
         self.cache={}
+        if release.current(ROOT): self.update()
+        else: self.paths.update({path:(ROOT/name,mime) for path,(name,mime) in PAGES.items()})
         for path in self.paths: self.get(path)
+
+    def update(self):
+        """Follow current.json, so an update needs no restart. Slow for a new version."""
+        with self.lock:
+            now=release.current(ROOT)
+            if not now or now['version']==self.version: return
+            version=now['version']
+            try:
+                if version not in self.versions:
+                    contents=release.verify(ROOT,version)
+                    types={path[1:]:mime for path,(_,mime) in PAGES.items()}
+                    self.versions[version]={name:page(body,types.get(name,'')) for name,body in contents.items()}
+            except (ValueError,OSError) as error:
+                if not self.version: raise
+                print(f'{error}; new players still get {self.version}',flush=True)
+                return
+            kept=(version,self.version)
+            self.version=version
+            self.versions={name:pages for name,pages in self.versions.items() if name in kept}
+
+    def base(self): return f'/v/{self.version}/' if self.version else '/'
+
+    def text(self,name):
+        """A file for the server itself."""
+        return (self.versions[self.version][name][0] if self.version else release.files(ROOT)[name].read_bytes()).decode()
+
+    def find(self,path):
+        """The page at this address, or None."""
+        if path in self.paths: return self.get(path)
+        parts=path.split('/')
+        if len(parts)!=4 or parts[1]!='v' or '/'+parts[3] not in PAGES: return None
+        return self.versions.get(parts[2],{}).get(parts[3])
 
     def get(self,path):
         file,mime=self.paths[path]
         changed=file.stat().st_mtime_ns
         if path not in self.cache or self.cache[path][0]!=changed:
-            body=file.read_bytes()
-            self.cache[path]=changed,body,gzip.compress(body,6),'"'+hashlib.sha256(body).hexdigest()[:32]+'"',mime
-        return self.cache[path][1:]
+            self.cache[path]=changed,page(file.read_bytes(),mime)
+        return self.cache[path][1]
 
 
 @asynccontextmanager
@@ -147,15 +171,16 @@ async def serve(folder,font,port=0,config=None):
         return gateway.grant(current,phase,phase).encode(),extra
 
     def index():
-        linked=json.loads((ROOT/PLUGINS).read_text(encoding='utf-8'))['plugins']
+        linked=json.loads(pages.text(release.PLUGINS))['plugins']
+        # The plugins that make the client faster are on unless server.json says otherwise.
         def plugin(name,manifest):
             changed=config['settings'].get(name,{})
             return {'on':config['plugins'].get(name,manifest['category']=='Performance'),
                     'settings':{key:changed.get(key,setting['default']) for key,setting in manifest.get('settings',{}).items()}}
-        values={'content':f'http://{HOST}:{files.server_port}' if files else '','choose':'' if files else 'yes',
+        values={'base':pages.base(),'content':f'http://{HOST}:{files.server_port}' if files else '','choose':'' if files else 'yes',
                 'ports':json.dumps({str(game[phase]):phase for phase in ('character','map')}),
                 'plugins':json.dumps({name:plugin(name,manifest) for name,manifest in linked.items()})}
-        text=(ROOT/INDEX).read_text(encoding='utf-8')
+        text=pages.text(release.INDEX)
         for name,value in values.items(): text=text.replace('{{'+name+'}}',escape(value))
         return text.encode()
 
@@ -169,10 +194,13 @@ async def serve(folder,font,port=0,config=None):
                 body,cookie=await route(request,path[7:])
                 extra+=cookie
             except (ValueError,RuntimeError): status,body=403,b''
-        elif path=='/': body,mime=index(),'text/html; charset=utf-8'
-        elif path in pages.paths:
-            body,packed,tag,mime=pages.get(path)
-            extra=[('Cache-Control','no-cache'),('ETag',tag),('Vary','Accept-Encoding')]
+        elif path=='/':
+            await asyncio.to_thread(pages.update)
+            body,mime=index(),'text/html; charset=utf-8'
+        elif found:=pages.find(path):
+            body,packed,tag,mime=found
+            # A version's files never change under their address.
+            extra=[('Cache-Control','public, max-age=31536000, immutable' if path.startswith('/v/') else 'no-cache'),('ETag',tag),('Vary','Accept-Encoding')]
             if request.headers.get('If-None-Match')==tag: status,body=304,b''
             elif 'gzip' in request.headers.get('Accept-Encoding',''):
                 body=packed

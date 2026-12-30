@@ -50,7 +50,8 @@ It asks for the install folder, the game server's address and ports, the address
 
 - **Dashboard:** `dashboard.bat` or `./dashboard.sh` in the installed folder opens a local page to change the server, the plugins and their settings, and to start or stop the web game. From this checkout, `python local/dashboard.py` does the same and can also rebuild the game.
 - **Change the server or plugins:** run `python install.py` inside the installed folder, or `python install.py <folder>` from this checkout, then restart it. Nothing is compiled.
-- **Update the game or its plugins:** run `python install.py <folder> --build` from this checkout.
+- **Update the game or its plugins:** run `python install.py <folder> --build` from this checkout. New players get the new version when they open the page, and players in the game keep theirs. If the update changed `local/serve.py` or `gateway/`, restart the web game to use it.
+- **Undo an update:** `python install.py --rollback` inside the installed folder returns to the version before.
 - **Without questions:** `--yes` keeps every current answer; `python install.py --help` lists the options.
 
 Browsers require HTTPS. For a public address, give the installer a certificate and its key, or let a web server such as nginx provide HTTPS and forward to this one, including WebSocket connections and the original `Host` header. A page set to `local` opens only on the same computer, with a certificate warning.
