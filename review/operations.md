@@ -59,6 +59,19 @@ Chrome's folder picker API hides `.ini` files from pages, so the page could not 
 
 One session in Chromium 153 with the desktop graphics card ran the gameplay test with all 94 linked plugins on and their default settings: login, chat, a skill, map changes, clicks on monsters, return to character selection and exit. All 94 loaded and the game drew 180.0 frames per second. The pictures show some effects, such as the AP bar of ApBarAllJobs, but most plugins were not checked one by one, and many do nothing visible with their default settings. CustomShields reported `[GetShieldID] attempt to call a nil value` repeatedly: it needs the `ShieldTable` and `ShieldTable_F` scripts, whose function was not defined with this client folder. Leave it off without them.
 
+A second check played one scene in Chromium 153 with every plugin off, then with eight on and settings that stand out, and compared the pictures:
+
+| Plugin | Setting tried | Seen in the game |
+|---|---|---|
+| HealthBars | larger player and monster bars | yes |
+| ExpBars | numbers and bottom bar | yes; the 20 pixel bottom bar covers the chat input |
+| ChatColors | own chat in orange | yes |
+| ChatWindowStyle | dark blue background | yes |
+| CamAngle | starting angle -65 | yes |
+| FixWheelZoom | five quick wheel turns | yes; the camera zoomed further than without it |
+| BalloonText | yellow text, size 20 | size yes; the text was cyan. This plugin version swaps red and blue; version 1.2.2 reads the colour correctly |
+| NumberFormats | inventory limit 250 | not checked: the inventory window did not open in the test |
+
 ## Plugins in their own files (trial, 2026-12-30)
 
 A trial build loaded FastItemTable (2 KB) and UiDrawCache (16 KB) from their own `.wasm` files and reached the login screen in Chromium in three of three runs. Plugins are still linked into the published client. Separate files need the whole game compiled as movable code, a slot on nearly every game function (14,919 in the trial) and those names visible to the files. The page must also wait for each file while plugins start; without that wait, the game crashed when both files were on.
