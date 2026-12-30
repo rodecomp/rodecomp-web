@@ -75,10 +75,7 @@ progress:indeterminate,progress:indeterminate::-webkit-progress-bar {background:
 [data-art~=icon] #progress::before {content:'';display:block;width:56px;height:56px;margin:14px auto 0;background:url(/art/icon.png) center/contain no-repeat;transform-origin:50% 100%;animation:hop .9s infinite}
 @keyframes run {from {background-position:100% 0} to {background-position:0 0}}
 @keyframes hop {0%,100% {transform:scale(1.08,.9);animation-timing-function:ease-out} 45% {transform:translateY(-14px) scale(.96,1.05);animation-timing-function:ease-in}}
-/* Systems that ask for less motion keep the fluid, the glow, the smooth growth and the wings. landing.js sets this class and offers the rest. */
-.calm .rays::before,.calm .glint,.calm #progress::before {animation:none!important}
 #message:empty {display:none} #message {margin:10px 0!important;white-space:pre-wrap;overflow-wrap:anywhere;color:#ffe2ae}
-#panel>a,#motion {display:inline-block;margin:9px 8px 0;color:inherit;font-size:13px}
 /* Little height: a smaller crest and less space. Tall screens: everything moves up, above the characters. */
 @media (max-height:720px) { #landing {margin:4px 0} [data-art~=crest] #crest {width:36%;padding-top:18.5%} [data-art~=logo] #logo {width:250px;margin-bottom:-24px} h1 {font-size:38px} h1+p {margin:4px 30px 14px} #panel {padding:16px 22px 10px} .rule {margin:4px 0 0} #own {margin-bottom:6px!important} }
 @media (max-aspect-ratio:4/5) { body {align-items:start} [data-art~=crest] #crest {width:50%;padding-top:25.6%} }
@@ -132,7 +129,7 @@ textarea {position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;border:0;pa
 <div id="progress" class="inset" hidden><p id="doing"></p><progress aria-labelledby="doing"></progress><p id="amount" class="soft"></p></div>
 <p id="message" role="alert"></p>
 <div id="ended" hidden><div class="winged"><i class="wing"></i><i class="wing right"></i><button id="again" class="main"><svg class="plate" aria-hidden="true"><use href="#plate"/></svg>Back to start</button></div></div>
-<a href="{{base}}licenses.txt" target="_blank" rel="noopener">Library licences</a><button id="motion" class="link" hidden></button></div></main>
+</div></main>
 <div id="game" hidden><canvas width="1024" height="768" aria-label="Game"></canvas>
 <textarea autocomplete="off" spellcheck="false" aria-label="Game keyboard input"></textarea>
 <output aria-live="polite"></output></div>

@@ -79,8 +79,7 @@ function painter(canvas) {
 }
 
 // Fills one button while it is the main one. gather(button) is called while power gathers, to draw in a small light.
-// While calm() is true, the button does not lean or flash.
-export function pour(button,gather,calm) {
+export function pour(button,gather) {
     const canvas=document.createElement('canvas');
     canvas.className='fluid'; canvas.setAttribute('aria-hidden','true');
     const now={time:Math.random()*50,power:0,flash:0,x:.5,y:.5}, goal={x:.5,y:.5};
@@ -89,12 +88,11 @@ export function pour(button,gather,calm) {
         const box=button.getBoundingClientRect();
         goal.x=(event.clientX-box.x)/box.width; goal.y=1-(event.clientY-box.y)/box.height;
     });
-    button.addEventListener('click',() => { if (!calm()) now.flash=1; });
+    button.addEventListener('click',() => { now.flash=1; });
     const write=() => {
         const set=(name,value) => button.style.setProperty(name,value.toFixed(3));
-        const lean=calm() ? 0 : now.power;
         set('--power',now.power); set('--glow',Math.min(1,.3+.12*Math.sin(now.time*2.2)+.7*now.power+now.flash));
-        set('--tx',(now.x*2-1)*lean); set('--ty',(now.y*2-1)*lean);
+        set('--tx',(now.x*2-1)*now.power); set('--ty',(now.y*2-1)*now.power);
     };
     const step=stamp => {
         const passed=Math.min(.05,(stamp-last)/1000); last=stamp;
