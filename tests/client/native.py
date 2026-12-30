@@ -18,10 +18,10 @@ import sys
 import time
 
 ROOT=Path(__file__).resolve().parents[2]
-# SoundSettings lets the client start while no audio output can be opened. AllowModifiedGrfs and
-# ReadDataFolderFirst accept the owner's repacked archives and loose files, which Gravity's list lacks.
+# AllowModifiedGrfs and ReadDataFolderFirst accept the owner's repacked archives and loose files, which
+# Gravity's list lacks. The client needs an audio output to start, even though the test is silent.
 # GrfsEmbedded opens every archive named in DATA.INI.
-NEEDED={'GameControl','PerfMonitor','AllowMultipleInstances','SoundSettings','ClientInfo','RendererCore','RendererOpenGL',
+NEEDED={'GameControl','PerfMonitor','AllowMultipleInstances','ClientInfo','RendererCore','RendererOpenGL',
         'AllowModifiedGrfs','ReadDataFolderFirst','GrfsEmbedded'}
 
 
@@ -55,7 +55,8 @@ def main():
     for path in source.iterdir():
         if path.is_file() and path.suffix.lower() in ('.exe','.dll','.asi','.m3d','.dat','.des'):
             shutil.copy2(path,client/path.name)
-    shutil.copytree(source/'plugins',client/'plugins',dirs_exist_ok=True)
+    shutil.rmtree(client/'plugins',ignore_errors=True) # Plugins that --client no longer has.
+    shutil.copytree(source/'plugins',client/'plugins')
     matrix.reset_mutable(source,client)
     (client/'data/clientinfo.xml').write_text(SERVICE,encoding='ascii')
     documents=matrix.manifests(client/'plugins')
@@ -63,7 +64,7 @@ def main():
     while more:={name for plugin in needed for name in documents[plugin].get('dependencies',{})}-needed: needed|=more
     disabled=set(documents)-needed
     matrix.set_values(client/'plugins',documents,'GameControl',{'Enabled':True})
-    matrix.set_values(client/'plugins',documents,'SoundSettings',{'ContinueWithoutAudio':True})
+    matrix.set_values(client/'plugins',documents,'ClientInfo',{'FixedServer':''}) # It would replace the address in SERVICE.
     matrix.write_backend(client/'plugins',matrix.BACKENDS['gl'][0])
     matrix.write_options(client,1024,768)
     # The browser client starts without saved options, so use the outdoor camera of the content's
