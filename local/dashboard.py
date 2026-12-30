@@ -4,6 +4,12 @@
 
 Opens a page with the game server's address, the plugins and their settings, and starts or stops the
 web game. In the source checkout it can also rebuild the game. Everything is saved in server.json.
+
+With a command it changes the plugins without the page, for example:
+
+    python local/dashboard.py list
+    python local/dashboard.py enable Zoom
+    python local/dashboard.py set Zoom Distance 840
 """
 import argparse
 from collections import deque
@@ -135,6 +141,86 @@ def save(sent):
         GAME.start()
 
 
+def find(name,plugins):
+    """The plugin's own spelling of its name."""
+    found=next((other for other in plugins if other.lower()==name.lower()),None)
+    if found: return found
+    why=next((why for other,why in manifests()['left'].items() if other.lower()==name.lower()),None)
+    raise ValueError(f'{name} is not available on the web: {why}.' if why else f'There is no plugin {name}.')
+
+
+def related(name,plugins,users=False):
+    """The plugins it needs, or the ones that need it, directly or not."""
+    result,left=[],[name]
+    while left:
+        now=left.pop()
+        for other in plugins:
+            if other not in result and other!=name and (now in plugins[other].get('dependencies',{}) if users else other in plugins[now].get('dependencies',{})):
+                result.append(other)
+                left.append(other)
+    return sorted(result)
+
+
+def command(options):
+    """Run one command of the command line."""
+    now=state()
+    plugins,config=now['plugins'],now['config']
+    on,settings=config['plugins'],config['settings']
+    show=lambda value: json.dumps(value,ensure_ascii=False)
+    done=[] # Printed once the change is saved.
+    if options.command=='list':
+        width=max(map(len,plugins),default=0)
+        for name in sorted(plugins,key=str.lower): print(f"{name:{width}}  {plugins[name]['version']:8} {'on ' if on[name] else 'off'}  {plugins[name]['category']}")
+        return
+    if options.command=='export':
+        options.file.write_text(json.dumps(dict(plugins=on,settings=settings),indent=2,ensure_ascii=False)+'\n',encoding='utf-8')
+        print(f'Written to {options.file}')
+        return
+    if options.command=='import':
+        sent=json.loads(options.file.read_text(encoding='utf-8'))
+        if not isinstance(sent,dict) or not all(isinstance(sent.get(part),dict) for part in ('plugins','settings')) or not all(isinstance(values,dict) for values in sent['settings'].values()):
+            raise ValueError(f'{options.file} is not a file written by export.')
+        done+=[f'Skipped {name}: not in this game' for name in sorted({*sent['plugins'],*sent['settings']}-set(plugins))]
+        on.update({name:value for name,value in sent['plugins'].items() if name in plugins})
+        for name,values in sent['settings'].items():
+            if name not in plugins: continue
+            done+=[f'Skipped {name}, {key}: there is no such setting' for key in sorted(set(values)-set(plugins[name].get('settings',{})))]
+        # A listed plugin gets exactly the file's settings.
+        for name in sent['plugins']: settings.pop(name,None)
+        settings.update({name:values for name,values in sent['settings'].items() if name in plugins})
+    else:
+        name=find(options.name,plugins)
+        manifest=plugins[name]
+        declared=manifest.get('settings',{})
+        if options.command=='info':
+            print(f"{name} {manifest['version']}, {'on' if on[name] else 'off'}\n{manifest.get('description','')}")
+            for title,names in (('Needs',related(name,plugins)),('Needed by',related(name,plugins,True)),('Does not work with',manifest.get('conflicts',[]))):
+                if names: print(f"{title}: {', '.join(names)}")
+            for key,declaration in declared.items():
+                value=settings.get(name,{}).get(key,declaration['default'])
+                limits=', '.join([*declaration.get('values',[]),*(f'{word} {declaration[word]}' for word in ('min','max') if word in declaration)])
+                print(f"  {key} = {show(value)}{'' if value==declaration['default'] else '  (default '+show(declaration['default'])+')'}  {declaration.get('label','')}{' ['+limits+']' if limits else ''}")
+            return
+        if options.command in ('enable','disable'):
+            wanted=options.command=='enable'
+            changed=[other for other in (name,*related(name,plugins,not wanted)) if on[other]!=wanted]
+            if not changed: return print(f"{name} is already {'on' if wanted else 'off'}")
+            on.update(dict.fromkeys(changed,wanted))
+            done.append(f"Turned {'on' if wanted else 'off'}: {', '.join(changed)}")
+        else:
+            key=next((other for other in declared if other.lower()==options.key.lower()),None)
+            if not key: raise ValueError(f"{name} has no setting {options.key}. It has: {', '.join(declared) or 'none'}.")
+            if options.command=='reset': value=declared[key]['default']
+            elif declared[key]['type'] in ('string','path','enum'): value=options.value
+            else:
+                try: value=json.loads(options.value)
+                except ValueError: raise ValueError(f'{key} takes a value such as {show(declared[key]["default"])}.')
+            settings.setdefault(name,{})[key]=value
+            done.append(f'{name}, {key}: {show(value)}')
+    save(config)
+    print(*done,'Saved. Restart the web game to use it.',sep='\n')
+
+
 def build(_):
     if not install.SOURCE: raise ValueError('Rebuilding needs the source checkout.')
     BUILD.start()
@@ -184,7 +270,19 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__,formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--port',type=int,default=8450)
     parser.add_argument('--no-browser',action='store_true',help='only print the address')
+    commands=parser.add_subparsers(dest='command',title='commands, instead of the page',metavar='')
+    commands.add_parser('list',help='every plugin, and whether it is on')
+    for name,text in (('info','what a plugin does, needs and is set to'),('enable','turn a plugin on, with the ones it needs'),
+                      ('disable','turn a plugin off, with the ones that need it')): commands.add_parser(name,help=text).add_argument('name')
+    for name,text in (('set','change a setting; lists are written as ["a","b"]'),('reset','return a setting to its default')):
+        added=commands.add_parser(name,help=text)
+        for argument in ('name','key',*(['value'] if name=='set' else [])): added.add_argument(argument)
+    for name,text in (('export','write the plugins that are on and their settings to a file'),('import','use such a file')):
+        commands.add_parser(name,help=text).add_argument('file',type=Path)
     options=parser.parse_args()
+    if options.command:
+        try: return command(options)
+        except (ValueError,OSError) as error: raise SystemExit(str(error))
     with ThreadingHTTPServer((HOST,options.port),Handler) as server:
         address=f'http://{HOST}:{server.server_port}/'
         print(f'{address}  (Ctrl+C stops the dashboard and the web game it started)',flush=True)
