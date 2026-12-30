@@ -82,8 +82,8 @@ def pictures(text):
     """A folder with pictures for the landing page, or '' for none."""
     if text in ('','none'): return ''
     path=Path(text).expanduser().resolve()
-    if not any((path/name).is_file() for name in ('background.webp','phone.webp','crest.webp','icon.png')):
-        raise ValueError(f'{path} has none of background.webp, phone.webp, crest.webp and icon.png.')
+    if not any((path/name).is_file() for name in ('background.webp','phone.webp','logo.webp','crest.webp','icon.png')):
+        raise ValueError(f'{path} has none of background.webp, phone.webp, logo.webp, crest.webp and icon.png.')
     return str(path)
 
 

@@ -51,7 +51,7 @@ DEFAULT={'game':{'host':HOST,'login':6900,'character':6121,'map':5121},
          'page':{'address':'','listen':HOST,'port':8443,'proxy':False,'certificate':'','key':''},
          'data':{'folder':''},'plugins':{},'settings':{},'font':'','art':''}
 # The pictures the landing page can use from the folder in art. Each one is optional.
-ART={'background.webp':'image/webp','phone.webp':'image/webp','crest.webp':'image/webp','icon.png':'image/png'}
+ART={'background.webp':'image/webp','phone.webp':'image/webp','logo.webp':'image/webp','crest.webp':'image/webp','icon.png':'image/png'}
 SESSION=12*3600
 PLAYERS=1000
 # A slow connection needs this long to download the client.

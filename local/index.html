@@ -10,6 +10,9 @@ body[data-art~=background]:has(#landing:not([hidden])) {background:#3f78bd url(/
 @media (max-aspect-ratio:4/5) { body[data-art~=phone]:has(#landing:not([hidden])) {background:#3f78bd url(/art/phone.webp) 50% 100%/cover no-repeat fixed} }
 #landing {box-sizing:border-box;width:min(506px,100vw - 24px);margin:12px 0;text-align:center}
 #crest {display:none} [data-art~=crest] #crest {display:block;height:0;width:58%;margin:0 auto -10px;padding-top:29.7%;background:url(/art/crest.webp) center/contain no-repeat;filter:drop-shadow(0 6px 10px #0a1c3a80)}
+/* The logo replaces the crest and the written title. The ribbon hangs between its long letters. */
+#logo {display:none} [data-art~=logo] #logo {display:block;width:min(400px,84%);aspect-ratio:1200/735;margin:0 auto -40px;background:url(/art/logo.webp) center/contain no-repeat;filter:drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff) drop-shadow(0 0 9px #ffffffb0) drop-shadow(0 5px 8px #0a1c3a80)}
+[data-art~=logo] #crest {display:none!important} [data-art~=logo] h1:not(.said) {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)} [data-art~=logo]:has(.said) #logo {margin-bottom:-20px}
 h1 {position:relative;margin:0;font:700 clamp(38px,11vw,50px)/1.1 Cinzel,"Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif;letter-spacing:.01em;color:#fff;-webkit-text-stroke:6px #17305c;paint-order:stroke fill;text-shadow:0 3px 0 #17305c,0 6px 16px #0a1c3aa0}
 /* The ribbon below the title. */
 h1+p {position:relative;display:inline-block;margin:6px 30px 20px;padding:3px 8px;color:#fff;background:linear-gradient(#40586e,#2a3f55);border:solid #d9ab55;border-width:2px 0;box-shadow:0 0 0 1px #3d2a10,0 4px 10px #0a1c3a66}
@@ -26,34 +29,43 @@ svg.gold {position:absolute;pointer-events:none;overflow:visible;--gem:#d3243c} 
 .rule {display:flex;align-items:center;margin:10px 0 6px} .rule svg.gold {position:static;width:140px;height:28px;--gem:#f4b63a}
 .rule::before,.rule::after {content:'';flex:1;height:2px;background:linear-gradient(90deg,#e3b86200,#e3b862);box-shadow:0 1px #3d2a1066} .rule::after {transform:scaleX(-1)}
 button {box-sizing:border-box;font:inherit;color:inherit;border:0;background:none;cursor:pointer} button:focus-visible {outline:3px solid #fff;outline-offset:2px;border-radius:8px}
-button:not(.link) {position:relative;z-index:1;display:block;margin:0 auto;width:min(290px,100%);height:60px;padding:0 40px;font-size:18px;text-shadow:0 1px 3px #14202f;filter:drop-shadow(0 3px 4px #14202f80)}
+button:not(.link) {position:relative;z-index:1;display:block;margin:0 auto;width:min(290px,100%);height:60px;padding:0 40px;font-size:18px;text-shadow:0 1px 3px #14202f}
 /* Their picture is the symbol "plate"; these are its colors. */
 .plate {position:absolute;z-index:-2;inset:0;width:100%;height:100%;overflow:visible;--face:url(#steel);--flare:url(#cold);--vein:#d9ecff;--a:#d8f0ff;--b:#5fb2f0;--c:#2b7fc9;--d:#123f78}
 .main .plate {--face:url(#amber);--flare:url(#warm);--vein:#ffe9a6;--a:#ffd3d0;--b:#f0505a;--c:#c41c30;--d:#6d0717}
 .plate .light {animation:breathe 2.4s ease-in-out infinite alternate} .plate .glint {animation:glint 3.6s ease-in-out infinite;transform-box:fill-box;transform-origin:center} .plate .glint.late {animation-delay:1.5s}
 @keyframes breathe {from {opacity:.6} to {opacity:1}}
 @keyframes glint {0%,55%,100% {opacity:0;transform:scale(.2) rotate(0)} 75% {opacity:1;transform:scale(1) rotate(45deg)}}
-/* Buttons grow with a small overshoot, are squeezed when pressed, and a light runs over them. */
-button:not(.link) {transition:transform .35s cubic-bezier(.34,1.8,.5,1),filter .2s;touch-action:manipulation}
-button:not(.link):is(:hover,:focus-visible) {transform:scale(1.05);filter:drop-shadow(0 6px 8px #14202f80) brightness(1.14)}
-button:not(.link):active {transform:scale(.95,.88);filter:drop-shadow(0 1px 2px #14202f) brightness(.95);transition-duration:.07s}
+/* Buttons grow with a small overshoot, lean towards the mouse and are squeezed when pressed. fluid.js fills them and sets the variables. */
+button:not(.link) {--aura:#7cc8ff;touch-action:manipulation;transition:scale .45s cubic-bezier(.34,1.8,.5,1);transform:perspective(500px) rotateX(calc(var(--ty,0)*9deg)) rotateY(calc(var(--tx,0)*7deg))}
+/* The glow is a blurred shape that only changes its opacity: a filter on the button would be drawn anew for every frame. */
+button:not(.link)::before {content:'';position:absolute;z-index:-3;inset:6% 4%;border-radius:30px;background:var(--aura);filter:blur(12px);opacity:var(--glow,.3);will-change:opacity}
+button.main:not(.link) {--aura:#ffc64a}
+button:not(.link):is(:hover,:focus-visible) {scale:1.07}
+button:not(.link):active {scale:.96 .88;transition-duration:.07s}
+.fluid {position:absolute;z-index:-1;left:12%;top:25.7%;width:76%;height:48.6%;clip-path:polygon(5.5% 0,94.5% 0,100% 30%,100% 70%,94.5% 100%,5.5% 100%,0 70%,0 30%)}
+/* Rays behind the button, as strong as its power. They end where the text below it begins. */
+.rays {clip-path:inset(0 0 30%);position:absolute;z-index:-3;inset:-75% -14%;pointer-events:none;opacity:calc(var(--power,0)*.85);-webkit-mask:radial-gradient(closest-side,#000 45%,#0000);mask:radial-gradient(closest-side,#000 45%,#0000);overflow:hidden}
+.rays::before {content:'';position:absolute;left:50%;top:50%;width:130%;aspect-ratio:1;translate:-50% -50%;background:repeating-conic-gradient(#0000 0 7deg,var(--aura) 13deg,#0000 19deg 30deg);animation:wheel 24s linear infinite}
+@keyframes wheel {to {rotate:1turn}}
 button:not(.link)::after {content:'';position:absolute;z-index:-1;inset:23% 11%;clip-path:polygon(5% 0,95% 0,100% 30%,100% 70%,95% 100%,5% 100%,0 70%,0 30%);background:linear-gradient(110deg,#fff0 42%,#fffbe0b0 50%,#fff0 58%) 130% 0/300% 100% no-repeat}
 button:not(.link):is(:hover,:focus-visible)::after {animation:shine .7s ease-out}
 @keyframes shine {from {background-position:130% 0} to {background-position:-30% 0}}
 @keyframes sweep {0%,60% {background-position:130% 0} 85%,100% {background-position:-30% 0}}
-@keyframes glow {from {filter:drop-shadow(0 3px 4px #14202f80) drop-shadow(0 0 2px #ffd36a55)} to {filter:drop-shadow(0 3px 4px #14202f80) drop-shadow(0 0 11px #ffd36a)}}
 @keyframes flap {0%,100% {rotate:0deg} 50% {rotate:var(--up)}}
-button.main:not(.link) {animation:glow 1.6s ease-in-out infinite alternate} button.main:not(.link):is(:hover,:focus-visible) {animation:none;filter:drop-shadow(0 6px 8px #14202f80) drop-shadow(0 0 14px #ffd36a) brightness(1.12)}
 button.main:not(.link)::after {animation:sweep 4s ease-in-out infinite}
+.ring {position:fixed;z-index:2;width:300px;height:90px;margin:-45px -150px;box-sizing:border-box;pointer-events:none;border:3px solid #fff3c4;border-radius:50%;box-shadow:0 0 22px #ffc64a,inset 0 0 22px #ffc64a}
 .spark {position:fixed;z-index:2;width:14px;height:14px;margin:-7px;pointer-events:none;background:#ffe28a;clip-path:polygon(50% 0,60% 40%,100% 50%,60% 60%,50% 100%,40% 60%,0 50%,40% 40%)}
 button.main:not(.link) {width:100%;height:auto;aspect-ratio:300/74;font-size:25px;font-weight:600;color:#fffaE6;text-shadow:0 0 2px #4a2200,0 1px 2px #4a2200,0 2px 3px #4a2200,0 0 14px #ffdf8a}
-#folder button::before {content:'';display:inline-block;width:26px;height:21px;margin-right:9px;vertical-align:-4px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 21' stroke='%233d2a10' stroke-linejoin='round'%3E%3Cpath d='M2 19V3Q2 2 3 2H9L12 5H21V9' fill='%23c98f35'/%3E%3Cpath d='M2 19L6 8H25L21 19Z' fill='%23f3cf7f'/%3E%3C/svg%3E") center/contain no-repeat}
-/* The wings are the outer thirds of the crest. */
+#folder button span::before {content:'';display:inline-block;width:26px;height:21px;margin-right:9px;vertical-align:-4px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 21' stroke='%233d2a10' stroke-linejoin='round'%3E%3Cpath d='M2 19V3Q2 2 3 2H9L12 5H21V9' fill='%23c98f35'/%3E%3Cpath d='M2 19L6 8H25L21 19Z' fill='%23f3cf7f'/%3E%3C/svg%3E") center/contain no-repeat}
+/* The wings are the outer thirds of the crest. The cutout is inside and the glow outside, because a cutout also cuts the glow of its own element. */
 .winged {position:relative;width:min(316px,100% - 72px);margin:0 auto}
-[data-art~=crest] .winged::before,[data-art~=crest] .winged::after {content:'';position:absolute;top:-4px;right:calc(100% - 24px);width:66px;height:62px;background:url(/art/crest.webp) 0 0/190px auto no-repeat;clip-path:polygon(0 0,100% 0,100% 100%,72% 88%,42% 76%,0 76%)}
-[data-art~=crest] .winged::after {right:auto;left:calc(100% - 24px);background-position:100% 0}
-.winged::before {--up:9deg;transform-origin:100% 80%} .winged::after {--up:-9deg;transform-origin:0 80%}
-.winged::before,.winged::after {animation:flap 3.2s ease-in-out infinite} .winged:has(button:is(:hover,:focus-visible))::before,.winged:has(button:is(:hover,:focus-visible))::after {--up:20deg;animation-duration:.45s} .winged:has(button:is(:hover,:focus-visible))::after {--up:-20deg}
+.wing {display:none;position:absolute;top:-4px;right:calc(100% - 24px);width:66px;height:62px;--up:9deg;transform-origin:100% 80%} [data-art~=crest] .wing {display:block}
+.wing::before {content:'';position:absolute;inset:0;background:url(/art/crest.webp) 0 0/190px auto no-repeat;clip-path:polygon(0 0,100% 0,100% 100%,72% 88%,42% 76%,0 76%)}
+.wing.right {right:auto;left:calc(100% - 24px);--up:-9deg;transform-origin:0 80%} .wing.right::before {background-position:100% 0}
+.wing {animation:flap 2.6s ease-in-out infinite;transition:scale .7s cubic-bezier(.34,1.7,.5,1),translate .7s cubic-bezier(.34,1.7,.5,1),filter .6s}
+/* The wings unfold when the button wakes. */
+.winged:has(button:is(:hover,:focus-visible)) .wing {scale:1.28;translate:-5px -3px;filter:drop-shadow(0 0 7px #ffe49a) brightness(1.1)} .winged:has(button:is(:hover,:focus-visible)) .wing.right {translate:5px -3px}
 .paper {margin-top:-5px;padding:12px 12px 9px;color:#3f2c17;text-shadow:none;background:radial-gradient(ellipse,#fbf3df 55%,#e9d8b4);border:1px solid #b08a4c;border-radius:5px;box-shadow:inset 0 0 0 2px #fdf8ea,0 2px 6px #14202f66} .paper p+p {margin-top:4px}
 .inset {padding:12px;background:#22364fd9;border:1px solid #14243a;border-radius:6px;box-shadow:0 1px #ffffff40,inset 0 2px 8px #0c182999}
 #folder .inset {margin-top:-30px;padding-top:36px} #own {margin-bottom:12px!important;font-size:16px}
@@ -69,7 +81,7 @@ progress:indeterminate,progress:indeterminate::-webkit-progress-bar {background:
 #message:empty {display:none} #message {margin:10px 0!important;white-space:pre-wrap;overflow-wrap:anywhere;color:#ffe2ae}
 #panel>a {display:inline-block;margin-top:9px;color:inherit;font-size:13px}
 /* Little height: a smaller crest and less space. Tall screens: everything moves up, above the characters. */
-@media (max-height:720px) { #landing {margin:4px 0} [data-art~=crest] #crest {width:36%;padding-top:18.5%} h1 {font-size:38px} h1+p {margin:4px 30px 14px} #panel {padding:16px 22px 10px} .rule {margin:4px 0 0} #own {margin-bottom:6px!important} }
+@media (max-height:720px) { #landing {margin:4px 0} [data-art~=crest] #crest {width:36%;padding-top:18.5%} [data-art~=logo] #logo {width:250px;margin-bottom:-24px} h1 {font-size:38px} h1+p {margin:4px 30px 14px} #panel {padding:16px 22px 10px} .rule {margin:4px 0 0} #own {margin-bottom:6px!important} }
 @media (max-aspect-ratio:4/5) { body {align-items:start} [data-art~=crest] #crest {width:50%;padding-top:25.6%} }
 @media (max-width:480px) { #panel {padding-inline:14px} button.main:not(.link) {font-size:23px} button:not(.link) {padding:0 26px} }
 #game {position:relative;width:1024px;margin:16px auto}
@@ -80,7 +92,7 @@ textarea {position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;border:0;pa
 .preview canvas {width:100%;height:auto} .preview output {position:fixed;inset:auto 0 0;padding:4px 8px;background:#0d1625cc} .preview canvas.playing ~ output {display:none}
 </style>
 </head><body data-art="{{art}}" data-content="{{content}}" data-choose="{{choose}}" data-stream="{{stream}}" data-ports="{{ports}}" data-plugins="{{plugins}}" data-preview="{{preview}}">
-<main id="landing"><div id="crest"></div><h1 id="title">Ragnarok Online</h1><p>Play in your browser, nothing to install.</p>
+<main id="landing"><div id="crest"></div><div id="logo"></div><h1 id="title">Ragnarok Online</h1><p>Play in your browser, nothing to install.</p>
 <div id="panel">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
 <linearGradient id="gold" gradientUnits="userSpaceOnUse" x2="60" y2="60"><stop stop-color="#fff0bd"/><stop offset=".5" stop-color="#d9a648"/><stop offset="1" stop-color="#b07a2e"/></linearGradient>
@@ -114,14 +126,14 @@ textarea {position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;border:0;pa
 </defs></svg>
 <svg class="gold corner a" aria-hidden="true"><use href="#corner"/></svg><svg class="gold corner b" aria-hidden="true"><use href="#corner"/></svg><svg class="gold corner c" aria-hidden="true"><use href="#corner"/></svg><svg class="gold corner d" aria-hidden="true"><use href="#corner"/></svg><svg class="gold crown" aria-hidden="true"><use href="#crown"/></svg>
 <div id="choices" hidden>
-<div id="play"><div class="winged"><button id="start" class="main"><svg class="plate" aria-hidden="true"><use href="#plate"/></svg>Play now</button></div><div class="paper"><p class="soft">The game downloads what it needs while you play and keeps it in this browser, so the next visit starts faster.</p>
+<div id="play"><div class="winged"><i class="wing"></i><i class="wing right"></i><button id="start" class="main"><svg class="plate" aria-hidden="true"><use href="#plate"/></svg>Play now</button></div><div class="paper"><p class="soft">The game downloads what it needs while you play and keeps it in this browser, so the next visit starts faster.</p>
 <p id="saved" class="soft" hidden>Saved on this computer: <span id="size"></span>. <button id="delete" class="link">Delete</button></p></div>
 <div class="rule"><svg class="gold" aria-hidden="true"><use href="#crown"/></svg></div></div>
-<div id="folder" hidden><p id="own"></p><button><svg class="plate" aria-hidden="true"><use href="#plate"/></svg>Use my game folder</button><input type="file" webkitdirectory hidden>
+<div id="folder" hidden><p id="own"></p><button><svg class="plate" aria-hidden="true"><use href="#plate"/></svg><span>Use my game folder</span></button><input type="file" webkitdirectory hidden>
 <p class="soft inset">Choose the folder with DATA.INI. The browser may call this an upload, but the files stay on this computer. You choose it again on each visit.</p></div></div>
 <div id="progress" class="inset" hidden><p id="doing"></p><progress aria-labelledby="doing"></progress><p id="amount" class="soft"></p></div>
 <p id="message" role="alert"></p>
-<div id="ended" hidden><div class="winged"><button id="again" class="main"><svg class="plate" aria-hidden="true"><use href="#plate"/></svg>Back to start</button></div></div>
+<div id="ended" hidden><div class="winged"><i class="wing"></i><i class="wing right"></i><button id="again" class="main"><svg class="plate" aria-hidden="true"><use href="#plate"/></svg>Back to start</button></div></div>
 <a href="{{base}}licenses.txt" target="_blank" rel="noopener">Library licences</a></div></main>
 <div id="game" hidden><canvas width="1024" height="768" aria-label="Game"></canvas>
 <textarea autocomplete="off" spellcheck="false" aria-label="Game keyboard input"></textarea>
