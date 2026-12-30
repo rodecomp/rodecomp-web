@@ -13,7 +13,6 @@ const audio=createAudio(() => {},{ended}), sounds=connectSound(audio,ended);
 worker.onerror=event => { state.error=event.message; show(event.message); };
 worker.onmessage=({data:m}) => {
     if (m.kind==='frame') { ++state.frames; return; }
-    if (m.kind==='picture') return showPicture(m.bitmap);
     if (m.kind==='file') { ++state.files; state.lastFile=m.path; if (!state.started) show(`Loading ${m.path}`); return; }
     if (m.kind==='sound') return sounds.receive(m.message);
     if (m.kind==='windowState') return localStorage.setItem(storageKey,m.raw);
@@ -92,16 +91,7 @@ canvas.addEventListener('wheel',event => { event.preventDefault(); mouse(event,-
 canvas.addEventListener('contextmenu',event => event.preventDefault());
 
 const size={width:canvas.width,height:canvas.height};
-// Firefox 155 often shows black for a canvas that a worker draws, although the worker's
-// picture is complete. There the worker sends each picture and the page shows it.
-const pictures=navigator.userAgent.includes('Firefox/') ? canvas.getContext('bitmaprenderer') : null;
-const offscreen=pictures ? null : canvas.transferControlToOffscreen();
-let picture=null;
-function showPicture(bitmap) {
-    if (picture) picture.close();
-    else requestAnimationFrame(() => { pictures.transferFromImageBitmap(picture); picture=null; });
-    picture=bitmap;
-}
+const offscreen=canvas.transferControlToOffscreen();
 // The server's choices, as {ActorLookup:{on:true,settings:{Verify:false}}}. ?ActorLookup=0 turns one
 // off for this page, ?ActorLookup.Verify=1 changes a setting. A list is written with commas.
 const plugins=JSON.parse(document.body.dataset.plugins);
@@ -115,7 +105,7 @@ for (const [name,value] of new URLSearchParams(location.search)) {
 }
 const folder=document.body.dataset.choose ? await chooseFolder(document.querySelector('#folder'),show) : null;
 show('Starting…');
-worker.postMessage({kind:'start',canvas:offscreen,size,content:document.body.dataset.content,folder,
+worker.postMessage({kind:'start',canvas:offscreen,content:document.body.dataset.content,folder,
     ports:JSON.parse(document.body.dataset.ports),
     plugins:Object.fromEntries(Object.entries(plugins).filter(([,{on}]) => on).map(([name,{settings}]) => [name,settings])),
-    windowState:localStorage.getItem(storageKey)},offscreen ? [offscreen] : []);
+    windowState:localStorage.getItem(storageKey)},[offscreen]);

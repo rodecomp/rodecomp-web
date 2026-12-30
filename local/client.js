@@ -15,33 +15,15 @@ const graphics=WebGL2RenderingContext.prototype, {createTexture,deleteTexture}=g
 graphics.createTexture=function() { ++textures; return createTexture.call(this); };
 graphics.deleteTexture=function(texture) { if (texture) --textures; deleteTexture.call(this,texture); };
 
-// Sends each presented picture to the page. The native client also presents while a
-// message box holds one frame open, so this follows the draw and not the frame.
-function sendPictures(canvas) {
-    const {bindFramebuffer,blitFramebuffer}=graphics;
-    let screen=true;
-    graphics.bindFramebuffer=function(target,framebuffer) {
-        if (target!==this.READ_FRAMEBUFFER) screen=!framebuffer;
-        bindFramebuffer.call(this,target,framebuffer);
-    };
-    graphics.blitFramebuffer=function(...area) {
-        blitFramebuffer.apply(this,area);
-        if (!screen) return;
-        const bitmap=canvas.transferToImageBitmap();
-        postMessage({kind:'picture',bitmap},[bitmap]);
-    };
-}
-
-// canvas: the page's own, or null to send pictures instead.
+// canvas: the page's own, drawn from here.
 // folder: the files the player selected, or null to read them from the content server.
 // ports: the phase behind each port the game server names, such as {6121:'character',5121:'map'}.
 // plugins: the plugins that are on, each with all its settings, such as {ActorLookup:{Verify:false}}.
-async function start({canvas,size,content,folder,windowState,plugins,ports}) {
+async function start({canvas,content,folder,windowState,plugins,ports}) {
     enter('capabilities');
     const probe=new OffscreenCanvas(1,1).getContext('webgl2');
     if (!probe) throw new Error('WebGL 2 is not available in this browser');
     probe.getExtension('WEBGL_lose_context')?.loseContext();
-    if (!canvas) sendPictures(canvas=new OffscreenCanvas(size.width,size.height));
     enter('mount');
     const [{contentFs,fetchSync,openServer},{Stream},{createText},{createSound,encodeScreenshot},{windowSettings}]=
         await Promise.all(['files','stream','text','media','window-settings'].map(name => import(`/${name}.js`)));
