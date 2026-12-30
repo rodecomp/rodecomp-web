@@ -167,7 +167,7 @@ A third check compared six more plugins in Chromium 153, off and on:
 | MapQuality | 32-bit lightmaps | not confirmed: the plugin loaded, but the pictures were not reviewed |
 | InventoryWindow | 600 by 500 | not checked: the plugin loaded, but the window was not resized |
 
-Settings that name files now work, and CashShop is linked with them: 95 plugins. In Chromium 153 and Firefox 155 the plugin loaded, and two tabs had the colours of pictures from the client folder, one with a Korean file name. This was read from the screenshots' pixels; the screenshots themselves were not reviewed, so the custom tab name and the search field are not confirmed. In both, a picture that did not exist was reported. The test shop had no items, so searching and buying were not checked.
+Settings that name files now work, and CashShop is linked with them: 95 plugins. In Chromium 153 and Firefox 155 the shop window showed a custom tab name, two tab pictures from the client folder, one with a Korean file name, and the search field with its tab list. In both, a picture that did not exist was reported and the original kept. The test shop had no items, so searching and buying were not checked.
 
 ## Plugins in their own files (trial, 2026-12-30)
 
