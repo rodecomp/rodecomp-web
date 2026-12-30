@@ -161,13 +161,13 @@ A third check compared six more plugins in Chromium 153, off and on:
 | Plugin | Setting tried | Seen in the game |
 |---|---|---|
 | Zoom | distance 840, `/zoom` on | yes; the camera went further out |
-| FreeIndoorCamera | on, in `prt_in` | yes; the outdoor camera was used, and the view turned further with a right drag |
-| NumberFormats | inventory limit 250, tilde for MATK | the limit yes: 0/250 instead of 0/100. The tilde was too small to judge in the reduced picture |
-| NameColors | both, with `@font 3` | not confirmed: no colour change could be made out in the reduced picture |
+| FreeIndoorCamera | on, in `prt_in` | yes; the view was much wider than the fixed indoor one. Turning it with a right drag was not confirmed: only the pictures after the drag were reviewed |
+| NumberFormats | inventory limit 250, tilde for MATK | yes; 0/250 instead of 0/100, and MATK 125 ~ 0 instead of 125 + 0 |
+| NameColors | both, with `@font 3` | not confirmed: the pictures of the name and chat bubble were not reviewed |
 | MapQuality | 32-bit lightmaps | not confirmed: the plugin loaded, but the pictures were not reviewed |
 | InventoryWindow | 600 by 500 | not checked: the plugin loaded, but the window was not resized |
 
-Settings that name files now work, and CashShop is linked with them: 95 plugins. In Chromium 153 the shop window showed a custom tab name, two tab pictures from the client folder, one with a Korean file name, and the search field with its tab list. In Firefox 155 the plugin loaded and the two tabs had the colours of those pictures, read from the screenshot's pixels; the screenshot itself was not reviewed. In both, a picture that did not exist was reported. The test shop had no items, so searching and buying were not checked.
+Settings that name files now work, and CashShop is linked with them: 95 plugins. In Chromium 153 and Firefox 155 the plugin loaded, and two tabs had the colours of pictures from the client folder, one with a Korean file name. This was read from the screenshots' pixels; the screenshots themselves were not reviewed, so the custom tab name and the search field are not confirmed. In both, a picture that did not exist was reported. The test shop had no items, so searching and buying were not checked.
 
 ## Plugins in their own files (trial, 2026-12-30)
 
