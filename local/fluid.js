@@ -1,4 +1,4 @@
-// The glowing fluid inside the buttons. It swirls around the mouse, and the longer the mouse stays,
+// The glowing fluid inside the main button. It swirls around the mouse, and the longer the mouse stays,
 // the brighter it gets and the more of the runes below the surface can be seen.
 // The styles use what it writes to the button: --power (0 to 1), --glow, --tx and --ty (-1 to 1).
 
@@ -41,8 +41,6 @@ void main() {
     lit+=vec3(1.,.97,.88)*(.3*smoothstep(.6,.96,uv.y)*smoothstep(1.,.9,uv.y)+.12*smoothstep(.2,.02,uv.y))*(.5+.5*sin(uv.x*3.1416));
     color=vec4(lit*(1.+.18*power)+flash*(hot*.7+.3),1);
 }`;
-// deep, body, hot
-const AMBER=[[.52,.2,.02],[.93,.5,.07],[1,.74,.26]], BLUE=[[.07,.17,.36],[.2,.45,.74],[.5,.82,1]];
 // "Ragnarok" in Younger Futhark. Drawn, because few fonts have runes.
 const RUNES=['M0 1V0L.5 .25L0 .5L.5 1','M.25 0V1M.05 .6L.45 .4','M0 1V0M0 .6L.5 .15','M.25 0V1M.05 .4L.45 .6','M.25 0V1M.05 .6L.45 .4','M0 1V0L.5 .25L0 .5L.5 1','M0 1V0L.5 .3V1','M0 1V0M0 .6L.5 .15'];
 
@@ -53,7 +51,7 @@ function runes() {
     return picture;
 }
 
-function painter(canvas,[deep,body,hot]) {
+function painter(canvas) {
     const gl=canvas.getContext('webgl2',{alpha:false,antialias:false,depth:false});
     if (!gl) return null;
     const program=gl.createProgram();
@@ -69,7 +67,7 @@ function painter(canvas,[deep,body,hot]) {
     for (const side of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D,side,gl.LINEAR);
     for (const side of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D,side,gl.CLAMP_TO_EDGE);
     const at=Object.fromEntries(['time','power','flash','wide','mouse','deep','body','hot'].map(name => [name,gl.getUniformLocation(program,name)]));
-    gl.uniform3fv(at.deep,deep); gl.uniform3fv(at.body,body); gl.uniform3fv(at.hot,hot);
+    gl.uniform3f(at.deep,.52,.2,.02); gl.uniform3f(at.body,.93,.5,.07); gl.uniform3f(at.hot,1,.74,.26);
     return ({time,power,flash,x,y}) => {
         const scale=Math.min(devicePixelRatio,2), width=Math.round(canvas.clientWidth*scale), height=Math.round(canvas.clientHeight*scale);
         if (!width || !height) return;
@@ -80,7 +78,7 @@ function painter(canvas,[deep,body,hot]) {
     };
 }
 
-// Fills one button. gather(button) is called while power gathers, to draw in a small light.
+// Fills one button while it is the main one. gather(button) is called while power gathers, to draw in a small light.
 // While calm() is true, the button does not lean or flash.
 export function pour(button,gather,calm) {
     const canvas=document.createElement('canvas');
@@ -114,11 +112,11 @@ export function pour(button,gather,calm) {
     const run=() => { cancelAnimationFrame(frame); last=performance.now(); frame=requestAnimationFrame(step); };
     // Hidden buttons, for example during the game, cost nothing.
     new IntersectionObserver(([entry]) => {
-        if (!entry.isIntersecting) return cancelAnimationFrame(frame);
+        if (!entry.isIntersecting || !button.classList.contains('main')) return cancelAnimationFrame(frame);
         if (paint===undefined) {
             const rays=document.createElement('i'); rays.className='rays';
             button.prepend(rays,canvas);
-            paint=painter(canvas,button.classList.contains('main') ? AMBER : BLUE);
+            paint=painter(canvas);
             if (!paint) { rays.remove(); canvas.remove(); }
         }
         if (paint) run();

@@ -31,16 +31,15 @@ svg.gold {position:absolute;pointer-events:none;overflow:visible;--gem:#d3243c} 
 button {box-sizing:border-box;font:inherit;color:inherit;border:0;background:none;cursor:pointer} button:focus-visible {outline:3px solid #fff;outline-offset:2px;border-radius:8px}
 button:not(.link) {position:relative;z-index:1;display:block;margin:0 auto;width:min(290px,100%);height:60px;padding:0 40px;font-size:18px;text-shadow:0 1px 3px #14202f}
 /* Their picture is the symbol "plate"; these are its colors. */
-.plate {position:absolute;z-index:-2;inset:0;width:100%;height:100%;overflow:visible;--face:url(#steel);--flare:url(#cold);--vein:#d9ecff;--a:#d8f0ff;--b:#5fb2f0;--c:#2b7fc9;--d:#123f78}
+.plate {position:absolute;z-index:-2;inset:0;width:100%;height:100%;overflow:visible;--face:url(#steel);--flare:none;--vein:none;--a:#d8f0ff;--b:#5fb2f0;--c:#2b7fc9;--d:#123f78}
 .main .plate {--face:url(#amber);--flare:url(#warm);--vein:#ffe9a6;--a:#ffd3d0;--b:#f0505a;--c:#c41c30;--d:#6d0717}
 .plate .light {animation:breathe 2.4s ease-in-out infinite alternate} .plate .glint {animation:glint 3.6s ease-in-out infinite;transform-box:fill-box;transform-origin:center} .plate .glint.late {animation-delay:1.5s}
 @keyframes breathe {from {opacity:.6} to {opacity:1}}
 @keyframes glint {0%,55%,100% {opacity:0;transform:scale(.2) rotate(0)} 75% {opacity:1;transform:scale(1) rotate(45deg)}}
 /* Buttons grow with a small overshoot, lean towards the mouse and are squeezed when pressed. fluid.js fills them and sets the variables. */
-button:not(.link) {--aura:#7cc8ff;touch-action:manipulation;transition:scale .45s cubic-bezier(.34,1.8,.5,1);transform:perspective(500px) rotateX(calc(var(--ty,0)*9deg)) rotateY(calc(var(--tx,0)*7deg))}
+button:not(.link) {--aura:#ffc64a;touch-action:manipulation;transition:scale .45s cubic-bezier(.34,1.8,.5,1);transform:perspective(500px) rotateX(calc(var(--ty,0)*9deg)) rotateY(calc(var(--tx,0)*7deg))}
 /* The glow is a blurred shape that only changes its opacity: a filter on the button would be drawn anew for every frame. */
-button:not(.link)::before {content:'';position:absolute;z-index:-3;inset:6% 4%;border-radius:30px;background:var(--aura);filter:blur(12px);opacity:var(--glow,.3);will-change:opacity}
-button.main:not(.link) {--aura:#ffc64a}
+button.main:not(.link)::before {content:'';position:absolute;z-index:-3;inset:6% 4%;border-radius:30px;background:var(--aura);filter:blur(12px);opacity:var(--glow,.3);will-change:opacity}
 button:not(.link):is(:hover,:focus-visible) {scale:1.07}
 button:not(.link):active {scale:.96 .88;transition-duration:.07s}
 .fluid {position:absolute;z-index:-1;left:12%;top:25.7%;width:76%;height:48.6%;clip-path:polygon(5.5% 0,94.5% 0,100% 30%,100% 70%,94.5% 100%,5.5% 100%,0 70%,0 30%)}
@@ -48,9 +47,7 @@ button:not(.link):active {scale:.96 .88;transition-duration:.07s}
 .rays {clip-path:inset(0 0 30%);position:absolute;z-index:-3;inset:-75% -14%;pointer-events:none;opacity:calc(var(--power,0)*.85);-webkit-mask:radial-gradient(closest-side,#000 45%,#0000);mask:radial-gradient(closest-side,#000 45%,#0000);overflow:hidden}
 .rays::before {content:'';position:absolute;left:50%;top:50%;width:130%;aspect-ratio:1;translate:-50% -50%;background:repeating-conic-gradient(#0000 0 7deg,var(--aura) 13deg,#0000 19deg 30deg);animation:wheel 24s linear infinite}
 @keyframes wheel {to {rotate:1turn}}
-button:not(.link)::after {content:'';position:absolute;z-index:-1;inset:23% 11%;clip-path:polygon(5% 0,95% 0,100% 30%,100% 70%,95% 100%,5% 100%,0 70%,0 30%);background:linear-gradient(110deg,#fff0 42%,#fffbe0b0 50%,#fff0 58%) 130% 0/300% 100% no-repeat}
-button:not(.link):is(:hover,:focus-visible)::after {animation:shine .7s ease-out}
-@keyframes shine {from {background-position:130% 0} to {background-position:-30% 0}}
+button.main:not(.link)::after {content:'';position:absolute;z-index:-1;inset:23% 11%;clip-path:polygon(5% 0,95% 0,100% 30%,100% 70%,95% 100%,5% 100%,0 70%,0 30%);background:linear-gradient(110deg,#fff0 42%,#fffbe0b0 50%,#fff0 58%) 130% 0/300% 100% no-repeat}
 @keyframes sweep {0%,60% {background-position:130% 0} 85%,100% {background-position:-30% 0}}
 @keyframes flap {0%,100% {rotate:0deg} 50% {rotate:var(--up)}}
 button.main:not(.link)::after {animation:sweep 4s ease-in-out infinite}
@@ -77,8 +74,8 @@ progress:indeterminate,progress:indeterminate::-webkit-progress-bar {background:
 [data-art~=icon] #progress::before {content:'';display:block;width:56px;height:56px;margin:14px auto 0;background:url(/art/icon.png) center/contain no-repeat;transform-origin:50% 100%;animation:hop .9s infinite}
 @keyframes run {from {background-position:100% 0} to {background-position:0 0}}
 @keyframes hop {0%,100% {transform:scale(1.08,.9);animation-timing-function:ease-out} 45% {transform:translateY(-14px) scale(.96,1.05);animation-timing-function:ease-in}}
-/* Systems that ask for less motion keep the fluid, the glow and the smooth growth. landing.js sets this class and offers the rest. */
-.calm .wing,.calm .rays::before,.calm .glint,.calm #progress::before {animation:none!important} .calm .wing {transition:filter .6s;scale:none!important;translate:none!important}
+/* Systems that ask for less motion keep the fluid, the glow, the smooth growth and the slow beat of the wings. landing.js sets this class and offers the rest. */
+.calm .rays::before,.calm .glint,.calm #progress::before {animation:none!important} .calm .wing {transition:filter .6s;scale:none!important;translate:none!important}
 #message:empty {display:none} #message {margin:10px 0!important;white-space:pre-wrap;overflow-wrap:anywhere;color:#ffe2ae}
 #panel>a,#motion {display:inline-block;margin:9px 8px 0;color:inherit;font-size:13px}
 /* Little height: a smaller crest and less space. Tall screens: everything moves up, above the characters. */
@@ -105,7 +102,6 @@ textarea {position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;border:0;pa
 <linearGradient id="amber" x2="0" y2="1"><stop stop-color="#ffd368"/><stop offset=".2" stop-color="#e2941f"/><stop offset=".49" stop-color="#bd6f10"/><stop offset=".51" stop-color="#a45a07"/><stop offset=".8" stop-color="#cf7f14"/><stop offset="1" stop-color="#ffbe45"/></linearGradient>
 <linearGradient id="steel" x2="0" y2="1"><stop stop-color="#b9c9da"/><stop offset=".2" stop-color="#7d92aa"/><stop offset=".49" stop-color="#576b84"/><stop offset=".51" stop-color="#465970"/><stop offset=".8" stop-color="#61768f"/><stop offset="1" stop-color="#a3b7cc"/></linearGradient>
 <radialGradient id="warm"><stop stop-color="#fffde8"/><stop offset=".25" stop-color="#ffe88f" stop-opacity=".85"/><stop offset=".6" stop-color="#ffc23d" stop-opacity=".35"/><stop offset="1" stop-color="#ffb020" stop-opacity="0"/></radialGradient>
-<radialGradient id="cold"><stop stop-color="#fff" stop-opacity=".8"/><stop offset=".3" stop-color="#d9ecff" stop-opacity=".45"/><stop offset="1" stop-color="#9cc8f0" stop-opacity="0"/></radialGradient>
 <clipPath id="window"><path d="M46 17H254L268 29V45L254 57H46L32 45V29Z"/></clipPath>
 <g id="cap"><g fill="none"><path d="M42 11L27 19V25L18 34M42 63L27 55V49L18 40" stroke="#4b3010" stroke-width="2.4"/><path d="M42 12.4L28.4 19.8V25.6L19 35M42 61.6L28.4 54.2V48.4L19 39" stroke="#ffe9b0" stroke-width=".8"/><path d="M37 9.5L46 12M37 64.5L46 62" stroke="#4b3010"/></g>
 <path d="M4 37L20 19L36 37L20 55Z" fill="url(#metal)" stroke="#352109" stroke-width="1.4"/><path d="M6.6 37L20 22L33.4 37" fill="none" stroke="#fff3c9" stroke-width=".9"/><path d="M9.5 37L20 25L30.5 37L20 49Z" fill="#352109"/>
