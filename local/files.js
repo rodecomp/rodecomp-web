@@ -19,17 +19,14 @@ export function openServer(base) {
 
 // entries: [lower-case path, size]. read returns one file's bytes.
 export function contentFs(FS,entries,read) {
-    const tree=new Map();
-    for (const [path,size] of entries) {
-        const parts=path.split('/'), name=parts.pop();
-        let folder=tree;
-        for (const part of parts) {
-            let next=folder.get(part);
-            if (!(next instanceof Map)) folder.set(part,next=new Map());
-            folder=next;
-        }
-        folder.set(name,{path,size});
+    const tree=new Map(), folders=new Map([['',tree]]);
+    function place(path,item) {
+        const cut=path.lastIndexOf('/'), parent=path.slice(0,Math.max(cut,0));
+        let folder=folders.get(parent);
+        if (!folder) { folders.set(parent,folder=new Map()); place(parent,folder); }
+        folder.set(path.slice(cut+1),item);
     }
+    for (const [path,size] of entries) place(path,{path,size});
     const denied=() => { throw new FS.ErrnoError(EROFS); };
     function create(parent,name,item) {
         const directory=item instanceof Map;

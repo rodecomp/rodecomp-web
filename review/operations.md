@@ -57,6 +57,21 @@ The cursor trailed because each frame took one queued mouse move. Waiting moves 
 
 Chrome's folder picker API hides `.ini` files from pages, so the page could not find `DATA.INI`. The page now uses a folder field in every browser. Chrome 159, Chromium 153 and Firefox 155 then reached the login screen with KRo data, and a folder without `DATA.INI` was still refused.
 
+## Opening the client folder (2026-12-30)
+
+The page now decodes the archive's 241,294 file names together instead of one by one, and builds the file tree without splitting every path. The old and new readers were timed in turn, five startups each, with the KRo folder. Medians, with the range in brackets:
+
+| Browser | Step | Old | New |
+|---|---|---|---|
+| Firefox 155 | Open the folder | 0.66 s (0.56-0.80) | 0.59 s (0.51-0.62) |
+| Firefox 155 | Load the WASM and build the tree | 0.54 s (0.42-0.70) | 0.45 s (0.43-0.48) |
+| Firefox 155 | Whole startup | 6.55 s (5.87-8.15) | 6.94 s (6.30-7.48) |
+| Chromium 153 | Open the folder | 0.94 s (0.85-1.11) | 0.70 s (0.55-0.79) |
+| Chromium 153 | Load the WASM and build the tree | 0.50 s (0.46-0.51) | 0.40 s (0.29-0.48) |
+| Chromium 153 | Whole startup | 6.59 s (6.25-7.09) | 6.48 s (5.42-6.94) |
+
+The two changed steps are faster, but the whole startup varies more between runs than they save, so no gain in the total was shown. In both browsers the page listed the same files as the Python reader, and 1,800 sampled files were identical.
+
 ## All linked plugins in game (2026-12-30)
 
 One session in Chromium 153 with the desktop graphics card ran the gameplay test with all 94 linked plugins on and their default settings: login, chat, a skill, map changes, clicks on monsters, return to character selection and exit. All 94 loaded and the game drew 180.0 frames per second. The pictures show some effects, such as the AP bar of ApBarAllJobs, but most plugins were not checked one by one, and many do nothing visible with their default settings. CustomShields reported `[GetShieldID] attempt to call a nil value` repeatedly: it needs the `ShieldTable` and `ShieldTable_F` scripts, whose function was not defined with this client folder. Leave it off without them.

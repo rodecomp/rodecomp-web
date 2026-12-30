@@ -59,17 +59,24 @@ export async function openFolder(files,replaced) {
         if (!table) throw new Error(`${path}: damaged index`);
         let id;
         call(path,0,[block],input => { id=module._pak_open(input,extra); return true; });
-        const records=new DataView(table.buffer);
+        const records=new DataView(table.buffer), pack={file,id,table,records}, entries=[];
+        // Decoding the names together, one per line, is much faster than one by one.
+        const lines=new Uint8Array(table.length);
+        let length=0;
         for (let i=0,at=0;i<count;++i) {
-            const end=table.indexOf(0,at), flags=records.getUint8(end+13), decoded=records.getUint32(end+9,true);
+            const start=length;
+            let end=at;
+            for (let byte;(byte=table[end]);++end) lines[length++]=byte;
+            const flags=table[end+13], decoded=records.getUint32(end+9,true);
             // Folder records have neither flag and no data.
-            if (flags&(1|SEALED) || (!flags && decoded)) {
-                const raw=table.subarray(at,end);
-                archive.set(decode(raw).replaceAll('\\','/').toLowerCase(),{file,id,raw,flags,decoded,
-                    offset:46+Number(records.getBigUint64(end+14,true)),stored:records.getUint32(end+1,true),aligned:records.getUint32(end+5,true)});
-            }
+            if (flags&(1|SEALED) || (!flags && decoded)) { lines[length++]=10; entries.push({pack,at,end,decoded}); }
+            else length=start;
             at=end+22;
         }
+        let names;
+        try { names=korean.decode(lines.subarray(0,length)).split('\n'); }
+        catch { names=entries.map(({at,end}) => decode(table.subarray(at,end))); }
+        entries.forEach((entry,i) => archive.set(names[i].replaceAll('\\','/').toLowerCase(),entry));
     }
 
     const list=text('data.ini');
@@ -97,11 +104,13 @@ export async function openFolder(files,replaced) {
 
     function read(root,path) {
         if (root==='loose') return bytes(loose.get(path));
-        const {file,id,raw,flags,decoded,offset,stored,aligned}=archive.get(path);
+        const {pack:{file,id,table,records},at,end,decoded}=archive.get(path);
         if (!decoded) return new Uint8Array();
+        const stored=records.getUint32(end+1,true), aligned=records.getUint32(end+5,true), flags=table[end+13];
+        const offset=46+Number(records.getBigUint64(end+14,true));
         // Only encrypted entries need their padding.
         const data=bytes(file,offset,offset+(flags&~1 ? aligned : stored));
-        const name=raw.map(byte => byte>=65 && byte<=90 ? byte+32 : byte);
+        const name=table.slice(at,end).map(byte => byte>=65 && byte<=90 ? byte+32 : byte);
         const result=call(path,decoded,[data,name],(input,key,output) =>
             module._pak_extract(id,input,data.length,stored,flags,key,name.length,output,decoded));
         if (!result) throw new Error(`${path}: damaged entry`);
