@@ -81,8 +81,9 @@ function painter(canvas,[deep,body,hot]) {
 }
 
 // Fills one button. gather(button) is called while power gathers, to draw in a small light.
-export function pour(button,gather) {
-    const calm=matchMedia('(prefers-reduced-motion:reduce)'), canvas=document.createElement('canvas');
+// While calm() is true, the button does not lean or flash.
+export function pour(button,gather,calm) {
+    const canvas=document.createElement('canvas');
     canvas.className='fluid'; canvas.setAttribute('aria-hidden','true');
     const now={time:Math.random()*50,power:0,flash:0,x:.5,y:.5}, goal={x:.5,y:.5};
     let paint, frame=0, last=0, next=0;
@@ -90,11 +91,12 @@ export function pour(button,gather) {
         const box=button.getBoundingClientRect();
         goal.x=(event.clientX-box.x)/box.width; goal.y=1-(event.clientY-box.y)/box.height;
     });
-    button.addEventListener('click',() => { if (!calm.matches) now.flash=1; });
+    button.addEventListener('click',() => { if (!calm()) now.flash=1; });
     const write=() => {
         const set=(name,value) => button.style.setProperty(name,value.toFixed(3));
-        set('--power',now.power); set('--glow',calm.matches ? .3 : Math.min(1,.3+.12*Math.sin(now.time*2.2)+.7*now.power+now.flash));
-        set('--tx',(now.x*2-1)*now.power); set('--ty',(now.y*2-1)*now.power);
+        const lean=calm() ? 0 : now.power;
+        set('--power',now.power); set('--glow',Math.min(1,.3+.12*Math.sin(now.time*2.2)+.7*now.power+now.flash));
+        set('--tx',(now.x*2-1)*lean); set('--ty',(now.y*2-1)*lean);
     };
     const step=stamp => {
         const passed=Math.min(.05,(stamp-last)/1000); last=stamp;
@@ -106,16 +108,13 @@ export function pour(button,gather) {
         const follow=1-Math.exp(-passed*9); now.x+=(goal.x-now.x)*follow; now.y+=(goal.y-now.y)*follow;
         now.time+=passed*(1+1.6*now.power);
         if (awake && stamp>next) { next=stamp+190-120*now.power; gather(button); }
-        if (calm.matches) now.power=now.flash=0;
         write(); paint(now);
-        frame=calm.matches ? 0 : requestAnimationFrame(step);
+        frame=requestAnimationFrame(step);
     };
     const run=() => { cancelAnimationFrame(frame); last=performance.now(); frame=requestAnimationFrame(step); };
-    let seen=false;
     // Hidden buttons, for example during the game, cost nothing.
     new IntersectionObserver(([entry]) => {
-        seen=entry.isIntersecting;
-        if (!seen) return cancelAnimationFrame(frame);
+        if (!entry.isIntersecting) return cancelAnimationFrame(frame);
         if (paint===undefined) {
             const rays=document.createElement('i'); rays.className='rays';
             button.prepend(rays,canvas);
@@ -124,5 +123,4 @@ export function pour(button,gather) {
         }
         if (paint) run();
     }).observe(button);
-    calm.addEventListener('change',() => { if (seen && paint) run(); });
 }

@@ -6,7 +6,24 @@ import {pour} from './fluid.js';
 const $=id => document.getElementById(id);
 export const megabytes=bytes => bytes<1e6 ? `${Math.ceil(bytes/1e3)} KB` : bytes<1e9 ? `${Math.round(bytes/1e6)} MB` : `${(bytes/1e9).toFixed(1)} GB`;
 
-const still=matchMedia('(prefers-reduced-motion:reduce)');
+// Windows with its animations turned off, like other systems, asks pages for less motion. The large movements
+// then wait until the player turns them on, which this browser remembers.
+const less=matchMedia('(prefers-reduced-motion:reduce)'), root=document.documentElement;
+const wanted=() => { try { return localStorage.getItem('motion')==='full'; } catch { return false; } };
+let full=wanted();
+const calm=() => root.classList.contains('calm');
+function showMotion() {
+    root.classList.toggle('calm',less.matches && !full);
+    $('motion').hidden=!less.matches;
+    $('motion').textContent=full ? 'Fewer animations' : 'All animations';
+}
+$('motion').onclick=() => {
+    full=!full;
+    try { localStorage.setItem('motion',full ? 'full' : ''); } catch {} // Then it lasts until the page is closed.
+    showMotion();
+};
+less.addEventListener('change',showMotion);
+showMotion();
 
 // A small light that moves once and is gone. It belongs to the page, so it outlives the button.
 function light(kind,x,y,frames,options) {
@@ -18,19 +35,19 @@ function light(kind,x,y,frames,options) {
 
 // While the mouse stays on a button, lights around it are drawn in.
 function gather(button) {
-    if (still.matches) return;
+    if (calm()) return;
     const box=button.getBoundingClientRect(), angle=Math.random()*Math.PI*2, x=Math.cos(angle), y=Math.sin(angle);
     light('spark',box.x+box.width*(.5+x*.5),box.y+box.height*(.5+y*.5),[
         {transform:`translate(${x*46}px,${y*46}px) scale(0)`,opacity:0},
         {transform:`translate(${x*34-y*12}px,${y*34+x*12}px) scale(.75) rotate(60deg)`,opacity:1,offset:.35},
         {transform:`translate(${-x*box.width*.12}px,${-y*8}px) scale(.1) rotate(160deg)`,opacity:.6}],{duration:800,easing:'ease-in'});
 }
-for (const button of $('landing').querySelectorAll('button:not(.link)')) pour(button,gather);
+for (const button of $('landing').querySelectorAll('button:not(.link)')) pour(button,gather,calm);
 
 // A pressed button lets its power out: a ring of light and sparks.
 $('landing').addEventListener('click',({target}) => {
     const button=target.closest('button:not(.link)');
-    if (!button || still.matches) return;
+    if (!button || calm()) return;
     const box=button.getBoundingClientRect();
     light('ring',box.x+box.width/2,box.y+box.height/2,[{transform:'scale(.5,.3)',opacity:1},{transform:'scale(1.9,1.5)',opacity:0}],{duration:650,easing:'cubic-bezier(.1,.7,.3,1)'});
     for (let i=0;i<30;++i) {
