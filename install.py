@@ -23,7 +23,9 @@ sys.path.insert(0,str(ROOT))
 from local import release
 PACKAGES=('websockets==13.1','cryptography==50.0.2')
 # The server's own files. local/release.py lists the ones players load.
-FILES=('install.py','local/dashboard.py','local/dashboard.html','local/desktop.py','local/serve.py','local/release.py','gateway/stream.py','platform/granny/LICENSE.txt')
+FILES=('install.py','local/dashboard.py','local/dashboard.html','local/serve.py','local/release.py','gateway/stream.py','platform/granny/LICENSE.txt',
+       # The desktop plugin manager's font, for the dashboard.
+       *(f'upstream/rodecomp-plugins/tools/plugin-manager/crates/ro-plugins/assets/Inter-{name}' for name in ('Regular.ttf','SemiBold.ttf','LICENSE.txt')))
 
 
 def ask(question,default,check=str,given=None,quiet=False):

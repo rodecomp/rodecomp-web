@@ -4,7 +4,6 @@
 
 Opens a page with the game server's address, the plugins and their settings, and starts or stops the
 web game. In the source checkout it can also rebuild the game. Everything is saved in server.json.
-On Windows the page also manages the plugins of the desktop game, through ro-plugins.
 
 With a command it changes the plugins without the page, for example:
 
@@ -26,12 +25,13 @@ import webbrowser
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
 import install
-from local import desktop, release
+from local import release
 
 HOST='127.0.0.1'
 CONFIG=ROOT/'server.json'
 PAGE=ROOT/'local/dashboard.html'
 LIMIT=1<<20
+NO_WINDOW=getattr(subprocess,'CREATE_NO_WINDOW',0)
 
 
 class Job:
@@ -44,7 +44,7 @@ class Job:
     def start(self):
         if self.running(): return
         self.lines.clear()
-        self.process=subprocess.Popen(self.command,cwd=ROOT,creationflags=desktop.NO_WINDOW,stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,
+        self.process=subprocess.Popen(self.command,cwd=ROOT,creationflags=NO_WINDOW,stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,text=True,encoding='utf-8',errors='replace',env={**os.environ,'PYTHONIOENCODING':'utf-8'})
         threading.Thread(target=self.read,args=(self.process,),daemon=True).start()
 
@@ -62,7 +62,6 @@ class Job:
 
 GAME=Job(sys.executable,'-B','-u','local/serve.py')
 BUILD=Job(sys.executable,'-B','-u','scripts/link_modes.py')
-PREVIEW=Job() # The window of ro-plugins with a desktop plugin's live preview.
 LOCK=threading.Lock()
 
 
@@ -128,7 +127,7 @@ def checked(sent,config):
 def state():
     config,found=load(),manifests()
     game,page=config.get('game',{}),config.get('page',{})
-    return dict(source=install.SOURCE,windows=sys.platform=='win32',plugins=found['plugins'],left=found['left'],texts=found.get('texts',{}),
+    return dict(source=install.SOURCE,plugins=found['plugins'],left=found['left'],texts=found.get('texts',{}),
         config=dict(game={'host':HOST,'login':6900,'character':6121,'map':5121,**game},
             page=dict(address=page.get('address',''),port=page.get('port',8443),certificate=page.get('certificate',''),key=page.get('key',''),
                       kind='proxy' if page.get('proxy') else 'files' if page.get('certificate') or not page.get('address') else 'none'),
@@ -232,51 +231,7 @@ def build(_):
     BUILD.start()
 
 
-def english(plugins):
-    """The plugins' own texts, by the keys of their translations."""
-    texts={}
-    def add(key,item): texts.update({f'{key}.{field}':item[field] for field in ('label','description') if item.get(field)})
-    for name,manifest in plugins.items():
-        add(name,manifest)
-        for key,declared in manifest.get('settings',{}).items():
-            add(f'{name}.{key}',declared)
-            for value,choice in declared.get('choices',{}).items(): add(f'{name}.{key}.{value}',choice)
-    return texts
-
-
-def desktop_state():
-    result,found=desktop.state(),manifests()
-    # The desktop game can have other plugin versions. A translation counts only for the same English text.
-    ours,theirs=english(found['plugins']),english(result['plugins'])
-    texts={language:{key:text for key,text in known.items() if key in theirs and theirs[key]==ours.get(key)} for language,known in found.get('texts',{}).items()}
-    return dict(result,texts=texts,left={})
-
-
-def desktop_change(action):
-    """The preview runs the game's files, so it closes first."""
-    def change(sent):
-        PREVIEW.stop()
-        return action(sent)
-    return change
-
-
-def desktop_preview(sent):
-    name=sent['name']
-    # Only this plugin's settings matter here, whatever else is unsaved.
-    settings=chosen(dict(plugins={},settings={name:sent['settings']}),desktop.installed()[0])[1]
-    PREVIEW.stop()
-    PREVIEW.command=desktop.preview(name,settings.get(name,{}))
-    PREVIEW.start()
-    # It reports a wrong setup at once, before its window opens.
-    try: code=PREVIEW.process.wait(1.5)
-    except subprocess.TimeoutExpired: return
-    if code: raise ValueError(' '.join(PREVIEW.lines) or 'The preview did not start.')
-
-
-ACTIONS={'/api/save':save,'/api/start':lambda _: GAME.start(),'/api/stop':lambda _: GAME.stop(),'/api/build':build,
-         '/api/desktop/choose':desktop_change(desktop.choose),'/api/desktop/preview':desktop_preview,
-         '/api/desktop/save':desktop_change(lambda sent: desktop.save(*chosen(sent,desktop.installed()[0]))),
-         **{f'/api/desktop/{name}':desktop_change(lambda _,name=name: dict(text=desktop.run(name).strip())) for name in ('setup','update','restore')}}
+ACTIONS={'/api/save':save,'/api/start':lambda _: GAME.start(),'/api/stop':lambda _: GAME.stop(),'/api/build':build}
 
 
 def preview(name):
@@ -316,7 +271,6 @@ class Handler(BaseHTTPRequestHandler):
         if not self.allowed(): return self.answer(403,{})
         if self.path=='/': return self.answer(200,PAGE.read_bytes(),'text/html; charset=utf-8')
         if self.path=='/api/state': return self.answer(200,state())
-        if self.path=='/api/desktop': return self.answer(200,desktop_state())
         if self.path=='/api/jobs': return self.answer(200,dict(game=GAME.state(),build=BUILD.state()))
         # The client asks for its font at this address.
         name='font' if self.path=='/font' else self.path.removeprefix('/preview/') if self.path.startswith('/preview/') else None
@@ -367,7 +321,6 @@ def main():
         finally:
             GAME.stop()
             BUILD.stop()
-            PREVIEW.stop()
 
 
 if __name__=='__main__': main()

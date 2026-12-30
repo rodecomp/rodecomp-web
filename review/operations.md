@@ -169,9 +169,9 @@ A third check compared six more plugins in Chromium 153, off and on:
 
 Settings that name files now work, and CashShop is linked with them: 95 plugins. In Chromium 153 and Firefox 155 the shop window showed a custom tab name, two tab pictures from the client folder, one with a Korean file name, and the search field with its tab list. In both, a picture that did not exist was reported and the original kept. The test shop had no items, so searching and buying were not checked.
 
-## Dashboard: desktop game and live previews (2026-12-30)
+## Dashboard: live previews (2026-12-30)
 
-The desktop page was tried in Chromium 153 on a throwaway client with the original exe. `ro-plugins` installed 165 plugins, changed settings, a list and a switch, updated and restored. A setting survived the update, and the restored exe was identical to the original. The desktop preview showed `Zoom` at an unsaved distance of 700, and saving closed it. The game itself was not started, and a folder that needs administrator rights was not tried.
+The dashboard had a page for the plugins of the desktop game for a short time. It was removed, because `ro-plugins` has its own window for that. Before that, the page was tried in Chromium 153 on a throwaway client with the original exe. `ro-plugins` installed 165 plugins, changed settings, a list and a switch, updated and restored. A setting survived the update, and the restored exe was identical to the original. The desktop preview showed `Zoom` at an unsaved distance of 700, and saving closed it. The game itself was not started, and a folder that needs administrator rights was not tried.
 
 The web preview ran in Chromium 153 and Firefox 155 in the town, indoors and at the login screen, without a request outside the dashboard. Reviewed pictures:
 
