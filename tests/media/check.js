@@ -54,7 +54,8 @@ export async function videoPlayback() {
         // because a time on the edge between two frames may show either.
         video.currentTime=.625;
         await seek;
-        check(pixel()[2]>240 && pixel()[0]<10,'blue frame after seeking');
+        // The browser may report the seek before it shows the new frame.
+        await eventually(() => { const now=pixel(); return now[2]>240 && now[0]<10; },'blue frame after seeking');
         video.muted=true;
         await video.play();
         check(!video.paused,'video playing');

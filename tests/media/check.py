@@ -30,7 +30,7 @@ def main():
     handler = partial(SimpleHTTPRequestHandler, directory=OUT)
     with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright() as pw:
         Thread(target=server.serve_forever, daemon=True).start()
-        browser = pw.chromium.launch()
+        browser = pw.chromium.launch(args=['--mute-audio'])
         try:
             page = browser.new_page()
             page.goto(f'http://127.0.0.1:{server.server_port}/')
