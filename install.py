@@ -46,11 +46,6 @@ def host(text):
     return text
 
 
-def yes(text):
-    if text.lower() not in ('y','yes','n','no'): raise ValueError('Enter y or n.')
-    return text.lower().startswith('y')
-
-
 def address(text):
     if text=='local': return ''
     parts=urlsplit(text if '//' in text else 'https://'+text)
@@ -105,15 +100,23 @@ def configure(config,options):
         page['port']=ask('Port this server listens on',default,port,options.port,quiet)
     if not page['address'] and options.port: page['port']=port(str(options.port))
 
-    available,_=json.loads((ROOT/PLUGINS).read_text(encoding='utf-8'))
+    available=json.loads((ROOT/PLUGINS).read_text(encoding='utf-8'))['plugins']
     chosen=config.get('plugins',{})
-    print('\nPlugins')
-    config['plugins']={}
-    for name,manifest in available.items():
-        given=None if options.plugins is None else 'y' if name in options.plugins else 'n'
-        if given is None and not quiet: print(f"{name} {manifest['version']}: {manifest['description']}")
-        config['plugins'][name]=ask(f'Turn on {name}?','y' if chosen.get(name,True) else 'n',yes,given,quiet)
-    if options.plugins and (unknown:=set(options.plugins)-set(available)): raise SystemExit(f'Not in this build: {sorted(unknown)}')
+    def names(text):
+        wanted=[] if text=='none' else text.replace(',',' ').split()
+        if unknown:=sorted(set(wanted)-set(available)): raise ValueError(f"Not in this build: {', '.join(unknown)}")
+        for name in wanted: # A plugin needs the ones it depends on.
+            wanted+=[other for other in available[name].get('dependencies',{}) if other in available and other not in wanted]
+        for name in wanted:
+            if clash:=set(available[name].get('conflicts',[])) & set(wanted): raise ValueError(f'{name} does not work with {min(clash)}.')
+        return wanted
+    if options.plugins is None and not quiet:
+        print('\nPlugins')
+        for name,manifest in sorted(available.items(),key=lambda item: (item[1]['category'],item[0])):
+            print(f"  {manifest['category']}/{name}: {manifest['description']}")
+    on=[name for name,manifest in available.items() if chosen.get(name,manifest['category']=='Performance')]
+    wanted=ask('Plugins to turn on, or none',' '.join(on) or 'none',names,None if options.plugins is None else ' '.join(options.plugins) or 'none',quiet)
+    config['plugins']={name:name in wanted for name in available}
     if options.font: config['font']=existing(options.font)
     return config
 

@@ -35,7 +35,7 @@ function sendPictures(canvas) {
 // canvas: the page's own, or null to send pictures instead.
 // folder: the files the player selected, or null to read them from the content server.
 // ports: the phase behind each port the game server names, such as {6121:'character',5121:'map'}.
-// plugins: the page's plugin choices, such as {'ActorLookup.Verify':1} or {ActorLookup:0}.
+// plugins: the plugins that are on, each with all its settings, such as {ActorLookup:{Verify:false}}.
 async function start({canvas,size,content,folder,windowState,plugins,ports}) {
     enter('capabilities');
     const probe=new OffscreenCanvas(1,1).getContext('webgl2');
@@ -59,7 +59,7 @@ async function start({canvas,size,content,folder,windowState,plugins,ports}) {
         return encodeScreenshot(pixels,width,height,{bottomUp:false});
     };
     client=await Module({
-        canvas, sound, gameStream:new Stream(), pluginChoices:plugins,
+        canvas, sound, gameStream:new Stream(), plugins,
         preRun:[module => {
             for (const root of ['archive','loose']) {
                 module.FS.mkdir('/'+root);
@@ -102,7 +102,7 @@ async function start({canvas,size,content,folder,windowState,plugins,ports}) {
         saveScreenshot:async (path,pixels,width,height) => post('image',{name:decoders.get(949).decode(path).split(/[\\/]/).at(-1),
             blob:await jpeg(pixels,width,height)})
     });
-    if (client._web_start_plugins?.()) throw new Error('A plugin failed to start');
+    client._web_start_plugins();
     enter('renderer');
     const code=await client.ccall('web_start','number',[],[],{async:true});
     if (code) throw new Error(`Startup step ${code} failed`);

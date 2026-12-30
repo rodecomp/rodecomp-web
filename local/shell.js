@@ -102,11 +102,20 @@ function showPicture(bitmap) {
     else requestAnimationFrame(() => { pictures.transferFromImageBitmap(picture); picture=null; });
     picture=bitmap;
 }
+// The server's choices, as {ActorLookup:{on:true,settings:{Verify:false}}}. ?ActorLookup=0 turns one
+// off for this page, ?ActorLookup.Verify=1 changes a setting. A list is written with commas.
+const plugins=JSON.parse(document.body.dataset.plugins);
+for (const [name,value] of new URLSearchParams(location.search)) {
+    const [plugin,key]=name.split('.'), chosen=plugins[plugin];
+    if (!chosen) continue;
+    if (!key) { chosen.on=value!=='0'; continue; }
+    const now=chosen.settings[key];
+    if (now===undefined) continue;
+    chosen.settings[key]=Array.isArray(now) ? value.split(',').filter(Boolean) : typeof now==='string' ? value : Number(value);
+}
 const folder=document.body.dataset.choose ? await chooseFolder(document.querySelector('#folder'),show) : null;
 show('Starting…');
 worker.postMessage({kind:'start',canvas:offscreen,size,content:document.body.dataset.content,folder,
     ports:JSON.parse(document.body.dataset.ports),
-    // The installer's choices. ?ActorLookup=1 turns one on for this page, ?ActorLookup.Verify=1 changes a setting.
-    plugins:{...JSON.parse(document.body.dataset.plugins),
-        ...Object.fromEntries(Array.from(new URLSearchParams(location.search),([name,value]) => [name,Number(value)]))},
+    plugins:Object.fromEntries(Object.entries(plugins).filter(([,{on}]) => on).map(([name,{settings}]) => [name,settings])),
     windowState:localStorage.getItem(storageKey)},offscreen ? [offscreen] : []);

@@ -39,9 +39,10 @@ from gateway.stream import COOKIE, HOST, Gateway, Route
 CONFIG=ROOT/'server.json'
 # page.address is empty for a page on this machine only. page.proxy means that a web server in front
 # provides HTTPS. Without a proxy or certificate files, a certificate is made at every start.
+# plugins says which are on, settings holds their changed settings: {"Zoom":{"Factor":2}}.
 DEFAULT={'game':{'host':HOST,'login':6900,'character':6121,'map':5121},
          'page':{'address':'','listen':HOST,'port':8443,'proxy':False,'certificate':'','key':''},
-         'plugins':{},'font':''}
+         'plugins':{},'settings':{},'font':''}
 SESSION=12*3600
 PLAYERS=1000
 # A slow connection needs this long to download the client.
@@ -60,7 +61,7 @@ PAGES={'/shell.js':('local/shell.js','text/javascript'),
        '/media.js':('platform/media/media.js','text/javascript'),
        '/window-settings.js':('platform/input/window-settings.js','text/javascript')}
 INDEX='local/index.html'
-# The plugins linked into the client.
+# The plugins linked into the client. The ones that make it faster are on unless server.json says otherwise.
 PLUGINS='build/modes/plugins/manifests.json'
 
 
@@ -146,10 +147,14 @@ async def serve(folder,font,port=0,config=None):
         return gateway.grant(current,phase,phase).encode(),extra
 
     def index():
-        linked,_=json.loads((ROOT/PLUGINS).read_text(encoding='utf-8'))
+        linked=json.loads((ROOT/PLUGINS).read_text(encoding='utf-8'))['plugins']
+        def plugin(name,manifest):
+            changed=config['settings'].get(name,{})
+            return {'on':config['plugins'].get(name,manifest['category']=='Performance'),
+                    'settings':{key:changed.get(key,setting['default']) for key,setting in manifest.get('settings',{}).items()}}
         values={'content':f'http://{HOST}:{files.server_port}' if files else '','choose':'' if files else 'yes',
                 'ports':json.dumps({str(game[phase]):phase for phase in ('character','map')}),
-                'plugins':json.dumps({name:int(config['plugins'].get(name,True)) for name in linked})}
+                'plugins':json.dumps({name:plugin(name,manifest) for name,manifest in linked.items()})}
         text=(ROOT/INDEX).read_text(encoding='utf-8')
         for name,value in values.items(): text=text.replace('{{'+name+'}}',escape(value))
         return text.encode()

@@ -11,7 +11,7 @@ from link_archive import build as build_archive
 from plugin_units import build as build_plugins
 from sandbox import BUILD, ROOT, IMAGE, snapshot, run
 from window_lifetimes import ADAPTED_UNITS, generated_name
-from window_units import C_UNITS, CRT_UNITS, SERIAL_UNITS, WINDOW_UNITS
+from window_units import C_UNITS, CRT_UNITS, LINKED_SOURCES, SERIAL_UNITS, WINDOW_UNITS
 
 
 def main():
@@ -23,8 +23,8 @@ def main():
     command=['em++','-std=c++20','-fexceptions','-Icompat/include','-Iupstream/rodecomp/Source',
              'build/modes/SnapObject.o','build/modes/SnapMgr.o','build/modes/SnapRectangle.o','build/modes/WindowSnapping.o',
              'build/modes/WindowPolicy.o','build/modes/ActorNameCard.o','build/modes/ActorNameRequests.o',
-             'build/modes/client_modes.o','build/modes/mode_windows.o','compat/src/simulation_clock.cpp',
-             'build/modes/mode_login.o','build/modes/mode_game.o','compat/angles/ClientAngles.cpp',
+             'build/modes/client_modes.o','build/modes/mode_windows.o',*LINKED_SOURCES,
+             'build/modes/mode_login.o','build/modes/mode_game.o',
              'build/modes/ClientState.o','build/modes/ClientItemLists.o','build/modes/JobInheritance.o','build/modes/ItemInfo.o',
              'build/modes/InstantVar.o','build/modes/Schedule.o','build/modes/TimeScheduler.o',
              'build/modes/mode_replay.o','build/modes/mode_skills.o',
@@ -60,15 +60,11 @@ def main():
              *(f'build/modes/{generated_name(unit)}.o' for unit in ADAPTED_UNITS),
              *(f'build/modes/{Path(unit).name}.o' for unit in (*C_UNITS,*SERIAL_UNITS)),
              'build/modes/ClientXmlTables.o','build/modes/ShortcutFilename.o','build/modes/ResourcePreload.o',
-             'upstream/rodecomp/Source/Client/Application/Registry.cpp',
              '-fdeclspec','-include','windows.h','-Ibuild/modes','-Iupstream/rodecomp/ThirdParty/fmt/include',
              '-Iupstream/rodecomp/ThirdParty/jsoncons/include','-sASYNCIFY=1',
              *(f'build/modes/core_{name}.o' for name in ('RenderSystem','Surface','Texture','Renderer','Queues','RenderDevice','GameSystem','WebGLDevice')),
              '-sMIN_WEBGL_VERSION=2','-sMAX_WEBGL_VERSION=2',
              'build/modes/mode_connection.o','build/modes/mode_send.o','build/modes/mode_providers.o','build/modes/mode_granny.o','build/modes/granny_codec.o','build/modes/mode_guards.o','build/modes/mode_launch.o','build/modes/mode_pump.o','build/modes/mode_sound.o','build/modes/mode_fade.o','build/modes/mode_session.o',
-             'upstream/rodecomp/Source/Network/Connection/PacketQueue.cpp',
-             'upstream/rodecomp/Source/Utility/Cipher/XorBytes.cpp',
-             'upstream/rodecomp/Source/Utility/Threading/NSyncObject.cpp',
              # Unoptimized Asyncify output exceeds the browsers' limit on locals per function.
              '-O2','--no-entry','-sENVIRONMENT=worker','-sMODULARIZE=1','-sERROR_ON_UNDEFINED_SYMBOLS=1',
              # Native code and installed files disagree on letter case, as Windows allows.

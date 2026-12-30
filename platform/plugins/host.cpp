@@ -4,8 +4,14 @@
 #include "Render/DX7/DeviceOwnerDX7.h"
 #include <cstdarg>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
+#include <map>
+#include <set>
 #include <span>
+#include <string>
+#include <string_view>
+#include <tuple>
 #include <emscripten.h>
 
 struct HookPoint {
@@ -14,19 +20,24 @@ struct HookPoint {
     void** slot;
     const char* name;
 };
-struct PluginSetting { const char* plugin; const char* key; double value; };
-struct PluginUnit { const char* name; const char* version; bool (*init)(const RoHostApi*); };
+struct PluginUnit { const char* name; const char* version; const char* needs; bool (*init)(const RoHostApi*); };
 struct NamedFunction { const char* decorated; const char* name; };
 extern "C" const HookPoint web_hook_points[];
 extern "C" const unsigned web_hook_count;
-extern const std::span<const PluginSetting> pluginSettings;
 extern const std::span<const PluginUnit> pluginUnits;
 extern const std::span<const NamedFunction> namedFunctions;
 
-// The page's choice for a setting, or for the whole plugin when the key is empty; -1 when it has none.
-EM_JS(double,pluginChoice,(const char* plugin,const char* key),{
-    const name=UTF8ToString(plugin), setting=UTF8ToString(key);
-    return Module['pluginChoices']?.[setting ? name+'.'+setting : name] ?? -1;
+// Module.plugins holds the plugins that are on, each with all its settings: {ActorLookup:{Verify:false}}.
+EM_JS(int,pluginOn,(const char* plugin),{ return UTF8ToString(plugin) in (Module['plugins'] ?? {}) ? 1 : 0; });
+// A setting as text, or element `index` of a list. The caller frees it. Null when there is none.
+EM_JS(char*,pluginSetting,(const char* plugin,const char* key,int index),{
+    let value=Module['plugins']?.[UTF8ToString(plugin)]?.[UTF8ToString(key)];
+    if (index>=0) value=value?.[index];
+    return value===undefined ? 0 : stringToNewUTF8(String(typeof value==='boolean' ? Number(value) : value));
+});
+EM_JS(int,pluginSettingCount,(const char* plugin,const char* key),{
+    const value=Module['plugins']?.[UTF8ToString(plugin)]?.[UTF8ToString(key)];
+    return Array.isArray(value) ? value.length : 0;
 });
 
 namespace {
@@ -62,15 +73,21 @@ void* resolve(const char* decorated) {
     return nullptr;
 }
 
-double setting(const char* plugin,const char* key) {
-    if (const auto choice=pluginChoice(plugin,key);choice>=0) return choice;
-    for (const auto& item:pluginSettings)
-        if (!std::strcmp(item.plugin,plugin) && !std::strcmp(item.key,key)) return item.value;
-    log("%s: no setting %s",plugin,key);
-    return 0;
+// Plugins may keep the pointer, so each text stays for the life of the page.
+const char* setting(const char* plugin,const char* key,int index=-1) {
+    static std::map<std::tuple<std::string,std::string,int>,std::string> texts;
+    const auto [found,added]=texts.try_emplace({plugin,key,index});
+    if (added) {
+        if (char* text=pluginSetting(plugin,key,index)) { found->second=text; std::free(text); }
+        else log("%s: no setting %s",plugin,key);
+    }
+    return found->second.c_str();
 }
 
-bool replace(void*,const void*,const char* plugin) { log("%s: Replace is not supported",plugin); return false; }
+bool replace(void* target,const void* replacement,const char* plugin) {
+    void* original;
+    return hook(target,replacement,&original,plugin);
+}
 bool hookSystem(const char*,const char* function,const void*,void**,const char* plugin) {
     log("%s: there is no system function %s",plugin,function);
     return false;
@@ -89,13 +106,14 @@ const RoHostApi api={
     .PluginStatus=[] { return ""; },
     .Hook=hook,
     .HookSystem=hookSystem,
-    .SettingBool=[](const char* plugin,const char* key) { return setting(plugin,key)!=0; },
-    .SettingInt=[](const char* plugin,const char* key) { return static_cast<long long>(setting(plugin,key)); },
-    .SettingFloat=setting,
-    .SettingString=[](const char*,const char*) { return ""; },
-    .SettingCount=[](const char*,const char*) { return 0; },
-    .SettingItem=[](const char*,const char*,int) { return ""; },
-    .SettingItemInt=[](const char*,const char*,int) { return 0LL; },
+    .SettingBool=[](const char* plugin,const char* key) { return std::atof(setting(plugin,key))!=0; },
+    .SettingInt=[](const char* plugin,const char* key) { return std::atoll(setting(plugin,key)); },
+    .SettingFloat=[](const char* plugin,const char* key) { return std::atof(setting(plugin,key)); },
+    .SettingString=[](const char* plugin,const char* key) { return setting(plugin,key); },
+    .SettingCount=pluginSettingCount,
+    .SettingItem=[](const char* plugin,const char* key,int index) { return setting(plugin,key,index); },
+    .SettingItemInt=[](const char* plugin,const char* key,int index) { return std::atoll(setting(plugin,key,index)); },
+    // The build leaves out plugins with settings that name files.
     .SettingPath=[](const char*,const char*) { return L""; },
     .SettingPathItem=[](const char*,const char*,int) { return L""; },
 };
@@ -106,14 +124,18 @@ int DeviceOwnerDX7::RestoreLostSurfaces() { return 0; }
 // The browser paces frames, so the game's own frame sleep does not exist here.
 extern "C" void SleepDelays_SetActive(bool) {}
 
-// Called once by the page, before web_start. Returns the number of plugins that failed.
-extern "C" EMSCRIPTEN_KEEPALIVE int web_start_plugins() {
-    int failed=0;
+// Called once by the page, before web_start. Like on the desktop, a plugin that fails is reported
+// and takes the ones that need it with it, and the game starts without them.
+extern "C" EMSCRIPTEN_KEEPALIVE void web_start_plugins() {
+    std::set<std::string_view> loaded;
     for (const auto& unit:pluginUnits) {
-        if (pluginChoice(unit.name,"")==0) { log("%s %s: off",unit.name,unit.version); continue; }
-        const bool loaded=unit.init(&api);
-        log("%s %s: %s",unit.name,unit.version,loaded ? "loaded" : "failed");
-        failed+=!loaded;
+        if (!pluginOn(unit.name)) continue;
+        std::string_view needs=unit.needs, missing;
+        for (size_t end;missing.empty() && (end=needs.find(','))!=needs.npos;needs.remove_prefix(end+1))
+            if (!loaded.contains(needs.substr(0,end))) missing=needs.substr(0,end);
+        if (!missing.empty()) { log("%s %s: failed, needs %.*s",unit.name,unit.version,static_cast<int>(missing.size()),missing.data()); continue; }
+        const bool started=unit.init(&api);
+        log("%s %s: %s",unit.name,unit.version,started ? "loaded" : "failed");
+        if (started) loaded.insert(unit.name);
     }
-    return failed;
 }
