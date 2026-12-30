@@ -20,10 +20,13 @@ import ipaddress
 import json
 import os
 from pathlib import Path
+import select
+import selectors
 import ssl
 import sys
 import tempfile
 import threading
+import time
 from urllib.parse import urlsplit
 
 from cryptography import x509
@@ -34,7 +37,7 @@ from websockets.http11 import Response
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
-from gateway.stream import COOKIE, HOST, Gateway, Route
+from gateway.stream import COOKIE, HIGH, HOST, Gateway, Route
 from local import release
 from local.release import PAGES
 
@@ -49,6 +52,36 @@ SESSION=12*3600
 PLAYERS=1000
 # A slow connection needs this long to download the client.
 DOWNLOAD=300
+
+
+class Selector(selectors.SelectSelector):
+    """Windows can wait for only 512 sockets at once, and 255 players need more: ask in groups."""
+    def _select(self,readers,writers,_,timeout=None):
+        sockets=list(readers|writers)
+        if len(sockets)<=500: return super()._select(readers,writers,_,timeout)
+        groups=[set(sockets[i:i+500]) for i in range(0,len(sockets),500)]
+        end=None if timeout is None else time.monotonic()+timeout
+        while True:
+            ready,writable=[],[]
+            for group in groups:
+                # Windows reports a failed connection as an exception, as the base class does.
+                r,w,x=select.select(readers&group,writers&group,writers&group,0)
+                ready+=r
+                writable+=w+x
+            if ready or writable or end is not None and time.monotonic()>=end: return ready,writable,[]
+            time.sleep(.005)
+
+
+def new_loop():
+    if sys.platform=='win32':
+        # Windows Proactor sockets can raise WSAECONNRESET on HTTP disconnect.
+        return asyncio.SelectorEventLoop(Selector())
+    import resource
+    # Each player needs two open files, and the usual limit is 1,024.
+    now,most=resource.getrlimit(resource.RLIMIT_NOFILE)
+    wanted=65536 if most==resource.RLIM_INFINITY else min(65536,most)
+    if now!=resource.RLIM_INFINITY and now<wanted: resource.setrlimit(resource.RLIMIT_NOFILE,(wanted,most))
+    return asyncio.SelectorEventLoop()
 
 
 def load_config(path=CONFIG):
@@ -146,6 +179,7 @@ async def serve(folder,font,port=0,config=None):
     authorize=gateway.authorize
     address=page['address']
     pages=Files(font)
+    ready={} # The first page of the current version.
     files=None
     if folder:
         from local.content import Content, content_server
@@ -155,7 +189,7 @@ async def serve(folder,font,port=0,config=None):
         cookies=[part.strip().partition('=') for header in request.headers.get_all('Cookie') for part in header.split(';')]
         return next((value for name,_,value in cookies if name==COOKIE),'')
 
-    async def route(request,phase):
+    async def route(ws,request,phase):
         """Grant the next connection. Each login starts a new session."""
         if request.headers.get('Sec-Fetch-Site')!='same-origin' or phase not in gateway.routes: raise ValueError('route denied')
         current=token(request)
@@ -166,11 +200,12 @@ async def serve(folder,font,port=0,config=None):
         extra=[]
         if phase=='login':
             gateway.sessions.pop(current,None)
-            current,cookie=gateway.issue(SESSION)
+            current,cookie=gateway.issue(SESSION,gateway.client(ws,request))
             extra=[('Set-Cookie',cookie)]
         return gateway.grant(current,phase,phase).encode(),extra
 
     def index():
+        if pages.version in ready: return ready[pages.version]
         linked=json.loads(pages.text(release.PLUGINS))['plugins']
         # The plugins that make the client faster are on unless server.json says otherwise.
         def plugin(name,manifest):
@@ -182,21 +217,26 @@ async def serve(folder,font,port=0,config=None):
                 'plugins':json.dumps({name:plugin(name,manifest) for name,manifest in linked.items()})}
         text=pages.text(release.INDEX)
         for name,value in values.items(): text=text.replace('{{'+name+'}}',escape(value))
+        if pages.version:
+            ready.clear()
+            ready[pages.version]=text.encode()
         return text.encode()
 
     async def respond(ws,request,response):
         path=request.path.partition('?')[0]
-        if path.startswith('/game/'): return await authorize(ws,request,response)
         extra,status,mime=[('Cache-Control','no-store')],200,'text/plain'
-        if request.headers.get('Host')!=urlsplit(address).netloc: status,body=403,b''
+        if not gateway.client(ws,request): status,body=500,b'The web server in front must send X-Forwarded-For; see the README.\n'
+        elif path.startswith('/game/'): return await authorize(ws,request,response)
+        elif request.headers.get('Host')!=urlsplit(address).netloc: status,body=403,b''
         elif path.startswith('/route/'):
             try:
-                body,cookie=await route(request,path[7:])
+                body,cookie=await route(ws,request,path[7:])
                 extra+=cookie
             except (ValueError,RuntimeError): status,body=403,b''
         elif path=='/':
             await asyncio.to_thread(pages.update)
             body,mime=index(),'text/html; charset=utf-8'
+            extra.append(('Content-Security-Policy',"frame-ancestors 'none'; base-uri 'none'; object-src 'none'"))
         elif found:=pages.find(path):
             body,packed,tag,mime=found
             # A version's files never change under their address.
@@ -206,8 +246,12 @@ async def serve(folder,font,port=0,config=None):
                 body=packed
                 extra.append(('Content-Encoding','gzip'))
         else: status,body=404,b''
-        return Response(status,'',Headers([('Content-Type',mime),('Content-Length',str(len(body))),
-                                           ('X-Content-Type-Options','nosniff'),('Connection','close'),*extra]),body)
+        headers=Headers([('Content-Type',mime),('Content-Length',str(len(body))),
+                         ('X-Content-Type-Options','nosniff'),('Connection','close'),*extra])
+        if len(body)>HIGH:
+            await ws.download(Response(status,'',headers),body)
+            body=b'' # Already sent; the library still wants an answer.
+        return Response(status,'',headers,body)
     gateway.authorize=respond
     tls,pin=None,''
     if page['certificate']:
@@ -250,7 +294,6 @@ async def main():
 
 
 if __name__=='__main__':
-    # Windows Proactor sockets can raise WSAECONNRESET on HTTP disconnect.
     try:
-        with asyncio.Runner(loop_factory=asyncio.SelectorEventLoop) as runner: runner.run(main())
+        with asyncio.Runner(loop_factory=new_loop) as runner: runner.run(main())
     except KeyboardInterrupt: pass

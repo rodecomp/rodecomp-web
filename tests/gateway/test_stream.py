@@ -7,7 +7,9 @@ from pathlib import Path
 from unittest.mock import patch
 
 from websockets.asyncio.client import connect
+from websockets.datastructures import Headers
 from websockets.exceptions import InvalidStatus, ConnectionClosed
+from websockets.http11 import Request
 from gateway import stream as g
 
 
@@ -70,14 +72,63 @@ class Transport(unittest.IsolatedAsyncioTestCase):
             await self.denied(403, origin='https://localhost')
             await self.denied(403, route=self.route + '?port=80')
             await self.denied(400, protocol='unsupported')
+            self.assertFalse(self.gateway.attempts)
+            self.gateway.attempts[g.HOST] = g.ATTEMPTS
+            self.gateway.window = g.time.monotonic() + DEADLINE
+            await self.denied(429)
             self.gateway.sessions[self.token].expires = 0
             await self.denied(403)
-            self.gateway.attempts = 32
-            self.gateway.window = g.time.monotonic() + 5
-            await self.denied(429)
         for secret in (self.token, self.route, other):
             self.assertNotIn(secret, str(logs.output))
         self.assertTrue(self.connections.empty())
+
+    async def test_session_limits(self):
+        gateway = g.Gateway({}, limit=100)
+        player, _ = gateway.issue(address='player')
+        gateway.sessions[player].phase = 'login'
+        for _ in range(2 * g.SESSIONS):
+            gateway.issue(address='one')
+        self.assertEqual(sum(s.address == 'one' for s in gateway.sessions.values()), g.SESSIONS)
+        for i in range(200):
+            gateway.issue(address=f'other {i}')
+        self.assertEqual(len(gateway.sessions), 100)
+        self.assertIn(player, gateway.sessions)
+        for session in gateway.sessions.values():
+            session.busy = True
+        with self.assertRaises(RuntimeError):
+            gateway.issue(address='late')
+
+    async def test_proxy_address(self):
+        class Peer:
+            remote_address = ('127.0.0.1', 1)
+        def client(*values):
+            headers = Headers([('X-Forwarded-For', value) for value in values])
+            return self.gateway.client(Peer, Request('/', headers))
+        self.assertEqual(client('203.0.113.9'), '127.0.0.1')
+        self.gateway.proxy = True
+        self.assertEqual(client('198.51.100.1, 203.0.113.9'), '203.0.113.9')
+        self.assertEqual(client('198.51.100.1', '203.0.113.9'), '203.0.113.9')
+        self.assertEqual(client('2001:db8::1'), client('2001:db8::2'))
+        self.assertIsNone(client())
+
+    async def test_silent_request(self):
+        with patch.object(g, 'REQUEST', .1):
+            reader, writer = await asyncio.open_connection(*self.host.split(':'), ssl=self.client)
+            writer.write(b'GET / HTTP/1.1\r\n')
+            self.assertEqual(await asyncio.wait_for(reader.read(), g.REQUEST + 5), b'')
+            writer.close()
+
+    async def test_unread_answers(self):
+        async with asyncio.timeout(DEADLINE), self.open() as ws:
+            _, writer = await self.connections.get()
+            self.addCleanup(writer.close)
+            server, = self.server.connections
+            with patch.object(server.transport, 'get_write_buffer_size', return_value=4 * g.HIGH + 1):
+                await ws.ping()
+                await ws.wait_closed()
+            self.assertEqual(ws.protocol.close_code, 1006)
+        while self.gateway.sessions[self.token].busy:
+            await asyncio.sleep(.01)
 
     async def test_order_and_eof(self):
         async with asyncio.timeout(DEADLINE), self.open() as ws:

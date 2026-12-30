@@ -37,6 +37,7 @@ export async function openFolder(files,replaced) {
     function call(name,size,inputs,run) {
         const pointers=[...inputs.map(input => input.length),size].map(length => module._malloc(length || 1));
         try {
+            if (pointers.includes(0)) throw new Error(`${name}: too large`);
             inputs.forEach((input,i) => module.HEAPU8.set(input,pointers[i]));
             if (!run(...pointers)) return null;
             return module.HEAPU8.slice(pointers.at(-1),pointers.at(-1)+size);

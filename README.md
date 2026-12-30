@@ -56,6 +56,25 @@ It asks for the install folder, the game server's address and ports, the address
 
 Browsers require HTTPS. For a public address, give the installer a certificate and its key, or let a web server such as nginx provide HTTPS and forward to this one, including WebSocket connections and the original `Host` header. A page set to `local` opens only on the same computer, with a certificate warning.
 
+The web server in front must also send each visitor's address, because the limits against abuse count per address. For nginx, with the port the installer asked for:
+
+```nginx
+location / {
+    proxy_pass http://127.0.0.1:8080;
+    proxy_http_version 1.1;
+    proxy_set_header Host $http_host;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection "upgrade";
+    proxy_set_header X-Forwarded-For $remote_addr;
+}
+```
+
+rAthena sees every web player at one address, the one of this web game. Its protections would then refuse all of them because of one: it refuses an address after 10 connections within 3 seconds, and bans its whole network after 7 wrong passwords. Before opening the page to others, change these in rAthena's `conf/import` and restart it:
+
+- **`packet_conf.txt`:** `allow: <address of the web game>`. The web game itself then limits each visitor to 10 connections within 3 seconds.
+- **`login_conf.txt`:** `ipban_dynamic_pass_failure_ban: no`. This also turns the ban off for desktop players, and the web game does not limit wrong passwords.
+- **Server passwords:** change the default account that the login, character and map servers use between themselves, because web visitors can reach those ports.
+
 The page asks each player for their own client folder, the one with `DATA.INI`, and reads it in the browser; nothing is uploaded, although the browser may ask to confirm an upload. The folder must be selected again each time the page loads. It reads GRF 3 archives, including encrypted entries, and follows the folder's `ReadDataFolderFirst` and `CustomPaths` desktop plugin settings.
 
 Text needs a TrueType font with Korean characters, which every player downloads. The server finds Malgun Gothic on Windows and the `fonts-nanum` package on Debian or Ubuntu. Check that the font's licence allows this before opening the page to others, or choose another with `--font`.

@@ -96,11 +96,12 @@ const offscreen=canvas.transferControlToOffscreen();
 // off for this page, ?ActorLookup.Verify=1 changes a setting. A list is written with commas.
 const plugins=JSON.parse(document.body.dataset.plugins);
 for (const [name,value] of new URLSearchParams(location.search)) {
-    const [plugin,key]=name.split('.'), chosen=plugins[plugin];
-    if (!chosen) continue;
+    const [plugin,key]=name.split('.');
+    if (!Object.hasOwn(plugins,plugin)) continue;
+    const chosen=plugins[plugin];
     if (!key) { chosen.on=value!=='0'; continue; }
+    if (!Object.hasOwn(chosen.settings,key)) continue;
     const now=chosen.settings[key];
-    if (now===undefined) continue;
     chosen.settings[key]=Array.isArray(now) ? value.split(',').filter(Boolean) : typeof now==='string' ? value : Number(value);
 }
 const folder=document.body.dataset.choose ? await chooseFolder(document.querySelector('#folder'),show) : null;

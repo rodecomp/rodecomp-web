@@ -85,6 +85,35 @@ FastItemTable 1.1.0 also hashes long strings whole while the item table loads. L
 
 The step is shorter in both browsers. The whole startup varied too much to show a gain: its median fell in Chromium and rose in Firefox. In a separate Node program that ran the same table with the plugin's code on and off, the 575,056 calls that pass item data to the game were identical.
 
+The same startup was then timed with FastItemTable 1.1.0 off and on in turn, five times each. The security checks below started before the last runs ended, so the machine was not idle throughout. Medians, with the range in brackets; the whole startup leaves out the wait for the folder:
+
+| Browser | Step | Off | On |
+|---|---|---|---|
+| Firefox 155 | Pass the items to the game | 1.93 s (1.46-2.56) | 0.73 s (0.63-0.84) |
+| Firefox 155 | Whole startup | 7.56 s (6.27-8.37) | 5.77 s (5.39-6.59) |
+| Chromium 153 | Pass the items to the game | 1.21 s (1.11-1.77) | 0.54 s (0.48-0.83) |
+| Chromium 153 | Whole startup | 5.37 s (5.05-6.38) | 4.90 s (4.30-6.66) |
+
+The step is shorter in both browsers. The ranges of the whole startup overlap.
+
+## Security review (2026-12-30)
+
+A separate reviewer read the gateway, page server, publisher, dashboard, installer and page scripts. It found no way to read server files, choose where a connection goes, take over a session from another site or insert a script. The game's own packet and file parsers were not covered. Its main findings were then tried against a server on this machine, before and after the fixes:
+
+| Tried | Before | After |
+|---|---|---|
+| About 620 silent connections, on Windows | the server stopped | it kept running and answered |
+| Pings from a client that never reads | 111 MB sent, server memory grew by 127 MB | cut after 3 MB, memory grew by 1 MB |
+| 1,050 anonymous logins while a player changes servers | the player was refused | the player connected |
+| Many invalid game connections at once | a player was refused | the player connected |
+| Half a request | open for more than 25 s | closed after 6 s |
+| 40 unread downloads of the game | memory grew by 218 MB, one small answer took 3.58 s | 20 MB, 0.06 s |
+
+The logins, connections and pings came from one address. An attack from many addresses was not tried, and a public server still needs protection in front of it. The README's nginx configuration was run in a container: the page, the WASM file and a game connection passed through it, and a forged address header was ignored.
+
+- **Left to the operator:** rAthena sees all web players at one address and can block them together. The README names the settings to change. They were read in rAthena's configuration, not tried, and the web game does not limit wrong passwords.
+- **Not changed:** the dashboard trusts every account on its computer, and the page has only a partial content policy.
+
 ## Updating an installed copy (2026-12-30)
 
 `install.py` publishes the files players load as `versions/<id>/`, named after their contents, and then replaces `current.json`. The server follows that file without a restart and keeps the version before it available. `python install.py --rollback` returns to that version.
@@ -108,7 +137,7 @@ One session per browser with KRo data, headless, on the owner's PC with its grap
 
 ## All linked plugins in game (2026-12-30)
 
-One session in Chromium 153 with the desktop graphics card ran the gameplay test with all 94 linked plugins on and their default settings: login, chat, a skill, map changes, clicks on monsters, return to character selection and exit. All 94 loaded and the game drew 180.0 frames per second. The pictures show some effects, such as the AP bar of ApBarAllJobs, but most plugins were not checked one by one, and many do nothing visible with their default settings. CustomShields reported `[GetShieldID] attempt to call a nil value` repeatedly: it needs the `ShieldTable` and `ShieldTable_F` scripts, whose function was not defined with this client folder. Leave it off without them. From the Prontera picture onward the page also showed the notice `native-error`, which means that the game opened an error message box. Its cause was not isolated.
+One session in Chromium 153 with the desktop graphics card ran the gameplay test with all 94 linked plugins on and their default settings: login, chat, a skill, map changes, clicks on monsters, return to character selection and exit. All 94 loaded and the game drew 180.0 frames per second. The pictures show some effects, such as the AP bar of ApBarAllJobs, but most plugins were not checked one by one, and many do nothing visible with their default settings. CustomShields reported `[GetShieldID] attempt to call a nil value` repeatedly: it needs the `ShieldTable` and `ShieldTable_F` scripts, whose function was not defined with this client folder. Leave it off without them. From the Prontera picture onward the page also showed the notice `native-error`, which means that the game opened an error message box. All four notices in the saved events directly follow this CustomShields message.
 
 A second check played one scene in Chromium 153 with every plugin off, then with eight on and settings that stand out, and compared the pictures:
 
