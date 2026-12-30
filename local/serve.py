@@ -49,7 +49,9 @@ CONFIG=ROOT/'server.json'
 # plugins says which are on, settings holds their changed settings: {"Zoom":{"Factor":2}}.
 DEFAULT={'game':{'host':HOST,'login':6900,'character':6121,'map':5121},
          'page':{'address':'','listen':HOST,'port':8443,'proxy':False,'certificate':'','key':''},
-         'data':{'folder':''},'plugins':{},'settings':{},'font':''}
+         'data':{'folder':''},'plugins':{},'settings':{},'font':'','art':''}
+# The pictures the landing page can use from the folder in art. Each one is optional.
+ART={'background.webp':'image/webp','phone.webp':'image/webp','crest.webp':'image/webp','icon.png':'image/png'}
 SESSION=12*3600
 PLAYERS=1000
 # A slow connection needs this long to download the client.
@@ -121,8 +123,9 @@ def page(body,mime): return body,gzip.compress(body,6),'"'+hashlib.sha256(body).
 
 class Files:
     """The page's files, compressed once and read again when they change."""
-    def __init__(self,font):
-        self.paths={'/font':(font,'font/ttf')}
+    def __init__(self,font,art=None):
+        self.art=[name for name in ART if art and (art/name).is_file()]
+        self.paths={'/font':(font,'font/ttf'),**{f'/art/{name}':(art/name,ART[name]) for name in self.art}}
         self.versions={} # The current version and the one before it: {id: {name: page}}, all in memory.
         self.version=None
         self.lock=threading.Lock()
@@ -180,7 +183,7 @@ async def serve(folder,font,port=0,config=None):
     gateway=Gateway({phase:Route(phase,game[phase],game['host']) for phase in ('login','character','map')},SESSION,PLAYERS)
     authorize=gateway.authorize
     address=page['address']
-    pages=Files(font)
+    pages=Files(font,ROOT/config['art'] if config['art'] else None)
     ready={} # The first page of the current version.
     files=data=None
     if config['data']['folder'] and not folder:
@@ -217,7 +220,8 @@ async def serve(folder,font,port=0,config=None):
             changed=config['settings'].get(name,{})
             return {'on':on[name],
                     'settings':{key:changed.get(key,setting['default']) for key,setting in manifest.get('settings',{}).items()}}
-        values={'base':pages.base(),'preview':'','content':f'http://{HOST}:{files.server_port}' if files else '','choose':'' if files else 'yes','stream':'yes' if data else '',
+        values={'base':pages.base(),'art':' '.join(name.partition('.')[0] for name in pages.art),
+                'icon':'/art/icon.png' if 'icon.png' in pages.art else 'data:,','preview':'','content':f'http://{HOST}:{files.server_port}' if files else '','choose':'' if files else 'yes','stream':'yes' if data else '',
                 'ports':json.dumps({str(game[phase]):phase for phase in ('character','map')}),
                 'plugins':json.dumps({name:plugin(name,manifest) for name,manifest in found['plugins'].items()})}
         text=pages.text(release.INDEX)

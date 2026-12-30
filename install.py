@@ -78,6 +78,15 @@ def client(text):
     return str(path)
 
 
+def pictures(text):
+    """A folder with pictures for the landing page, or '' for none."""
+    if text in ('','none'): return ''
+    path=Path(text).expanduser().resolve()
+    if not any((path/name).is_file() for name in ('background.webp','phone.webp','crest.webp','icon.png')):
+        raise ValueError(f'{path} has none of background.webp, phone.webp, crest.webp and icon.png.')
+    return str(path)
+
+
 def build():
     subprocess.run([sys.executable,'-m','pip','install','-r','adapters/parser-requirements.txt','fonttools==4.67.0'],cwd=ROOT,check=True)
     for script in ('checkout','fixtures','viewer','link_modes'):
@@ -137,6 +146,7 @@ def configure(config,options):
     wanted=ask('Plugins to turn on, or none',' '.join(on) or 'none',names,None if options.plugins is None else ' '.join(options.plugins) or 'none',quiet)
     config['plugins']={name:name in wanted for name in available}
     if options.font: config['font']=existing(options.font)
+    if options.art is not None: config['art']=pictures(options.art)
     return config
 
 
@@ -156,6 +166,7 @@ def main():
     parser.add_argument('--plugins',nargs='*',metavar='NAME',help='plugins to turn on; the others are turned off')
     parser.add_argument('--data',metavar='FOLDER',help='game client folder that players without one download from, or none')
     parser.add_argument('--font',help='TrueType font with Korean characters, sent to every player')
+    parser.add_argument('--art',metavar='FOLDER',help='folder with pictures for the landing page, or none; see the README')
     parser.add_argument('--build',action='store_true',help='compile the game and plugins first')
     parser.add_argument('--rollback',action='store_true',help='return to the version before the current one, and change nothing else')
     options=parser.parse_args()

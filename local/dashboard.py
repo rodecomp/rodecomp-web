@@ -281,7 +281,7 @@ def preview(name):
     files=release.files(ROOT)
     if name=='':
         text=files[release.INDEX].read_text(encoding='utf-8')
-        for key,value in dict(base='/preview/',preview='yes',content='',choose='',stream='',ports='{}',plugins='{}').items(): text=text.replace('{{'+key+'}}',value)
+        for key,value in dict(base='/preview/',art='',icon='data:,',preview='yes',content='',choose='',stream='',ports='{}',plugins='{}').items(): text=text.replace('{{'+key+'}}',value)
         return text.encode(),'text/html; charset=utf-8'
     if name=='font':
         from local import serve # Only the game's server needs its packages.

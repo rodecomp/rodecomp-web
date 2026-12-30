@@ -5,6 +5,24 @@ import {savedSize,deleteSaved} from './saved.js';
 const $=id => document.getElementById(id);
 export const megabytes=bytes => bytes<1e6 ? `${Math.ceil(bytes/1e3)} KB` : bytes<1e9 ? `${Math.round(bytes/1e6)} MB` : `${(bytes/1e9).toFixed(1)} GB`;
 
+// Sparks fly from a pressed button. They belong to the page, so they outlive the button.
+$('landing').addEventListener('click',({target}) => {
+    const button=target.closest('button:not(.link)');
+    if (!button || matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+    const box=button.getBoundingClientRect();
+    for (let i=0;i<22;++i) {
+        const spark=document.createElement('i'), angle=Math.PI*2*i/22, far=45+Math.random()*60;
+        const x=Math.cos(angle), y=Math.sin(angle);
+        spark.className='spark';
+        spark.style.left=`${box.x+box.width*(.5+x*.45)}px`;
+        spark.style.top=`${box.y+box.height*(.5+y*.4)}px`;
+        $('landing').append(spark);
+        spark.animate([{transform:'scale(.3)',opacity:1},{transform:`translate(${x*far}px,${y*far}px) rotate(120deg) scale(${.8+Math.random()})`,opacity:1,offset:.5},
+            {transform:`translate(${x*far*1.3}px,${y*far*1.3+40}px) rotate(220deg) scale(0)`,opacity:0}],
+            {duration:550+Math.random()*350,easing:'cubic-bezier(.15,.7,.4,1)'}).finished.finally(() => spark.remove());
+    }
+});
+
 const view=name => { for (const part of ['choices','progress','ended']) $(part).hidden=part!==name; };
 const message=text => { $('message').textContent=text; };
 
