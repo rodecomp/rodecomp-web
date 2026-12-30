@@ -1,6 +1,7 @@
 // A small offline world for the dashboard's previews. It takes the place of the game connection
 // (gateway/worker.mjs) and answers the client like a map server with packet version 20260219.
-export const PLACES={town:{map:'prontera',x:156,y:180},field:{map:'pay_fild01',x:137,y:170},indoors:{map:'prt_in',x:61,y:55},login:null};
+// south: how many cells below the character the monsters stand; the room has only one.
+export const PLACES={town:{map:'prontera',x:156,y:180,south:3},field:{map:'pay_fild01',x:137,y:170,south:3},indoors:{map:'prt_in',x:61,y:55,south:1},login:null};
 
 const PLAYER=2000000, SPEED=150, REACH=1;
 const PC=0, MONSTER=5, NPC=6;
@@ -43,8 +44,8 @@ export class Scene {
         const add=(id,kind,job,name,dx,dy,more={}) => place && this.#units.set(id,{id,kind,job,name,x:place.x+dx,y:place.y+dy,hp:0,most:0,...more});
         add(2000001,PC,4,'Companion',-3,1,{party:'Preview party',guild:'Preview guild',font:4});
         add(110000001,NPC,86,'Guide',3,2);
-        add(110000002,MONSTER,1002,'Poring',2,-3,{hp:60,most:60});
-        add(110000003,MONSTER,1063,'Lunatic',-2,-3,{hp:60,most:60});
+        add(110000002,MONSTER,1002,'Poring',2,-place?.south,{hp:60,most:60});
+        add(110000003,MONSTER,1063,'Lunatic',-2,-place?.south,{hp:60,most:60});
     }
 
     get generation() { return this.#generation; }

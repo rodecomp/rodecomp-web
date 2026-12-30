@@ -163,11 +163,24 @@ A third check compared six more plugins in Chromium 153, off and on:
 | Zoom | distance 840, `/zoom` on | yes; the camera went further out |
 | FreeIndoorCamera | on, in `prt_in` | yes; the view was much wider than the fixed indoor one. Turning it with a right drag was not confirmed: only the pictures after the drag were reviewed |
 | NumberFormats | inventory limit 250, tilde for MATK | yes; 0/250 instead of 0/100, and MATK 125 ~ 0 instead of 125 + 0 |
-| NameColors | both, with `@font 3` | not confirmed: the pictures of the name and chat bubble were not reviewed |
+| NameColors | both, with `@font 3` | not confirmed in this run: the pictures of the name and chat bubble were not reviewed |
 | MapQuality | 32-bit lightmaps | not confirmed: the plugin loaded, but the pictures were not reviewed |
 | InventoryWindow | 600 by 500 | not checked: the plugin loaded, but the window was not resized |
 
 Settings that name files now work, and CashShop is linked with them: 95 plugins. In Chromium 153 and Firefox 155 the shop window showed a custom tab name, two tab pictures from the client folder, one with a Korean file name, and the search field with its tab list. In both, a picture that did not exist was reported and the original kept. The test shop had no items, so searching and buying were not checked.
+
+## Dashboard: desktop game and live previews (2026-12-30)
+
+The desktop page was tried in Chromium 153 on a throwaway client with the original exe. `ro-plugins` installed 165 plugins, changed settings, a list and a switch, updated and restored. A setting survived the update, and the restored exe was identical to the original. The desktop preview's client started for `Zoom` with an unsaved distance of 700, and saving closed it; its picture was not reviewed. The game itself was not started, and a folder that needs administrator rights was not tried.
+
+The web preview ran in Chromium 153 and Firefox 155 in the town, indoors and at the login screen, without a request outside the dashboard. Reviewed pictures:
+
+- **Zoom, Firefox:** after wheel turns, the side with the plugin showed much more of the town.
+- **Input, Chromium:** after a click and a typed chat line, the character had moved and showed the line on both sides.
+- **NameColors, Firefox:** the companion's chat bubble was green instead of white. The name under a character was not checked.
+- **Indoors, Firefox:** the room, both characters, the guide and two monsters were drawn.
+
+Other plugins were not previewed one by one.
 
 ## Plugins in their own files (trial, 2026-12-30)
 
