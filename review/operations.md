@@ -20,7 +20,7 @@ The desktop plugins ResourceNameCache, ActorLookup, ActorPickPool and ActorInsta
 
 Firefox 155 often showed a black or flickering picture for the canvas drawn by the worker, although the worker's own picture was complete. In Firefox the worker therefore sent each picture to the page at first, which cost 7 to 9 ms per frame.
 
-On 2026-12-30 drawing straight to the page was tried again in headless Firefox 155, with 40 screenshots each at login, character selection, Prontera and `pay_fild01`. The build from before the speed work was still black in 8 and 10 of 40 screenshots in Prontera and stopped drawing there. The current build was never black: 0 of 480 in three sessions with the speed plugins on, at 1.5 to 2.2 ms per frame and 175 to 179 frames per second, and 0 of 640 in four sessions with the plugins off, three of them slowed down to about 60 or 30 frames per second. The cause in the old build was not isolated. Firefox now draws straight to the page like Chromium. Only one computer and one graphics card were tested. The full gameplay test then ran to a clean exit with two reconnects on a separate test server, at 178.4 frames per second in Firefox and 180.2 in Chromium, with 341,180,416 bytes of WASM memory. The skill command of the Firefox run named a character that does not exist on that server. Two more Firefox runs used the right name, at 178.0 and 177.5 frames per second. The picture of the last one shows the Blessing effect and its message; the picture of the other was overwritten before it was reviewed. The Chromium pictures were not reviewed.
+On 2026-12-30 drawing straight to the page was tried again in headless Firefox 155, with 40 screenshots each at login, character selection, Prontera and `pay_fild01`. The build from before the speed work was still black in 8 and 10 of 40 screenshots in Prontera and stopped drawing there. The current build was never black: 0 of 480 in three sessions with the speed plugins on, at 1.5 to 2.2 ms per frame and 175 to 179 frames per second, and 0 of 640 in four sessions with the plugins off, three of them slowed down to about 60 or 30 frames per second. The cause in the old build was not isolated. Firefox now draws straight to the page like Chromium. Only one computer and one graphics card were tested. The full gameplay test then ran to a clean exit with two reconnects on a separate test server, at 178.4 frames per second in Firefox and 180.2 in Chromium, with 341,180,416 bytes of WASM memory. The skill command of the Firefox run named a character that does not exist on that server. Two more Firefox runs used the right name, at 178.0 and 177.5 frames per second. None of the skill pictures of these runs were reviewed, so the skill's effect on screen is not confirmed in Firefox.
 
 The optimized build then ran the full gameplay test with KRo data, the folder selected in the page and plugins off: login, chat, a skill, map changes, clicks on monsters, return to character selection, two cut connections with a new login each, and exit. A kill was not checked. An update build was running on the same machine, so the frame rates are rough.
 
@@ -41,7 +41,7 @@ A profile of the game worker in Chromium then showed interface redraws, text lay
 | Firefox 155 | Prontera | 13.91 ms | 12.58 ms | 9.77 ms |
 | Firefox 155 | 100 plants | 11.60 ms | 12.02 ms | 8.82 ms |
 
-The Prontera screenshots of the previous build and of the new build with all ten plugins on were compared pixel by pixel. In Chromium no pixel differed by more than 16 of 255 levels. In Firefox 266 did, all in the mouse pointer and the blinking text cursor.
+The Prontera screenshots of the previous build and of the new build with all ten plugins on were compared pixel by pixel. In Chromium no pixel differed by more than 16 of 255 levels. In Firefox 266 did, in two small areas. Their position and shape suggest the mouse pointer and the blinking text cursor, but the pictures of them were not reviewed.
 
 The plugins are therefore on by default. In Firefox, `transferToImageBitmap`, which hands each picture to the page, took 7.2 to 9.3 ms of each frame. The full gameplay test with all ten plugins on ran to a clean exit in both browsers, with two reconnects, at 109.2 frames per second in Firefox and 180.3 in Chromium on `pay_fild01`. WASM memory stayed at 340,066,304 bytes. The server's records were not compared for these two runs.
 
@@ -154,9 +154,20 @@ A second check played one scene in Chromium 153 with every plugin off, then with
 | CamAngle | starting angle -65 | yes |
 | FixWheelZoom | five quick wheel turns | yes; the camera zoomed further than without it |
 | BalloonText | yellow text, size 20 | size yes; the text was cyan. This plugin version swaps red and blue; version 1.2.2 reads the colour correctly |
-| NumberFormats | inventory limit 250 | not checked: the inventory window did not open in the test |
+| NumberFormats | inventory limit 250 | not in this run; see the next table |
 
-Settings that name files now work, and CashShop is linked with them: 95 plugins. In Chromium 153 and Firefox 155 the shop window showed a custom tab name, two tab pictures from the client folder, one with a Korean file name, and the search field with its tab list. A picture that did not exist was reported and the original kept. The test shop had no items, so searching and buying were not checked.
+A third check compared six more plugins in Chromium 153, off and on:
+
+| Plugin | Setting tried | Seen in the game |
+|---|---|---|
+| Zoom | distance 840, `/zoom` on | yes; the camera went further out |
+| FreeIndoorCamera | on, in `prt_in` | yes; the outdoor camera was used, and the view turned further with a right drag |
+| NumberFormats | inventory limit 250, tilde for MATK | the limit yes: 0/250 instead of 0/100. The tilde was too small to judge in the reduced picture |
+| NameColors | both, with `@font 3` | not confirmed: no colour change could be made out in the reduced picture |
+| MapQuality | 32-bit lightmaps | not confirmed: the plugin loaded, but the pictures were not reviewed |
+| InventoryWindow | 600 by 500 | not checked: the plugin loaded, but the window was not resized |
+
+Settings that name files now work, and CashShop is linked with them: 95 plugins. In Chromium 153 the shop window showed a custom tab name, two tab pictures from the client folder, one with a Korean file name, and the search field with its tab list. In Firefox 155 the plugin loaded and the two tabs had the colours of those pictures, read from the screenshot's pixels; the screenshot itself was not reviewed. In both, a picture that did not exist was reported. The test shop had no items, so searching and buying were not checked.
 
 ## Plugins in their own files (trial, 2026-12-30)
 
