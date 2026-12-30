@@ -92,11 +92,12 @@ function field(name,key,s) {
         input=make('select',{},...s.values.map(v => make('option',{value:v,textContent:s.choices?.[v]?.label ?? v})));
         input.value=now;
         note.textContent=[s.description,s.choices?.[now]?.description].filter(Boolean).join(' ');
-    } else if (s.type==='list') input=make('textarea',{rows:4,value:now.join('\n'),placeholder:'One per line'});
+    } else if (s.type==='list') input=make('textarea',{rows:4,value:now.join('\n'),placeholder:s.of==='path' ? 'One file per line, inside the player’s client folder, such as data/shop/0.bmp' : 'One per line'});
     else input=make('input',{type:s.type==='string' ? 'text' : 'number',value:now,min:s.min ?? '',max:s.max ?? '',step:s.step ?? (s.type==='float' ? 'any' : 1)});
     input.onchange=() => {
-        const lines=() => input.value.split('\n').map(line => line.trim()).filter(Boolean);
-        set(name,key,s.type==='list' ? (s.of==='int' ? lines().map(Number) : lines()) : s.type==='int' || s.type==='float' ? input.value==='' ? s.default : Number(input.value) : input.value);
+        // An empty line keeps its place: some lists mean "unchanged" by it.
+        const text=input.value.trimEnd(), lines=text ? text.split('\n').map(line => line.trim()) : [];
+        set(name,key,s.type==='list' ? (s.of==='int' ? lines.filter(Boolean).map(Number) : lines) : s.type==='int' || s.type==='float' ? input.value==='' ? s.default : Number(input.value) : input.value);
         detail();
     };
     return make('label',{className:'field'},label,...extra,note,input);

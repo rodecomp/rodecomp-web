@@ -133,7 +133,10 @@ int _rmdir(const char* path) {
     return name && !name->empty() ? ::rmdir(within(saves,*name).c_str()) : -1;
 }
 std::FILE* _wfopen(const wchar_t* path,const wchar_t* mode) {
-    return web::openFile(ATL::CW2AEX<>(path,CP_ACP),ATL::CW2AEX<>(mode,CP_ACP));
+    // Names are CP949 whatever language the client shows. Others keep the client's own code page.
+    const ATL::CW2AEX<> korean(path,949);
+    const bool exact=std::wstring_view(ATL::CA2WEX<>(korean,949))==path;
+    return web::openFile(exact ? korean : ATL::CW2AEX<>(path,CP_ACP),ATL::CW2AEX<>(mode,CP_ACP));
 }
 
 HANDLE FindFirstFileA(const char* pattern,WIN32_FIND_DATAA* output) {

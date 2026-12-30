@@ -73,13 +73,18 @@ int finish(const std::basic_string<Char>& value,Char* out,int capacity) {
 BOOL IsDBCSLeadByte(BYTE value) { return resolve(CP_ACP)==949 && value>=0x81 && value<=0xfe; }
 
 // A size of -1 includes the terminator, in both the input and the result.
-int MultiByteToWideChar(UINT page,DWORD,const char* text,int size,wchar_t* out,int capacity) {
+int MultiByteToWideChar(UINT page,DWORD flags,const char* text,int size,wchar_t* out,int capacity) {
     if (!text || !size || size<-1 || capacity<0) return 0;
     page=resolve(page);
     std::string_view input(text,size==-1 ? std::strlen(text)+1 : size);
     std::wstring result;
     result.reserve(input.size());
-    while (!input.empty()) result+=take(page,input);
+    while (!input.empty()) {
+        const auto before=input.size();
+        result+=take(page,input);
+        // A real replacement character takes three bytes.
+        if ((flags&MB_ERR_INVALID_CHARS) && result.back()==replacement && before-input.size()==1) return 0;
+    }
     return finish(result,out,capacity);
 }
 int WideCharToMultiByte(UINT page,DWORD,const wchar_t* text,int size,char* out,int capacity,const char*,BOOL*) {

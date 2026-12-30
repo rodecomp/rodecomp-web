@@ -16,6 +16,7 @@ struct BITMAPINFOHEADER {
     LONG biXPelsPerMeter,biYPelsPerMeter;
     DWORD biClrUsed,biClrImportant;
 };
+constexpr DWORD BI_RGB=0;
 struct RGBQUAD { BYTE rgbBlue,rgbGreen,rgbRed,rgbReserved; };
 struct BITMAPINFO { BITMAPINFOHEADER bmiHeader; RGBQUAD bmiColors[1]; };
 static_assert(sizeof(BITMAPFILEHEADER)==14 && sizeof(BITMAPINFOHEADER)==40 && sizeof(RGBQUAD)==4);

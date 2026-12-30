@@ -102,7 +102,7 @@ for (const [name,value] of new URLSearchParams(location.search)) {
     if (!key) { chosen.on=value!=='0'; continue; }
     if (!Object.hasOwn(chosen.settings,key)) continue;
     const now=chosen.settings[key];
-    chosen.settings[key]=Array.isArray(now) ? value.split(',').filter(Boolean) : typeof now==='string' ? value : Number(value);
+    chosen.settings[key]=Array.isArray(now) ? (value ? value.split(',') : []) : typeof now==='string' ? value : Number(value);
 }
 const folder=document.body.dataset.choose ? await chooseFolder(document.querySelector('#folder'),show) : null;
 show('Starting…');

@@ -152,6 +152,8 @@ A second check played one scene in Chromium 153 with every plugin off, then with
 | BalloonText | yellow text, size 20 | size yes; the text was cyan. This plugin version swaps red and blue; version 1.2.2 reads the colour correctly |
 | NumberFormats | inventory limit 250 | not checked: the inventory window did not open in the test |
 
+Settings that name files now work, and CashShop is linked with them: 95 plugins. In Chromium 153 and Firefox 155 the shop window showed a custom tab name, two tab pictures from the client folder, one with a Korean file name, and the search field with its tab list. A picture that did not exist was reported and the original kept. The test shop had no items, so searching and buying were not checked.
+
 ## Plugins in their own files (trial, 2026-12-30)
 
 A trial build loaded FastItemTable (2 KB) and UiDrawCache (16 KB) from their own `.wasm` files and reached the login screen in Chromium in three of three runs. Plugins are still linked into the published client. Separate files need the whole game compiled as movable code, a slot on nearly every game function (14,919 in the trial) and those names visible to the files. The page must also wait for each file while plugins start; without that wait, the game crashed when both files were on.

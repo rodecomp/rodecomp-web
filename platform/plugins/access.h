@@ -37,6 +37,9 @@
 #include <jsoncons/json.hpp>
 #include <strings.h>
 #include "mode_startup.h"
+#include "mode_files.h"
+#include "mode_images.h"
+inline int _wfopen_s(std::FILE** file,const wchar_t* path,const wchar_t* mode) { return (*file=_wfopen(path,mode)) ? 0 : ENOENT; }
 inline int _strnicmp(const char* left,const char* right,size_t count) { return strncasecmp(left,right,count); }
 template<size_t N,class... Args> int swprintf_s(wchar_t (&out)[N],const wchar_t* format,Args... args) { return swprintf(out,N,format,args...); }
 template<class... Args> int swprintf_s(wchar_t* out,size_t capacity,const wchar_t* format,Args... args) { return swprintf(out,capacity,format,args...); }
@@ -49,6 +52,7 @@ inline BOOL QueryPerformanceCounter(LARGE_INTEGER* output) {
 }
 // Every plugin is part of the client, so there is no other module to find, and no environment.
 inline HMODULE GetModuleHandleA(const char*) { return nullptr; }
+inline HMODULE GetModuleHandleW(const wchar_t*) { return nullptr; }
 inline DWORD GetEnvironmentVariableA(const char*,char*,DWORD) { return 0; }
 // The native form follows each text buffer with its size, which the plugins' formats already limit.
 template<class... Args> int sscanf_s(const char* text,const char* format,Args... args) {

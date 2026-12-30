@@ -2,6 +2,7 @@
 // function they hook a slot, and all calls of that function go through its slot.
 #include "RoPlugin.h"
 #include "Render/DX7/DeviceOwnerDX7.h"
+#include "atlconv.h"
 #include <cstdarg>
 #include <cstdio>
 #include <cstdlib>
@@ -84,6 +85,15 @@ const char* setting(const char* plugin,const char* key,int index=-1) {
     return found->second.c_str();
 }
 
+// A file in the player's client folder. The page offers its System, SystemEN, AI, data and BGM folders.
+const wchar_t* settingPath(const char* plugin,const char* key,int index=-1) {
+    static std::map<const char*,std::wstring> paths; // setting() gives each text one lasting address.
+    const char* text=setting(plugin,key,index);
+    const auto [found,added]=paths.try_emplace(text);
+    if (added) found->second=ATL::CA2WEX<>(text,CP_UTF8);
+    return found->second.c_str();
+}
+
 bool replace(void* target,const void* replacement,const char* plugin) {
     void* original;
     return hook(target,replacement,&original,plugin);
@@ -113,9 +123,8 @@ const RoHostApi api={
     .SettingCount=pluginSettingCount,
     .SettingItem=[](const char* plugin,const char* key,int index) { return setting(plugin,key,index); },
     .SettingItemInt=[](const char* plugin,const char* key,int index) { return std::atoll(setting(plugin,key,index)); },
-    // The build leaves out plugins with settings that name files.
-    .SettingPath=[](const char*,const char*) { return L""; },
-    .SettingPathItem=[](const char*,const char*,int) { return L""; },
+    .SettingPath=[](const char* plugin,const char* key) { return settingPath(plugin,key); },
+    .SettingPathItem=[](const char* plugin,const char* key,int index) { return settingPath(plugin,key,index); },
 };
 }
 

@@ -25,7 +25,7 @@ PLUGINS=ROOT/'upstream/rodecomp-plugins/Plugins'
 WEB=ROOT/'platform/plugins/web' # Plugins written for this client only.
 OUT=ROOT/'build/modes/plugins'
 # platform/plugins/host.cpp provides the functions of these, so others may depend on them.
-PROVIDED={'SleepDelays':'the browser paces the frames'}
+PROVIDED={'SleepDelays':'the browser paces the frames','GrfsEmbedded':'the page already opens the archives that DATA.INI lists'}
 NM='/emsdk/upstream/bin/llvm-nm'
 LIBRARIES=Path('/emsdk/upstream/emscripten/cache/sysroot/lib/wasm32-emscripten')
 VALUES={0x7f:'i32',0x7e:'i64',0x7d:'f32',0x7c:'f64'}
@@ -138,7 +138,7 @@ def unsupported(manifest,text):
     if 'rust' in manifest or 'vendor' in manifest: return 'it brings a library built for Windows'
     if re.search(r'\bHookSystem\(',text): return 'it changes a Windows function'
     for key,setting in manifest.get('settings',{}).items():
-        if 'path' in (setting['type'],setting.get('of')): return f'its setting {key} names a file on the PC'
+        if 'path' in (setting['type'],setting.get('of')) and setting.get('kind')=='directory': return f'its setting {key} names a folder on the PC'
     return None
 
 

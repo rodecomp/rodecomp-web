@@ -25,6 +25,8 @@ int main() {
     out[0]=out[1]=0; out[2]=L'x';
     assert(MultiByteToWideChar(949,0,"\xb0\xa1" "b",-1,out,2)==0 && out[0]==L'\uac00' && out[1]==L'b' && out[2]==L'x');
     assert(MultiByteToWideChar(949,0,"\xb0\xa1" "b",2,out,3)==1 && MultiByteToWideChar(949,0,"",0,out,3)==0);
+    assert(MultiByteToWideChar(CP_UTF8,MB_ERR_INVALID_CHARS,"\xc3(",-1,out,3)==0);
+    assert(MultiByteToWideChar(CP_UTF8,MB_ERR_INVALID_CHARS,"\xef\xbf\xbd",-1,out,3)==2 && out[0]==L'\ufffd');
     const wchar_t* label=L"Prontera \uac00";
     assert(StrStrIW(label,L"TERA")==label+4 && StrStrIW(label,L"\uac00")==label+9);
     assert(!StrStrIW(label,L"Geffen") && !StrStrIW(label,L""));

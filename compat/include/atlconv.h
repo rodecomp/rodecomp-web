@@ -5,6 +5,8 @@
 
 // Wide text is wchar_t, which holds one whole code point per unit in Emscripten.
 constexpr UINT CP_ACP=0, CP_THREAD_ACP=3, CP_UTF8=65001;
+// Malformed text then has no result, instead of replacement characters.
+constexpr DWORD MB_ERR_INVALID_CHARS=8;
 int MultiByteToWideChar(UINT page,DWORD flags,const char* text,int size,wchar_t* out,int capacity);
 int WideCharToMultiByte(UINT page,DWORD flags,const wchar_t* text,int size,char* out,int capacity,
                         const char* fallback,BOOL* usedFallback);
