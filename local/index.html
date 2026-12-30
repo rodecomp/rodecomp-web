@@ -60,9 +60,10 @@ button.main:not(.link) {width:100%;height:auto;aspect-ratio:300/74;font-size:25p
 .wing {display:none;position:absolute;top:-4px;right:calc(100% - 24px);width:66px;height:62px;--up:9deg;transform-origin:100% 80%} [data-art~=crest] .wing {display:block}
 .wing::before {content:'';position:absolute;inset:0;background:url(/art/crest.webp) 0 0/190px auto no-repeat;clip-path:polygon(0 0,100% 0,100% 100%,72% 88%,42% 76%,0 76%)}
 .wing.right {right:auto;left:calc(100% - 24px);--up:-9deg;transform-origin:0 80%} .wing.right::before {background-position:100% 0}
-.wing {animation:flap 2.6s ease-in-out infinite;transition:scale .7s cubic-bezier(.34,1.7,.5,1),translate .7s cubic-bezier(.34,1.7,.5,1),filter .6s}
-/* The wings unfold when the button wakes. */
-.winged:has(button:is(:hover,:focus-visible)) .wing {scale:1.28;translate:-5px -3px;filter:drop-shadow(0 0 7px #ffe49a) brightness(1.1)} .winged:has(button:is(:hover,:focus-visible)) .wing.right {translate:5px -3px}
+.wing {animation:flap 2.6s ease-in-out infinite;transition:scale .45s cubic-bezier(.34,1.8,.5,1),translate .45s cubic-bezier(.34,1.8,.5,1),filter .45s}
+/* The wings unfold with the button, at its speed, and stay at its edges, which move by half of what it grows. */
+.winged:has(button:is(:hover,:focus-visible)) .wing {scale:1.28;translate:-11px -3px;filter:drop-shadow(0 0 7px #ffe49a) brightness(1.1)} .winged:has(button:is(:hover,:focus-visible)) .wing.right {translate:11px -3px}
+.winged:has(button:active) .wing {scale:1.05 .95!important;translate:6px 0!important;transition-duration:.07s} .winged:has(button:active) .wing.right {translate:-6px 0!important}
 .paper {margin-top:-5px;padding:12px 12px 9px;color:#3f2c17;text-shadow:none;background:radial-gradient(ellipse,#fbf3df 55%,#e9d8b4);border:1px solid #b08a4c;border-radius:5px;box-shadow:inset 0 0 0 2px #fdf8ea,0 2px 6px #14202f66} .paper p+p {margin-top:4px}
 .inset {padding:12px;background:#22364fd9;border:1px solid #14243a;border-radius:6px;box-shadow:0 1px #ffffff40,inset 0 2px 8px #0c182999}
 #folder .inset {margin-top:-30px;padding-top:36px} #own {margin-bottom:12px!important;font-size:16px}
@@ -74,8 +75,8 @@ progress:indeterminate,progress:indeterminate::-webkit-progress-bar {background:
 [data-art~=icon] #progress::before {content:'';display:block;width:56px;height:56px;margin:14px auto 0;background:url(/art/icon.png) center/contain no-repeat;transform-origin:50% 100%;animation:hop .9s infinite}
 @keyframes run {from {background-position:100% 0} to {background-position:0 0}}
 @keyframes hop {0%,100% {transform:scale(1.08,.9);animation-timing-function:ease-out} 45% {transform:translateY(-14px) scale(.96,1.05);animation-timing-function:ease-in}}
-/* Systems that ask for less motion keep the fluid, the glow, the smooth growth and the slow beat of the wings. landing.js sets this class and offers the rest. */
-.calm .rays::before,.calm .glint,.calm #progress::before {animation:none!important} .calm .wing {transition:filter .6s;scale:none!important;translate:none!important}
+/* Systems that ask for less motion keep the fluid, the glow, the smooth growth and the wings. landing.js sets this class and offers the rest. */
+.calm .rays::before,.calm .glint,.calm #progress::before {animation:none!important}
 #message:empty {display:none} #message {margin:10px 0!important;white-space:pre-wrap;overflow-wrap:anywhere;color:#ffe2ae}
 #panel>a,#motion {display:inline-block;margin:9px 8px 0;color:inherit;font-size:13px}
 /* Little height: a smaller crest and less space. Tall screens: everything moves up, above the characters. */
