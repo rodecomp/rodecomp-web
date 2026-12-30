@@ -212,7 +212,7 @@ async def serve(folder,font,port=0,config=None):
             changed=config['settings'].get(name,{})
             return {'on':config['plugins'].get(name,manifest['category']=='Performance'),
                     'settings':{key:changed.get(key,setting['default']) for key,setting in manifest.get('settings',{}).items()}}
-        values={'base':pages.base(),'content':f'http://{HOST}:{files.server_port}' if files else '','choose':'' if files else 'yes',
+        values={'base':pages.base(),'preview':'','content':f'http://{HOST}:{files.server_port}' if files else '','choose':'' if files else 'yes',
                 'ports':json.dumps({str(game[phase]):phase for phase in ('character','map')}),
                 'plugins':json.dumps({name:plugin(name,manifest) for name,manifest in linked.items()})}
         text=pages.text(release.INDEX)

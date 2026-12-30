@@ -16,6 +16,7 @@ input:not([type=checkbox]),select,textarea {font:inherit;color:inherit;backgroun
 input[type=checkbox] {appearance:none;flex:none;width:36px;height:20px;border-radius:10px;background:var(--line);position:relative;cursor:pointer;margin:0} input[type=checkbox]::after {content:'';position:absolute;inset:3px auto 3px 3px;width:14px;border-radius:50%;background:#fff;transition:left .12s} input[type=checkbox]:checked {background:var(--accent)} input[type=checkbox]:checked::after {left:19px}
 .list,.detail {overflow:auto;min-height:0} .plugin {display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;border:1px solid transparent} .plugin.on {background:var(--raised);border-color:var(--line)} .plugin button {flex:1;background:none;border:0;padding:0;text-align:left;min-width:0}
 .switch {display:flex;gap:12px;align-items:start;margin:0 0 14px} .switch small {display:block;color:var(--soft)} .reset {padding:0;border:0;background:none;color:var(--accent);font-size:12px}
+.side {display:flex;flex-direction:column;gap:16px;min-height:0} .side .card {margin:0} .side .detail {flex:1} #preview .bar {display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:10px} #preview .bar b {flex:1} #preview .bar select {width:auto;margin:0} #frames {display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:10px} #frames figure {margin:0} #frames figcaption {color:var(--soft);margin-bottom:4px} #frames iframe {display:block;width:100%;aspect-ratio:4/3;border:1px solid var(--line);border-radius:8px}
 #game .row {grid-template-columns:1fr 1fr} #game .buttons {display:flex;flex-wrap:wrap;gap:8px} #report {max-height:84px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;margin:12px 0 0} #report:empty {display:none} #plugins {grid-template-rows:auto minmax(0,1fr)} #game {grid-column:1/-1;margin:0}
 pre {background:#080d16;border:1px solid var(--line);border-radius:8px;padding:12px;height:320px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.5 ui-monospace,monospace}
 footer {position:fixed;right:24px;bottom:20px;display:flex;gap:10px;align-items:center;background:var(--raised);border:1px solid var(--line);border-radius:12px;padding:10px 14px;box-shadow:0 8px 30px #0008} #error {color:var(--bad)}
@@ -33,7 +34,8 @@ footer {position:fixed;right:24px;bottom:20px;display:flex;gap:10px;align-items:
 <div id="files"><label class="field">Certificate file (PEM)<input data-path="page.certificate"></label><label class="field">Key file (PEM)<input data-path="page.key"></label></div></div></div></section>
 <section id="plugins" class="wide" hidden><div class="card" id="game" hidden><div class="row"><label class="field">Game<small>The .exe that starts the desktop game</small><input id="game-path" placeholder="C:\Games\Ragnarok\Ragexe.exe"></label><label class="field">ro-plugins<small>The plugin manager of rodecomp-plugins, which makes the changes</small><input id="manager-path"></label></div>
 <div class="buttons"><button id="choose">Use these files</button><button id="setup">Install the plugins</button><button id="update">Update the plugins</button><button id="restore">Restore the original game</button></div><p id="report" role="status"></p></div>
-<div class="list"><h1 id="heading">Plugins</h1><p id="count"></p><input id="search" type="search" placeholder="Search plugins and settings" aria-label="Search plugins and settings"><div id="names"></div></div><div class="detail card" id="detail"></div></section>
+<div class="list"><h1 id="heading">Plugins</h1><p id="count"></p><input id="search" type="search" placeholder="Search plugins and settings" aria-label="Search plugins and settings"><div id="names"></div></div><div class="side"><div class="card" id="preview" hidden><div class="bar"><b id="previewed"></b><select id="place" aria-label="Place"><option value="town">Town</option><option value="field">Field</option><option value="indoors">Indoors</option><option value="login">Login screen</option></select><select id="sides" aria-label="View"><option value="both">Side by side</option><option value="with">With the plugin</option><option value="without">Without it</option></select><button id="again">Restart</button><button id="close">Close</button></div>
+<div id="folder" hidden><p id="ask"></p><button>Select client folder</button><input type="file" webkitdirectory hidden></div><div id="frames"></div></div><div class="detail card" id="detail"></div></div></section>
 <section id="activity" hidden><h1>Build and log</h1><div class="card" id="builder"><p>Rebuild after adding or updating a plugin. This takes several minutes and needs Docker. Afterwards, players reload the page.</p><button id="build">Rebuild the game</button> <span id="built"></span><pre id="buildlog"></pre></div><div class="card"><h2>Web game</h2><pre id="gamelog"></pre></div></section>
 </main>
 <footer id="bar" hidden><span id="error" role="alert"></span><button id="undo">Undo</button><button id="save" class="main">Save</button></footer>
@@ -59,7 +61,65 @@ const post=async (path,body={}) => {
 };
 const changed=() => { $('bar').hidden=JSON.stringify(config)===saved; $('error').textContent=''; };
 
+// The live preview of a web plugin: the web game in a small offline scene, with and without the plugin.
+// The client folder is chosen once and stays in this page.
+let folder=null, previewed='', restarting;
+const frames=new Map();
+function closePreview() { previewed=''; clearTimeout(restarting); frames.clear(); $('frames').replaceChildren(); $('preview').hidden=true; }
+function previewPlugins(without) {
+    const on=new Set(Object.keys(data.plugins).filter(name => data.plugins[name].category==='Performance' && config.plugins[name]));
+    const add=name => { on.add(name); needs(name).forEach(add); };
+    add(previewed);
+    const uses=name => name===previewed || needs(name).some(uses);
+    return Object.fromEntries(Object.keys(data.plugins).filter(name => on.has(name) && !(without && uses(name)))
+        .map(name => [name,Object.fromEntries(Object.keys(data.plugins[name].settings ?? {}).map(key => [key,value(name,key)]))]));
+}
+function startFrame(side) {
+    frames.get(side)?.remove();
+    const frame=make('iframe',{src:'/preview/',title:side==='with' ? 'With the plugin' : 'Without the plugin'});
+    const figure=make('figure',{},make('figcaption',{textContent:side==='with' ? `With ${previewed}` : `Without ${previewed}`}),frame);
+    frames.set(side,figure);
+    side==='with' ? $('frames').append(figure) : $('frames').prepend(figure);
+}
+function startFrames() {
+    frames.clear(); $('frames').replaceChildren();
+    for (const side of ['without','with']) if (['both',side].includes($('sides').value)) startFrame(side);
+}
+addEventListener('message',({source,origin,data:message}) => {
+    if (origin!==location.origin) return;
+    // Both sides follow the same mouse and keyboard.
+    if (message.input) {
+        for (const figure of frames.values()) {
+            const other=figure.querySelector('iframe').contentWindow;
+            if (other!==source) other.postMessage(message,origin);
+        }
+        return;
+    }
+    for (const [side,figure] of frames) {
+        const frame=figure.querySelector('iframe');
+        if (frame.contentWindow===source) source.postMessage({folder,plugins:previewPlugins(side==='without'),place:$('place').value},origin);
+    }
+});
+async function openPreview(name) {
+    previewed=name;
+    const p=data.plugins[name];
+    $('previewed').textContent=`Preview of ${name}`;
+    $('place').value=p.category==='Login' ? 'login' : /indoor/i.test(name+p.description) ? 'indoors' : 'town';
+    $('preview').hidden=false;
+    if (!folder) {
+        const {chooseFolder}=await import('/preview/choose.js');
+        folder=await chooseFolder($('folder'),text => { $('ask').textContent=text; });
+    }
+    if (previewed===name) startFrames();
+}
+// A plugin reads its settings when the game starts, so a change starts it again.
+function previewChanged(name) {
+    if (!frames.has('with') || (name!==previewed && !(name in previewPlugins(false)))) return;
+    clearTimeout(restarting);
+    restarting=setTimeout(() => startFrame('with'),700);
+}
 async function tab(name) {
+    if (name!=='plugins') closePreview();
     if (name==='desktop' && !views.desktop) await loadDesktop();
     if ((name==='desktop')!==(view==='desktop')) show(name==='desktop' ? 'desktop' : 'web');
     for (const section of document.querySelectorAll('section')) section.hidden=section.id!==(name==='desktop' ? 'plugins' : name);
@@ -102,6 +162,7 @@ function set(name,key,next) {
     if (JSON.stringify(next)===JSON.stringify(data.plugins[name].settings[key].default)) delete values[key]; else values[key]=next;
     if (!Object.keys(values).length) delete config.settings[name];
     changed();
+    if (view==='web') previewChanged(name);
 }
 function names() {
     const wanted=$('search').value.trim().toLowerCase(), groups={};
@@ -112,7 +173,7 @@ function names() {
     if (view==='desktop' && !Object.keys(data.plugins).length) $('count').textContent=data.ready ? 'No plugins are installed in this game.' : 'Choose the two files first.';
     $('names').replaceChildren(...Object.keys(groups).sort().flatMap(group => [make('h2',{textContent:group}),...groups[group].sort().map(name => {
         const box=make('input',{type:'checkbox',checked:config.plugins[name],ariaLabel:`Turn on ${name}`,onchange:() => { turn(name,box.checked); changed(); names(); detail(); }});
-        return make('div',{className:'plugin'+(name===selected ? ' on' : '')},box,make('button',{textContent:name,onclick:() => { selected=name; names(); detail(); }}));
+        return make('div',{className:'plugin'+(name===selected ? ' on' : '')},box,make('button',{textContent:name,onclick:() => { selected=name; names(); detail(); if (previewed && previewed!==name) openPreview(name); }}));
     })]));
     const left=Object.entries(data.left).filter(([name]) => name.toLowerCase().includes(wanted));
     if (left.length) $('names').append(make('details',{},make('summary',{textContent:`${left.length} not available on the web`}),...left.map(([name,why]) => make('p',{},make('b',{textContent:name}),` – ${why}`))));
@@ -131,12 +192,14 @@ function field(name,key,s) {
         note.textContent=[about,say(`${own}.${now}.description`,s.choices?.[now]?.description)].filter(Boolean).join(' ');
     } else if (s.type==='list') input=make('textarea',{rows:4,value:now.join('\n'),placeholder:s.of==='path' && view==='web' ? 'One file per line, inside the player’s client folder, such as data/shop/0.bmp' : 'One per line'});
     else input=make('input',{type:s.type==='string' || s.type==='path' ? 'text' : 'number',value:now,min:s.min ?? '',max:s.max ?? '',step:s.step ?? (s.type==='float' ? 'any' : 1)});
-    input.onchange=() => {
+    const apply=() => {
         // An empty line keeps its place: some lists mean "unchanged" by it.
         const text=input.value.trimEnd(), lines=text ? text.split('\n').map(line => line.trim()) : [];
         set(name,key,s.type==='list' ? (s.of==='int' ? lines.filter(Boolean).map(Number) : lines) : s.type==='int' || s.type==='float' ? input.value==='' ? s.default : Number(input.value) : input.value);
-        detail();
     };
+    // Typing counts at once; the texts around the field follow when it is left.
+    input.oninput=() => { if (input.validity.valid) apply(); };
+    input.onchange=() => { apply(); detail(); };
     return make('label',{className:'field'},label,...extra,note,input);
 }
 function detail() {
@@ -144,7 +207,7 @@ function detail() {
     if (!p) { $('detail').replaceChildren(make('p',{textContent:'Select a plugin to see its settings.'})); return; }
     const shown=Object.entries(p.settings ?? {}).filter(([,s]) => Object.entries(s.when ?? {}).every(([key,values]) => [values].flat().includes(value(selected,key))));
     $('detail').replaceChildren(make('h1',{textContent:selected}),make('p',{textContent:`Version ${p.version}${needs(selected).length ? `, needs ${needs(selected).join(', ')}` : ''}`}),
-        make('p',{textContent:say(`${selected}.description`,p.description ?? '')}),...(view==='desktop' ? desktopPreview(p) : []),...shown.map(([key,s]) => field(selected,key,s)),...(shown.length ? [] : [make('p',{textContent:'This plugin has no settings.'})]));
+        make('p',{textContent:say(`${selected}.description`,p.description ?? '')}),...(view==='desktop' ? desktopPreview(p) : [make('button',{className:'preview',textContent:'Live preview',onclick:() => openPreview(selected)}),make('p')]),...shown.map(([key,s]) => field(selected,key,s)),...(shown.length ? [] : [make('p',{textContent:'This plugin has no settings.'})]));
 }
 async function load() {
     const next=await (await fetch('/api/state')).json();
@@ -213,7 +276,10 @@ for (const input of document.querySelectorAll('[data-path]')) input.oninput=() =
 };
 $('search').oninput=names;
 $('language').onchange=() => { language=$('language').value; localStorage.setItem('language',language); names(); detail(); };
-$('undo').onclick=() => { config=JSON.parse(saved); if (view==='web') server(); names(); detail(); changed(); };
+$('undo').onclick=() => { config=JSON.parse(saved); if (view==='web') { server(); if (previewed) previewChanged(previewed); } names(); detail(); changed(); };
+$('close').onclick=closePreview;
+for (const id of ['place','sides']) $(id).onchange=() => { if (folder) startFrames(); };
+$('again').onclick=() => { if (folder) startFrames(); };
 $('choose').onclick=() => desktop('choose',{game:$('game-path').value,manager:$('manager-path').value},'');
 $('setup').onclick=() => desktop('setup');
 $('update').onclick=() => desktop('update');

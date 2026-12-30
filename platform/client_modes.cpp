@@ -26,6 +26,7 @@
 #include "Utility/Math/AffineMatrix.h"
 #include "Client/Input/Mouse.h"
 #include "UI/Window/UIEnums.h"
+#include "UI/GameSettings/TalkType.h"
 #include "Contents/Configuration/ServiceEnums.h"
 #include "Contents/Configuration/ServiceConfiguration.h"
 #include "mode_notifications.h"
@@ -92,6 +93,40 @@ extern "C" EMSCRIPTEN_KEEPALIVE int web_begin_login() {
     g_modeMgr.Begin(MT_LOGIN, "login.rsw");
     return 0;
 }
+// For the dashboard's previews, before web_begin_login: start at the login form and show no tips in the map.
+extern int g_window315Enabled;
+extern "C" EMSCRIPTEN_KEEPALIVE void web_prepare_preview() {
+    g_loginStartMode=LOGIN_STATE_LOGIN;
+    g_window315Enabled=0;
+}
+
+// For the dashboard's previews: enter a map with a made-up character, as if it had just been chosen.
+// The page answers the connection itself. Call it once the login mode exists.
+extern CharacterInfo g_charInfo;
+extern "C" EMSCRIPTEN_KEEPALIVE int web_enter_map(const char* map) {
+    if (!g_modeMgr.currentMode || g_modeMgr.state!=MT_LOGIN) return -1;
+    auto& login=*static_cast<CLoginMode*>(g_modeMgr.currentMode);
+    CharacterInfo character{};
+    character.gid=150000;
+    character.level=99; character.jobLevel=50; character.job=7; character.head=1; character.speed=150; character.sex=1;
+    character.hp=3400; character.maxHp=5000; character.sp=310; character.maxSp=500; character.zeny=1234567;
+    std::memset(character.stats,50,sizeof(character.stats));
+    std::strcpy(character.name,"Preview");
+    g_session.m_aid=2000000;
+    g_session.m_sex=1;
+    unsigned char name[sizeof(g_session.m_playerNameKey)]="Preview";
+    g_session.SetPlayerNameKey(name);
+    // The service's answer for an account without saved settings.
+    g_accountLinkedUserDataMgr->Reset();
+    g_accountLinkedUserDataMgr->CompleteLoad(AsyncDiagnostic(true,"","",0),g_session.m_aid,"Preview","{\"Type\":2}");
+    // Zooming far out is off by default, and plugins that change it only work with it on.
+    g_serviceOptions.Set(TT_EXPAND_SIGHT_ON_OFF,true);
+    login.characters[0]=g_charInfo=character;
+    login.characterCount=1;
+    login.ConnectZoneServer(character.gid,std::string(map)+".gat",0x0100007f,5121,"");
+    return 0;
+}
+
 // Called by the host after successful native startup. Report state only;
 // transport failure and mode selection remain decisions of the native code.
 extern "C" EMSCRIPTEN_KEEPALIVE int web_step_mode(int disconnected) {

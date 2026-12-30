@@ -2,7 +2,7 @@
 importScripts('modes.js');
 
 const phases=[];
-let client, running=false, busy=false, stopped=false, leftButton=false, steps=0, stepTime=0;
+let client, place=null, running=false, busy=false, stopped=false, leftButton=false, steps=0, stepTime=0;
 const post=(kind,fields={}) => postMessage({kind,...fields});
 const enter=phase => { phases.push(phase); post('phase',{phase}); };
 const stream=() => client.gameStream.state;
@@ -19,7 +19,8 @@ graphics.deleteTexture=function(texture) { if (texture) --textures; deleteTextur
 // folder: the files the player selected, or null to read them from the content server.
 // ports: the phase behind each port the game server names, such as {6121:'character',5121:'map'}.
 // plugins: the plugins that are on, each with all its settings, such as {ActorLookup:{Verify:false}}.
-async function start({canvas,content,folder,windowState,plugins,ports}) {
+// scene: for a preview, one of the places in scene.js. No server is contacted.
+async function start({canvas,content,folder,windowState,plugins,ports,scene}) {
     enter('capabilities');
     const probe=new OffscreenCanvas(1,1).getContext('webgl2');
     if (!probe) throw new Error('WebGL 2 is not available in this browser');
@@ -27,6 +28,11 @@ async function start({canvas,content,folder,windowState,plugins,ports}) {
     enter('mount');
     const [{contentFs,fetchSync,openServer},{Stream},{createText},{createSound,encodeScreenshot},{windowSettings}]=
         await Promise.all(['files','stream','text','media','window-settings'].map(name => import(`./${name}.js`)));
+    let connection=new Stream();
+    if (scene) {
+        const {Scene,PLACES}=await import('./scene.js');
+        connection=new Scene(place=PLACES[scene]);
+    }
     const files=folder ? await (await import('./folder.js')).openFolder(folder,JSON.parse(new TextDecoder().decode(fetchSync('replaced.json'))))
         : openServer(content);
     const fonts=await createText([fetchSync('/font')]);
@@ -41,7 +47,7 @@ async function start({canvas,content,folder,windowState,plugins,ports}) {
         return encodeScreenshot(pixels,width,height,{bottomUp:false});
     };
     client=await Module({
-        canvas, sound, gameStream:new Stream(), plugins,
+        canvas, sound, gameStream:connection, plugins,
         preRun:[module => {
             for (const root of ['archive','loose']) {
                 module.FS.mkdir('/'+root);
@@ -68,6 +74,7 @@ async function start({canvas,content,folder,windowState,plugins,ports}) {
         uiSettings:windowSettings(windowState,raw => post('windowState',{raw})),
         // The server knows the real addresses. The page only says which phase comes next.
         takeGameRoute(address,port,override) {
+            if (scene) return 'x'.repeat(32); // The scene takes any route.
             // The account server's port field is unset; its built-in address text names port 6900.
             const wanted=Number(override.split(':')[1]) || port;
             const phase=wanted===6900 ? 'login' : ports[wanted];
@@ -88,6 +95,7 @@ async function start({canvas,content,folder,windowState,plugins,ports}) {
     enter('renderer');
     const code=await client.ccall('web_start','number',[],[],{async:true});
     if (code) throw new Error(`Startup step ${code} failed`);
+    if (scene) client._web_prepare_preview();
     if (client._web_begin_login()) throw new Error('Login mode refused');
     running=true;
     post('started');
@@ -113,6 +121,8 @@ async function frame() {
         ++steps; stepTime+=performance.now()-started;
         post('frame');
         if (result!==1) { running=false; post('stopped',{result}); }
+        else if (place && steps===1 && await client.ccall('web_enter_map','number',['string'],[place.map],{async:true}))
+            throw new Error('The preview could not enter its map');
     } catch (error) { fail(error); }
     busy=false;
     if (running) requestAnimationFrame(frame);

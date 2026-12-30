@@ -10,12 +10,18 @@ const show=text => { status.textContent=text; };
 const ended=channel => worker.postMessage({kind:'soundEnded',channel});
 const audio=createAudio(() => {},{ended}), sounds=connectSound(audio,ended);
 
+// In a preview, the page around this one passes the input on to the other side.
+const input=message => {
+    worker.postMessage(message);
+    if (document.body.dataset.preview) parent.postMessage({input:message},location.origin);
+};
+
 worker.onerror=event => { state.error=event.message; show(event.message); };
 worker.onmessage=({data:m}) => {
     if (m.kind==='frame') { ++state.frames; return; }
     if (m.kind==='file') { ++state.files; state.lastFile=m.path; if (!state.started) show(`Loading ${m.path}`); return; }
     if (m.kind==='sound') return sounds.receive(m.message);
-    if (m.kind==='windowState') return localStorage.setItem(storageKey,m.raw);
+    if (m.kind==='windowState') { if (!document.body.dataset.preview) localStorage.setItem(storageKey,m.raw); return; }
     if (m.kind==='fade') { ++state.fades; canvas.animate([{filter:'brightness(1)'},{filter:'brightness(0)'}],{duration:255}); return; }
     if (m.kind==='image') {
         const link=document.createElement('a');
@@ -53,11 +59,11 @@ function key(event,down) {
     if (!code || (down && (event.isComposing || event.key==='Process'))) return;
     event.preventDefault();
     if (down) held.add(code); else held.delete(code);
-    worker.postMessage({kind:'held',keys:[...held]});
-    worker.postMessage({kind:'key',key:code,scan:0,down:+down,repeat:+event.repeat,alt:+event.altKey});
+    input({kind:'held',keys:[...held]});
+    input({kind:'key',key:code,scan:0,down:+down,repeat:+event.repeat,alt:+event.altKey});
     // Windows follows a key press with its character.
     const text=controls[event.key] ?? (event.key.length===1 && !event.ctrlKey && !event.altKey ? event.key : '');
-    if (down && text) worker.postMessage({kind:'text',text});
+    if (down && text) input({kind:'text',text});
 }
 editor.addEventListener('keydown',event => key(event,true));
 editor.addEventListener('keyup',event => key(event,false));
@@ -66,18 +72,20 @@ function commit(text) {
     editor.value='';
     if (!text) return;
     // Windows announces input method text with this key, which activates the chat field.
-    worker.postMessage({kind:'key',key:229,scan:0,down:1,repeat:0,alt:0});
+    input({kind:'key',key:229,scan:0,down:1,repeat:0,alt:0});
     // The client's Korean code page has no accented Latin letters; Windows sends the plain ones.
-    worker.postMessage({kind:'text',text:text.normalize('NFD').replace(/[\u0300-\u036f]/g,'').normalize('NFC')});
+    input({kind:'text',text:text.normalize('NFD').replace(/[\u0300-\u036f]/g,'').normalize('NFC')});
 }
 editor.addEventListener('compositionend',event => commit(event.data));
 editor.addEventListener('input',event => { if (!event.isComposing) commit(editor.value); });
 canvas.addEventListener('mousedown',event => event.preventDefault());
-editor.addEventListener('blur',() => { held.clear(); worker.postMessage({kind:'held',keys:[]}); worker.postMessage({kind:'cancel'}); });
+// Firefox ignores the focus call of the press that brings the keyboard into a preview's frame.
+canvas.addEventListener('click',() => { if (document.activeElement!==editor) { editor.blur(); editor.focus({preventScroll:true}); } });
+editor.addEventListener('blur',() => { held.clear(); input({kind:'held',keys:[]}); input({kind:'cancel'}); });
 
 function mouse(event,wheel=0) {
     const box=canvas.getBoundingClientRect();
-    worker.postMessage({kind:'mouse',x:Math.floor((event.clientX-box.left)*size.width/box.width),
+    input({kind:'mouse',x:Math.floor((event.clientX-box.left)*size.width/box.width),
         y:Math.floor((event.clientY-box.top)*size.height/box.height),buttons:event.buttons,wheel});
 }
 canvas.addEventListener('pointerdown',async event => {
@@ -104,9 +112,16 @@ for (const [name,value] of new URLSearchParams(location.search)) {
     const now=chosen.settings[key];
     chosen.settings[key]=Array.isArray(now) ? (value ? value.split(',') : []) : typeof now==='string' ? value : Number(value);
 }
-const folder=document.body.dataset.choose ? await chooseFolder(document.querySelector('#folder'),show) : null;
+// In the dashboard's preview, the dashboard's page around this one sends the folder and the plugins.
+const preview=document.body.dataset.preview ? await new Promise(resolve => {
+    addEventListener('message',({source,origin,data}) => { if (source!==parent || origin!==location.origin) return; if (data.input) worker.postMessage(data.input); else resolve(data); });
+    parent.postMessage('ready',location.origin);
+}) : null;
+document.body.classList.toggle('preview',!!preview);
+const folder=preview ? preview.folder : document.body.dataset.choose ? await chooseFolder(document.querySelector('#folder'),show) : null;
 show('Starting…');
 worker.postMessage({kind:'start',canvas:offscreen,content:document.body.dataset.content,folder,
     ports:JSON.parse(document.body.dataset.ports),
-    plugins:Object.fromEntries(Object.entries(plugins).filter(([,{on}]) => on).map(([name,{settings}]) => [name,settings])),
-    windowState:localStorage.getItem(storageKey)},[offscreen]);
+    plugins:preview ? preview.plugins : Object.fromEntries(Object.entries(plugins).filter(([,{on}]) => on).map(([name,{settings}]) => [name,settings])),
+    scene:preview?.place,
+    windowState:preview ? null : localStorage.getItem(storageKey)},[offscreen]);

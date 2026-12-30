@@ -279,12 +279,30 @@ ACTIONS={'/api/save':save,'/api/start':lambda _: GAME.start(),'/api/stop':lambda
          **{f'/api/desktop/{name}':desktop_change(lambda _,name=name: dict(text=desktop.run(name).strip())) for name in ('setup','update','restore')}}
 
 
+def preview(name):
+    """A file of the web game for the preview inside the page, with its type, or None."""
+    files=release.files(ROOT)
+    if name=='':
+        text=files[release.INDEX].read_text(encoding='utf-8')
+        for key,value in dict(base='/preview/',preview='yes',content='',choose='',ports='{}',plugins='{}').items(): text=text.replace('{{'+key+'}}',value)
+        return text.encode(),'text/html; charset=utf-8'
+    if name=='font':
+        from local import serve # Only the game's server needs its packages.
+        path=load().get('font') or serve.korean_font()
+        return (ROOT/path).read_bytes(),'font/ttf'
+    return (files[name].read_bytes(),release.PAGES['/'+name][1]) if '/'+name in release.PAGES else None
+
+
+OWN="default-src 'none'; connect-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; frame-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+PLAYED="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' blob: data:; media-src blob:; frame-ancestors 'self'; base-uri 'none'; form-action 'none'"
+
+
 class Handler(BaseHTTPRequestHandler):
-    def answer(self,status,body,mime='application/json'):
+    def answer(self,status,body,mime='application/json',policy=OWN):
         body=body if isinstance(body,bytes) else json.dumps(body).encode()
         self.send_response(status)
         for name,value in (('Content-Type',mime),('Content-Length',str(len(body))),('Cache-Control','no-store'),('X-Content-Type-Options','nosniff'),
-                           ('Content-Security-Policy',"default-src 'none'; connect-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")):
+                           ('Content-Security-Policy',policy)):
             self.send_header(name,value)
         self.end_headers()
         self.wfile.write(body)
@@ -300,6 +318,11 @@ class Handler(BaseHTTPRequestHandler):
         if self.path=='/api/state': return self.answer(200,state())
         if self.path=='/api/desktop': return self.answer(200,desktop_state())
         if self.path=='/api/jobs': return self.answer(200,dict(game=GAME.state(),build=BUILD.state()))
+        # The client asks for its font at this address.
+        name='font' if self.path=='/font' else self.path.removeprefix('/preview/') if self.path.startswith('/preview/') else None
+        try: found=None if name is None else preview(name)
+        except (OSError,TypeError): found=None # A file this version or computer does not have.
+        if found: return self.answer(200,*found,PLAYED)
         self.answer(404,{})
 
     def do_POST(self):
