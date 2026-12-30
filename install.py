@@ -21,7 +21,7 @@ SOURCE=(ROOT/'scripts/link_modes.py').is_file()
 PLUGINS='build/modes/plugins/manifests.json'
 PACKAGES=('websockets==13.1','cryptography==50.0.2')
 # Its own modules are imported only after its packages are installed, so these repeat local/serve.py.
-FILES=('install.py','local/serve.py','local/index.html','local/shell.js','local/client.js','local/files.js','local/choose.js',
+FILES=('install.py','local/dashboard.py','local/dashboard.html','local/serve.py','local/index.html','local/shell.js','local/client.js','local/files.js','local/choose.js',
        'local/folder.js','local/replaced.json','gateway/stream.py','gateway/worker.mjs','platform/text/text.js',
        'platform/media/media.js','platform/input/window-settings.js','platform/granny/LICENSE.txt',
        'build/modes/modes.js','build/modes/modes.wasm','build/modes/archive.mjs',PLUGINS)
@@ -44,6 +44,12 @@ def port(text):
 def host(text):
     if not text or any(c in text for c in '/: @'): raise ValueError('Enter a name or IP address only, such as ro.example.com.')
     return text
+
+
+def phases(game):
+    # The client tells its connections apart by port, and always asks for its login server on 6900.
+    if game['character']==game['map'] or 6900 in (game['character'],game['map']):
+        raise ValueError('The character and map servers need two different ports, and neither may be 6900.')
 
 
 def address(text):
@@ -75,9 +81,7 @@ def configure(config,options):
     game['host']=ask('Address of the game server',game.get('host','127.0.0.1'),host,options.server,quiet)
     for phase,default in (('login',6900),('character',6121),('map',5121)):
         game[phase]=ask(f'Port of the {phase} server',game.get(phase,default),port,getattr(options,phase),quiet)
-    # The client tells its connections apart by port, and always asks for its login server on 6900.
-    if game['character']==game['map'] or 6900 in (game['character'],game['map']):
-        raise ValueError('The character and map servers need two different ports, and neither may be 6900.')
+    phases(game)
 
     print('\nWeb page. "local" opens it on this computer only.')
     before=page.get('address','')
@@ -159,10 +163,11 @@ def main():
     python=folder/('.venv/Scripts/python.exe' if windows else '.venv/bin/python')
     if not python.is_file(): venv.create(folder/'.venv',with_pip=True)
     subprocess.run([python,'-m','pip','install','--quiet','--disable-pip-version-check',*PACKAGES],check=True)
-    if windows: (folder/'start.bat').write_text('@"%~dp0.venv\\Scripts\\python.exe" "%~dp0local\\serve.py" %*\n@pause\n',encoding='utf-8')
-    else:
-        (folder/'start.sh').write_text('#!/bin/sh\ncd "$(dirname "$0")" && exec .venv/bin/python local/serve.py "$@"\n',encoding='utf-8')
-        (folder/'start.sh').chmod(0o755)
+    for name,script in (('start','serve'),('dashboard','dashboard')):
+        if windows: (folder/f'{name}.bat').write_text(f'@"%~dp0.venv\\Scripts\\python.exe" "%~dp0local\\{script}.py" %*\n@pause\n',encoding='utf-8')
+        else:
+            (folder/f'{name}.sh').write_text(f'#!/bin/sh\ncd "$(dirname "$0")" && exec .venv/bin/python local/{script}.py "$@"\n',encoding='utf-8')
+            (folder/f'{name}.sh').chmod(0o755)
     settings.write_text(json.dumps(config,indent=2)+'\n',encoding='utf-8')
     print(f"\nInstalled in {folder}\nStart it with {'start.bat' if windows else './start.sh'}. Restart it after every change.")
 

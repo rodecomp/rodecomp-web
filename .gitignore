@@ -13,3 +13,5 @@
 *.pcap*
 .venv/
 __pycache__/
+/server.json
+/server.new

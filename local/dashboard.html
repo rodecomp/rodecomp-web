@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>rodecomp-web dashboard</title>
+<style>
+:root {color-scheme:dark;--back:#0d1420;--panel:#141d2c;--raised:#1c2739;--line:#29364b;--text:#e8eef7;--soft:#93a2b8;--accent:#5eb1ff;--good:#4cc38a;--bad:#ff7b72;font:14px/1.5 system-ui;background:var(--back);color:var(--text)}
+* {box-sizing:border-box} body {margin:0;height:100vh;display:grid;grid-template:auto 1fr / 200px 1fr} [hidden] {display:none!important}
+header {grid-column:1/-1;display:flex;align-items:center;gap:12px;padding:12px 20px;border-bottom:1px solid var(--line);background:var(--panel)}
+header b {font-size:16px} header a {color:var(--accent)} .space {flex:1} .dot {width:9px;height:9px;border-radius:50%;background:var(--soft)} .dot.on {background:var(--good)}
+nav {padding:12px;border-right:1px solid var(--line);display:flex;flex-direction:column;gap:4px}
+button {font:inherit;color:inherit;background:var(--raised);border:1px solid var(--line);border-radius:8px;padding:7px 14px;cursor:pointer} button:hover {border-color:var(--accent)} button:disabled {opacity:.45;cursor:default}
+button.main {background:var(--accent);border-color:var(--accent);color:#06121f;font-weight:600} nav button {text-align:left;background:none;border-color:transparent} nav button.on {background:var(--raised)}
+:focus-visible {outline:2px solid var(--accent);outline-offset:1px}
+main {overflow:auto;padding:24px} section {max-width:720px} section.wide {max-width:none;height:100%;display:grid;grid-template-columns:minmax(280px,400px) 1fr;gap:20px}
+h1 {font-size:20px;margin:0 0 4px} h2 {font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--soft);margin:18px 0 6px} p {margin:4px 0 12px;color:var(--soft)}
+.card {background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;margin:16px 0} label.field {display:block;margin:0 0 14px} label.field small {display:block;color:var(--soft)}
+input:not([type=checkbox]),select,textarea {font:inherit;color:inherit;background:var(--back);border:1px solid var(--line);border-radius:8px;padding:7px 10px;width:100%;margin-top:4px} .row {display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+input[type=checkbox] {appearance:none;flex:none;width:36px;height:20px;border-radius:10px;background:var(--line);position:relative;cursor:pointer;margin:0} input[type=checkbox]::after {content:'';position:absolute;inset:3px auto 3px 3px;width:14px;border-radius:50%;background:#fff;transition:left .12s} input[type=checkbox]:checked {background:var(--accent)} input[type=checkbox]:checked::after {left:19px}
+.list,.detail {overflow:auto;min-height:0} .plugin {display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;border:1px solid transparent} .plugin.on {background:var(--raised);border-color:var(--line)} .plugin button {flex:1;background:none;border:0;padding:0;text-align:left;min-width:0}
+.switch {display:flex;gap:12px;align-items:start;margin:0 0 14px} .switch small {display:block;color:var(--soft)} .reset {padding:0;border:0;background:none;color:var(--accent);font-size:12px}
+pre {background:#080d16;border:1px solid var(--line);border-radius:8px;padding:12px;height:320px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.5 ui-monospace,monospace}
+footer {position:fixed;right:24px;bottom:20px;display:flex;gap:10px;align-items:center;background:var(--raised);border:1px solid var(--line);border-radius:12px;padding:10px 14px;box-shadow:0 8px 30px #0008} #error {color:var(--bad)}
+@media (max-width:860px) {body {grid-template:auto auto 1fr / 1fr} nav {flex-direction:row;border:0} section.wide {display:block}}
+</style></head><body>
+<header><b>rodecomp-web</b><span class="dot" id="dot"></span><span id="status">Stopped</span><a id="open" target="_blank" rel="noopener" hidden>Open the game</a><span class="space"></span><button id="stop" hidden>Stop</button><button id="start" class="main">Start the web game</button></header>
+<nav><button data-tab="server">Server</button><button data-tab="plugins">Plugins</button><button data-tab="activity">Build and log</button></nav>
+<main>
+<section id="server"><h1>Server</h1><p>Where the game connects, and the address players open.</p>
+<div class="card"><label class="field">Game server address<small>A name or IP address, such as ro.example.com</small><input data-path="game.host"></label>
+<div class="row"><label class="field">Login port<input type="number" min="1" max="65535" data-path="game.login"></label><label class="field">Character port<input type="number" min="1" max="65535" data-path="game.character"></label><label class="field">Map port<input type="number" min="1" max="65535" data-path="game.map"></label></div></div>
+<div class="card"><label class="field">Address players open<small>Such as play.example.com. Leave empty to play on this computer only.</small><input data-path="page.address"></label>
+<label class="field">Port the page is served on<input type="number" min="1" max="65535" data-path="page.port"></label>
+<div id="public"><label class="field">HTTPS certificate<select data-path="page.kind"><option value="files">Use my certificate files</option><option value="proxy">Another web server provides HTTPS</option><option value="none">Make one that browsers warn about</option></select></label>
+<div id="files"><label class="field">Certificate file (PEM)<input data-path="page.certificate"></label><label class="field">Key file (PEM)<input data-path="page.key"></label></div></div></div></section>
+<section id="plugins" class="wide" hidden><div class="list"><h1>Plugins</h1><p id="count"></p><input id="search" type="search" placeholder="Search plugins and settings" aria-label="Search plugins and settings"><div id="names"></div></div><div class="detail card" id="detail"></div></section>
+<section id="activity" hidden><h1>Build and log</h1><div class="card" id="builder"><p>Rebuild after adding or updating a plugin. This takes several minutes and needs Docker. Afterwards, players reload the page.</p><button id="build">Rebuild the game</button> <span id="built"></span><pre id="buildlog"></pre></div><div class="card"><h2>Web game</h2><pre id="gamelog"></pre></div></section>
+</main>
+<footer id="bar" hidden><span id="error" role="alert"></span><button id="undo">Undo</button><button id="save" class="main">Save</button></footer>
+<script type="module">
+const $=id => document.getElementById(id);
+const make=(tag,fields={},...children) => { const item=Object.assign(document.createElement(tag),fields); item.append(...children); return item; };
+let data, config, saved, selected='', wasBuilding=false;
+const post=async (path,body={}) => {
+    const reply=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    if (!reply.ok) throw new Error((await reply.json()).error ?? 'The dashboard refused this.');
+};
+const changed=() => { $('bar').hidden=JSON.stringify(config)===saved; $('error').textContent=''; };
+
+function tab(name) {
+    for (const section of document.querySelectorAll('section')) section.hidden=section.id!==name;
+    for (const button of document.querySelectorAll('nav button')) button.classList.toggle('on',button.dataset.tab===name);
+}
+function server() {
+    for (const input of document.querySelectorAll('[data-path]')) { const [part,key]=input.dataset.path.split('.'); input.value=config[part][key]; }
+    visible();
+}
+const visible=() => { $('public').hidden=!config.page.address; $('files').hidden=config.page.kind!=='files'; };
+
+const needs=name => Object.keys(data.plugins[name].dependencies ?? {}).filter(other => other in data.plugins);
+function turn(name,on) {
+    if (config.plugins[name]===on) return;
+    config.plugins[name]=on;
+    // A plugin takes the ones it needs with it, and goes with them.
+    for (const other of on ? needs(name) : Object.keys(data.plugins).filter(other => needs(other).includes(name))) turn(other,on);
+}
+const value=(name,key) => config.settings[name]?.[key] ?? data.plugins[name].settings[key].default;
+function set(name,key,next) {
+    const values=config.settings[name] ??= {};
+    if (JSON.stringify(next)===JSON.stringify(data.plugins[name].settings[key].default)) delete values[key]; else values[key]=next;
+    if (!Object.keys(values).length) delete config.settings[name];
+    changed();
+}
+function names() {
+    const wanted=$('search').value.trim().toLowerCase(), groups={};
+    const matches=(name,p) => [name,p.description,...Object.values(p.settings ?? {}).map(s => s.label)].join(' ').toLowerCase().includes(wanted);
+    for (const [name,p] of Object.entries(data.plugins)) if (matches(name,p)) (groups[p.category] ??= []).push(name);
+    $('count').textContent=`${Object.values(config.plugins).filter(Boolean).length} of ${Object.keys(data.plugins).length} are on`;
+    $('names').replaceChildren(...Object.keys(groups).sort().flatMap(group => [make('h2',{textContent:group}),...groups[group].sort().map(name => {
+        const box=make('input',{type:'checkbox',checked:config.plugins[name],ariaLabel:`Turn on ${name}`,onchange:() => { turn(name,box.checked); changed(); names(); detail(); }});
+        return make('div',{className:'plugin'+(name===selected ? ' on' : '')},box,make('button',{textContent:name,onclick:() => { selected=name; names(); detail(); }}));
+    })]));
+    const left=Object.entries(data.left).filter(([name]) => name.toLowerCase().includes(wanted));
+    if (left.length) $('names').append(make('details',{},make('summary',{textContent:`${left.length} not available on the web`}),...left.map(([name,why]) => make('p',{},make('b',{textContent:name}),` – ${why}`))));
+}
+function field(name,key,s) {
+    const now=value(name,key), reset=make('button',{className:'reset',type:'button',textContent:'Reset',onclick:() => { set(name,key,s.default); detail(); }});
+    const label=s.label ?? key, note=make('small',{textContent:s.description ?? ''}), extra=name in config.settings && key in config.settings[name] ? [' ',reset] : [];
+    if (s.type==='bool') {
+        const box=make('input',{type:'checkbox',checked:now,onchange:() => { set(name,key,box.checked); detail(); }});
+        return make('label',{className:'switch'},box,make('span',{},label,...extra,note));
+    }
+    let input;
+    if (s.type==='enum') {
+        input=make('select',{},...s.values.map(v => make('option',{value:v,textContent:s.choices?.[v]?.label ?? v})));
+        input.value=now;
+        note.textContent=[s.description,s.choices?.[now]?.description].filter(Boolean).join(' ');
+    } else if (s.type==='list') input=make('textarea',{rows:4,value:now.join('\n'),placeholder:'One per line'});
+    else input=make('input',{type:s.type==='string' ? 'text' : 'number',value:now,min:s.min ?? '',max:s.max ?? '',step:s.step ?? (s.type==='float' ? 'any' : 1)});
+    input.onchange=() => {
+        const lines=() => input.value.split('\n').map(line => line.trim()).filter(Boolean);
+        set(name,key,s.type==='list' ? (s.of==='int' ? lines().map(Number) : lines()) : s.type==='int' || s.type==='float' ? input.value==='' ? s.default : Number(input.value) : input.value);
+        detail();
+    };
+    return make('label',{className:'field'},label,...extra,note,input);
+}
+function detail() {
+    const p=data.plugins[selected];
+    if (!p) { $('detail').replaceChildren(make('p',{textContent:'Select a plugin to see its settings.'})); return; }
+    const shown=Object.entries(p.settings ?? {}).filter(([,s]) => Object.entries(s.when ?? {}).every(([key,values]) => [values].flat().includes(value(selected,key))));
+    $('detail').replaceChildren(make('h1',{textContent:selected}),make('p',{textContent:`Version ${p.version}${needs(selected).length ? `, needs ${needs(selected).join(', ')}` : ''}`}),
+        make('p',{textContent:p.description ?? ''}),...shown.map(([key,s]) => field(selected,key,s)),...(shown.length ? [] : [make('p',{textContent:'This plugin has no settings.'})]));
+}
+async function load() {
+    data=await (await fetch('/api/state')).json();
+    config=data.config; saved=JSON.stringify(config);
+    $('builder').hidden=!data.source;
+    server(); names(); detail(); changed();
+}
+function log(id,lines) {
+    const box=$(id), text=lines.join('\n');
+    if (box.textContent===text) return;
+    const end=box.scrollTop+box.clientHeight>=box.scrollHeight-20;
+    box.textContent=text;
+    if (end) box.scrollTop=box.scrollHeight;
+}
+async function jobs() {
+    try {
+        const {game,build}=await (await fetch('/api/jobs')).json(), {page}=JSON.parse(saved);
+        const ready=game.running && game.log.some(line => line.startsWith('https://'));
+        $('dot').classList.toggle('on',ready);
+        $('status').textContent=ready ? 'Running' : game.running ? 'Starting…' : game.code ? 'Stopped by an error, see the log' : 'Stopped';
+        $('start').hidden=game.running; $('stop').hidden=!game.running; $('open').hidden=!ready;
+        $('open').href=page.address || `https://127.0.0.1:${page.port}/`;
+        $('build').disabled=build.running;
+        $('built').textContent=build.running ? 'Rebuilding…' : build.code===0 ? 'The last rebuild finished.' : build.code===null ? '' : 'The last rebuild failed. The previous game still works.';
+        log('gamelog',game.log); log('buildlog',build.log);
+        // A rebuild can add plugins. Unsaved changes stay on the page.
+        if (wasBuilding && !build.running && $('bar').hidden) await load();
+        wasBuilding=build.running;
+    } catch { $('status').textContent='The dashboard is not running'; $('dot').classList.remove('on'); }
+    setTimeout(jobs,1500);
+}
+document.querySelector('nav').onclick=event => { if (event.target.dataset.tab) tab(event.target.dataset.tab); };
+for (const input of document.querySelectorAll('[data-path]')) input.oninput=() => {
+    const [part,key]=input.dataset.path.split('.');
+    config[part][key]=input.type==='number' ? Number(input.value) : input.value;
+    visible(); changed();
+};
+$('search').oninput=names;
+$('undo').onclick=() => { config=JSON.parse(saved); server(); names(); detail(); changed(); };
+$('save').onclick=async () => { $('save').disabled=true; try { await post('/api/save',config); await load(); } catch (error) { $('error').textContent=error.message; } $('save').disabled=false; };
+for (const action of ['start','stop','build']) $(action).onclick=() => post('/api/'+action).catch(error => { $('status').textContent=error.message; });
+await load(); tab('server'); jobs();
+</script></body></html>
