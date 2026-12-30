@@ -1,3 +1,4 @@
+#include "mode_startup.h"
 #include "Client/Input/Mouse.h"
 #include <emscripten.h>
 #include <timeapi.h>
@@ -7,6 +8,10 @@ namespace {
 struct Sample {int x,y; unsigned buttons; int wheel; bool move;};
 Sample events[128];
 unsigned head=0,count=0,lastButtons=0;
+}
+// Only the wheel arrives as a message, so that plugins can hook it. The page sends the rest as samples.
+void CMouse::Message(HWND,UINT message,WPARAM keys,LPARAM) {
+    if (message==WM_MOUSEWHEEL) pendingWheel=static_cast<std::int16_t>(keys>>16);
 }
 extern "C" EMSCRIPTEN_KEEPALIVE void web_mouse_cancel() {
     head=count=lastButtons=0;
@@ -33,5 +38,5 @@ extern "C" EMSCRIPTEN_KEEPALIVE void web_mouse_next() {
     g_mouse.pendingX=sample.x; g_mouse.pendingY=sample.y;
     g_mouse.pendingButtons[0]=sample.buttons&1;
     g_mouse.pendingButtons[1]=(sample.buttons>>1)&1;
-    g_mouse.pendingWheel=sample.wheel;
+    if (sample.wheel) g_mouse.Message(nullptr,WM_MOUSEWHEEL,static_cast<WPARAM>(sample.wheel)<<16,0);
 }

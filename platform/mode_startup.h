@@ -9,6 +9,8 @@ inline BOOL QueryPerformanceFrequency(LARGE_INTEGER* output) {
     return TRUE;
 }
 inline void Sleep(DWORD milliseconds) { emscripten_sleep(milliseconds); }
+constexpr UINT WM_MOUSEWHEEL=0x20a;
+constexpr int WHEEL_DELTA=120;
 
 // The client has one thread and no protector. Thread queries fail, so the native
 // protection check reports an unprotected process.
