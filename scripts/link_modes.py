@@ -8,6 +8,7 @@ import sys
 import tempfile
 
 from link_archive import build as build_archive
+from notices import build as build_notices
 from plugin_units import build as build_plugins
 from sandbox import BUILD, ROOT, IMAGE, snapshot, run
 from window_lifetimes import ADAPTED_UNITS, generated_name
@@ -106,7 +107,9 @@ def main():
                 (Path(temp)/name).replace(directory/name)
                 result[name]=fingerprint(directory/name)
         (directory/'link.json').write_text(json.dumps(result,indent=2)+'\n',encoding='utf-8')
-        if not unresolved: build_archive()
+        if not unresolved:
+            build_archive()
+            build_notices()
         for item in unresolved: print(item)
         return int(bool(unresolved))
 

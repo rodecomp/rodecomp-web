@@ -1,9 +1,10 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>rodecomp-web</title>
-<style>:root {color-scheme:dark;font:14px/1.5 system-ui;background:#0d1625;color:#edfaf8} body {margin:16px auto;width:1024px} canvas {display:block;width:1024px;height:768px;outline:none;background:#000} canvas.playing {cursor:none} output {display:block;white-space:pre-wrap;overflow-wrap:anywhere} textarea {position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;border:0;padding:0;resize:none}</style>
+<style>:root {color-scheme:dark;font:14px/1.5 system-ui;background:#0d1625;color:#edfaf8} body {margin:16px auto;width:1024px} canvas {display:block;width:1024px;height:768px;outline:none;background:#000} canvas.playing {cursor:none} output {display:block;white-space:pre-wrap;overflow-wrap:anywhere} a {color:#8aa4c4} textarea {position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;border:0;padding:0;resize:none}</style>
 </head><body data-content="{{content}}" data-choose="{{choose}}" data-ports="{{ports}}" data-plugins="{{plugins}}">
 <div id="folder" hidden><button>Select client folder</button><input type="file" webkitdirectory hidden></div>
 <canvas width="1024" height="768" aria-label="Game"></canvas>
 <textarea autocomplete="off" spellcheck="false" aria-label="Game keyboard input"></textarea>
 <output aria-live="polite">Starting…</output>
+<a href="{{base}}licenses.txt" target="_blank" rel="noopener">Library licences</a>
 <script type="module" src="{{base}}shell.js"></script></body></html>
