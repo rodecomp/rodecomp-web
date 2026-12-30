@@ -1,4 +1,4 @@
 name = "FastItemTable"
 category = "Performance"
-version = "1.0.0"
+version = "1.1.0"
 description = "Shortens the wait before the login screen by loading the item names and descriptions faster."

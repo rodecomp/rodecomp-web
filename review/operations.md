@@ -72,6 +72,19 @@ The page now decodes the archive's 241,294 file names together instead of one by
 
 The two changed steps are faster, but the whole startup varies more between runs than they save, so no gain in the total was shown. In both browsers the page listed the same files as the Python reader, and 1,800 sampled files were identical.
 
+## Loading the item table (2026-12-30)
+
+FastItemTable 1.1.0 also hashes long strings whole while the item table loads. Lua 5.1 hashes only some characters of a string of 32 or more, so the 27,408 database links of the KRo table shared 84 hashes and were compared with each other. The clients with version 1.0.0 and 1.1.0 were timed in turn, five startups each. Medians, with the range in brackets:
+
+| Browser | Step | 1.0.0 | 1.1.0 |
+|---|---|---|---|
+| Firefox 155 | Pass the items to the game | 1.48 s (1.08-2.15) | 1.13 s (0.83-1.40) |
+| Firefox 155 | Whole startup | 6.79 s (6.18-9.81) | 7.33 s (6.49-8.32) |
+| Chromium 153 | Pass the items to the game | 1.08 s (0.86-1.71) | 0.71 s (0.67-0.76) |
+| Chromium 153 | Whole startup | 7.17 s (5.64-8.60) | 6.01 s (5.29-7.16) |
+
+The step is shorter in both browsers. The whole startup varied too much to show a gain: its median fell in Chromium and rose in Firefox. In a separate Node program that ran the same table with the plugin's code on and off, the 575,056 calls that pass item data to the game were identical.
+
 ## All linked plugins in game (2026-12-30)
 
 One session in Chromium 153 with the desktop graphics card ran the gameplay test with all 94 linked plugins on and their default settings: login, chat, a skill, map changes, clicks on monsters, return to character selection and exit. All 94 loaded and the game drew 180.0 frames per second. The pictures show some effects, such as the AP bar of ApBarAllJobs, but most plugins were not checked one by one, and many do nothing visible with their default settings. CustomShields reported `[GetShieldID] attempt to call a nil value` repeatedly: it needs the `ShieldTable` and `ShieldTable_F` scripts, whose function was not defined with this client folder. Leave it off without them.
