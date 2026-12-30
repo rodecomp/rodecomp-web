@@ -53,6 +53,17 @@ The cursor trailed because each frame took one queued mouse move. Waiting moves 
 
 Chrome's folder picker API hides `.ini` files from pages, so the page could not find `DATA.INI`. The page now uses a folder field in every browser. Chrome 159, Chromium 153 and Firefox 155 then reached the login screen with KRo data, and a folder without `DATA.INI` was still refused.
 
+## Plugins in their own files (trial, 2026-12-30)
+
+A trial build loaded FastItemTable (2 KB) and UiDrawCache (16 KB) from their own `.wasm` files and reached the login screen in Chromium in three of three runs. Plugins are still linked into the published client. Separate files need the whole game compiled as movable code, a slot on nearly every game function (14,919 in the trial) and those names visible to the files. The page must also wait for each file while plugins start; without that wait, the game crashed when both files were on.
+
+| Client | Compressed download | Startup step, Firefox 155 | Startup step, Chromium 153 |
+|---|---:|---:|---:|
+| Published build | 5.4 MB | 5.66 s | 4.62 s |
+| Trial build open to any plugin file | 7.7 MB | 5.33 s | 4.30 s |
+
+Times are medians of five alternating runs with the speed plugins off. Runs of the same build differed by up to 2 seconds, so they show no clear difference. The timed trial build had its plugins linked in, and two plugin files were tried only in Chromium. Speed in the game was not measured. The trial also needed a hand-made fix to the generated loader, for browser functions without a recorded type.
+
 ## HTTPS and version selection
 
 Use `python scripts/https_viewer.py --cert <certificate-chain> --key <private-key>` on a trusted development machine. Supply a certificate valid for 127.0.0.1. Keep keys outside build output and source control. Open `https://127.0.0.1:9443/`. Only the public viewer directory is served. `python scripts/check_https.py` uses a temporary test certificate and OpenSSL CLI to verify the TLS endpoint, MIME types, CSP, cache and origin constraints. The controller checks the certificate separately; the isolated browser test accepts the temporary certificate. Do not disable browser validation for deployment.
