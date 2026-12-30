@@ -37,8 +37,9 @@ async def drive(address,pin,seconds,account,password,enter,play,gpu=False,cut=No
     output=ROOT/'build/login'
     output.mkdir(parents=True,exist_ok=True)
     async with async_playwright() as playwright:
-        options={}
-        if engine=='chromium' and pin: options['args']=['--ignore-certificate-errors-spki-list='+pin]
+        # Tests are silent.
+        options=dict(firefox_user_prefs={'media.volume_scale':'0.0'}) if engine=='firefox' else dict(args=['--mute-audio'])
+        if engine=='chromium' and pin: options['args'].append('--ignore-certificate-errors-spki-list='+pin)
         # The default headless shell draws in software; the full browser uses the graphics card.
         if gpu: options['channel']='chromium'
         browser=await getattr(playwright,engine).launch(**options)

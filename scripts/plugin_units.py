@@ -26,6 +26,13 @@ WEB=ROOT/'platform/plugins/web' # Plugins written for this client only.
 OUT=ROOT/'build/modes/plugins'
 # platform/plugins/host.cpp provides the functions of these, so others may depend on them.
 PROVIDED={'SleepDelays':'the browser paces the frames','GrfsEmbedded':'the page already opens the archives that DATA.INI lists'}
+MANAGER=PLUGINS.parent/'tools/plugin-manager/crates' # The desktop plugin manager, whose list and words the dashboard uses.
+# Recommended here besides the manager's own list: they make the game faster in a browser as well.
+FASTER=('ActorInstances','FastItemTable','ResourceNameCache','UiDrawCache')
+# Settings that only work with one value here. The page's own server picks the game server, and asks for the login one on 6900.
+FIXED={('ClientInfo','FixedServer'):'127.0.0.1:6900'}
+# The parts of the manager's window texts that the dashboard shows.
+WINDOW=('category','common','dep','details','list','listedit','menu','overview','preview','recommended','run','setting','status','top')
 NM='/emsdk/upstream/bin/llvm-nm'
 LIBRARIES=Path('/emsdk/upstream/emscripten/cache/sysroot/lib/wasm32-emscripten')
 VALUES={0x7f:'i32',0x7e:'i64',0x7d:'f32',0x7c:'f64'}
@@ -178,20 +185,41 @@ def discover():
     return order
 
 
+def recommend(plugins):
+    """The plugins the desktop manager turns on in a new game. Their first settings become the defaults here."""
+    text=(MANAGER/'ro-plugins-core/src/setup.rs').read_text(encoding='utf-8')
+    names=re.search(r'ESSENTIAL: &\[&str\] = &\[(.*?)\];',text,re.S)
+    values=re.search(r'RECOMMENDED_SETTINGS: [^=]+= &\[(.*?)\];',text,re.S)
+    if not names or not values: raise ValueError('setup.rs: the recommended plugins are written differently now')
+    first={(name,key):json.loads(value) for name,key,value in re.findall(r'\("(\w+)", "(\w+)", RecommendedValue::\w+\((.+?)\)\)',values[1])}
+    if len(first)!=values[1].count('RecommendedValue::'): raise ValueError('setup.rs: a recommended setting is written differently now')
+    for (name,key),value in (*first.items(),*FIXED.items()):
+        if name in plugins: plugins[name]['manifest']['settings'][key]['default']=value
+    for name,key in FIXED: plugins[name]['manifest']['settings'][key]['fixed']=True
+    return [*re.findall(r'"(\w+)"',names[1]),*FASTER]
+
+
+def read_texts(path):
+    lines=(line.partition('=') for line in path.read_text(encoding='utf-8').splitlines() if not line.startswith('#'))
+    return {key:text.replace('\\n','\n') for key,found,text in lines if found}
+
+
+def window_texts():
+    """{language: {key: text}} of the desktop manager's window, English included."""
+    return {path.stem:{key:text for key,text in read_texts(path).items() if key.split('.')[0] in WINDOW} for path in sorted((MANAGER/'ro-plugins/lang').glob('*.lang'))}
+
+
 def translations(plugins):
     """{language: {key: text}} from the desktop manager, without the ones whose English has changed since."""
-    folder=PLUGINS.parent/'tools/plugin-manager/crates/ro-plugins/lang/plugins'
-    def read(path):
-        lines=(line.partition('=') for line in path.read_text(encoding='utf-8').splitlines() if not line.startswith('#'))
-        return {key:text.replace('\\n','\n') for key,found,text in lines if found}
-    english,now=read(folder/'en.lang'),{}
+    folder=MANAGER/'ro-plugins/lang/plugins'
+    english,now=read_texts(folder/'en.lang'),{}
     def add(key,item): now.update({f'{key}.{field}':item[field] for field in ('label','description') if item.get(field)})
     for name,plugin in plugins.items():
         add(name,plugin['manifest'])
         for key,setting in plugin['manifest'].get('settings',{}).items():
             add(f'{name}.{key}',setting)
             for value,choice in setting.get('choices',{}).items(): add(f'{name}.{key}.{value}',choice)
-    return {path.stem:{key:text for key,text in read(path).items() if key in now and english.get(key)==now[key]}
+    return {path.stem:{key:text for key,text in read_texts(path).items() if key in now and english.get(key)==now[key]}
             for path in sorted(folder.glob('*.lang')) if path.stem!='en'}
 
 
@@ -312,8 +340,9 @@ def build():
     from sandbox import run
     OUT.mkdir(parents=True,exist_ok=True)
     plugins=discover()
+    page=dict(recommended=recommend(plugins),texts=translations(plugins),window=window_texts())
     (OUT/'found.json').write_text(json.dumps(plugins),encoding='utf-8')
-    (OUT/'texts.json').write_text(json.dumps(translations(plugins),ensure_ascii=False),encoding='utf-8')
+    (OUT/'page.json').write_text(json.dumps(page,ensure_ascii=False),encoding='utf-8')
     run('python3','-B','scripts/plugin_units.py','--inside')
 
 
@@ -370,9 +399,14 @@ def inside():
     subprocess.run(['emcc','-c',OUT/'stubs.s','-o',OUT/'stubs.o'],check=True)
     objects+=[f'build/modes/plugins/{name}.o' for name in ('host','table','stubs')]
     (OUT/'link.txt').write_text('\n'.join([*objects,*(f'-Wl,--wrap={name}' for name in points)])+'\n',encoding='utf-8')
-    texts=json.loads((OUT/'texts.json').read_text(encoding='utf-8'))
-    texts={language:{key:text for key,text in found.items() if key.split('.')[0] in linked} for language,found in texts.items()}
-    (OUT/'manifests.json').write_text(json.dumps(dict(plugins=linked,left=left,texts=texts),indent=1,ensure_ascii=False),encoding='utf-8')
+    page=json.loads((OUT/'page.json').read_text(encoding='utf-8'))
+    texts={language:{key:text for key,text in found.items() if key.split('.')[0] in linked} for language,found in page['texts'].items()}
+    recommended=set(page['recommended'])
+    # The plugins one needs come before it.
+    for name in reversed(linked):
+        if name in recommended: recommended.update(linked[name].get('dependencies',{}))
+    (OUT/'manifests.json').write_text(json.dumps(dict(plugins=linked,recommended=[name for name in linked if name in recommended],left=left,
+        texts=texts,window=page['window']),indent=1,ensure_ascii=False),encoding='utf-8')
     print(f'{len(linked)} plugins linked, {len(points)} hook points, {len(left)} left out')
     for name,why in left.items(): print(f'  {name}: {why}')
 

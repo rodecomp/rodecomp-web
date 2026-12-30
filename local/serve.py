@@ -206,15 +206,15 @@ async def serve(folder,font,port=0,config=None):
 
     def index():
         if pages.version in ready: return ready[pages.version]
-        linked=json.loads(pages.text(release.PLUGINS))['plugins']
-        # The plugins that make the client faster are on unless server.json says otherwise.
+        found=json.loads(pages.text(release.PLUGINS))
+        on=release.turned_on(found,config['plugins'])
         def plugin(name,manifest):
             changed=config['settings'].get(name,{})
-            return {'on':config['plugins'].get(name,manifest['category']=='Performance'),
+            return {'on':on[name],
                     'settings':{key:changed.get(key,setting['default']) for key,setting in manifest.get('settings',{}).items()}}
         values={'base':pages.base(),'preview':'','content':f'http://{HOST}:{files.server_port}' if files else '','choose':'' if files else 'yes',
                 'ports':json.dumps({str(game[phase]):phase for phase in ('character','map')}),
-                'plugins':json.dumps({name:plugin(name,manifest) for name,manifest in linked.items()})}
+                'plugins':json.dumps({name:plugin(name,manifest) for name,manifest in found['plugins'].items()})}
         text=pages.text(release.INDEX)
         for name,value in values.items(): text=text.replace('{{'+name+'}}',escape(value))
         if pages.version:

@@ -67,10 +67,10 @@ def main():
     matrix.write_backend(client/'plugins',matrix.BACKENDS['gl'][0])
     matrix.write_options(client,1024,768)
     # The browser client starts without saved options, so use the outdoor camera of the content's
-    # System/LuaFiles514/OptionInfo.lub, and fog. The last assignment in the file wins.
+    # System/LuaFiles514/OptionInfo.lub, and fog. Tests are silent. The last assignment in the file wins.
     with (client/'SaveData/OptionInfo.lua').open('a',encoding='latin-1',newline='') as file:
         file.write('\r\nOptionInfoList["Outdoor_ViewLatitude"] = -45.0\r\nOptionInfoList["Outdoor_ViewDistance"] = 400.0\r\n'
-                   'CmdOnOffList["/fog"] = 1\r\n')
+                   'CmdOnOffList["/fog"] = 1\r\nCmdOnOffList["/bgm"] = 0\r\nCmdOnOffList["/sound"] = 0\r\n')
     env={'RO_PLUGINS_ON':','.join(sorted(needed)),'RO_PLUGINS_OFF':','.join(sorted(disabled))}
     game=matrix.Client(client,'Ragexe.exe',env,credentials,0,None)
     try:

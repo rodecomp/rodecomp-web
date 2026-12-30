@@ -46,6 +46,12 @@ def files(root,version=None):
 def names(): return [*(path[1:] for path in PAGES),INDEX,PLUGINS]
 
 
+def turned_on(found,chosen):
+    """{plugin: whether it is on}. found is manifests.json. A plugin without a choice is on when it is recommended."""
+    recommended=found.get('recommended',[]) # Versions from before the list have none.
+    return {name:chosen.get(name,name in recommended) for name in found['plugins']}
+
+
 def identify(contents):
     hashes={name:hashlib.sha256(body).hexdigest() for name,body in sorted(contents.items())}
     return hashlib.sha256(json.dumps(hashes).encode()).hexdigest()[:16]

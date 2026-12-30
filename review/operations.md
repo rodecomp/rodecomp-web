@@ -182,6 +182,13 @@ The web preview ran in Chromium 153 and Firefox 155 in the town, indoors and at 
 
 Other plugins were not previewed one by one.
 
+## Dashboard like the desktop manager (2026-12-30)
+
+The page now follows the window of `ro-plugins`, and its recommended plugins are on by default: 22 of the 95 linked ones. Of the manager's own 31, 18 are linked here and one, `SleepDelays`, is replaced by the browser's own pacing. Four more were added for speed. `AdaptiveCorpses`, `FastSoundUpdate` and `SimulationClock` were on before and are now off, as in the manager. `ClientInfo` always connects to the page's own server, so a `clientinfo.xml` in the player's folder does not choose the server.
+
+- **Checked in Chromium 153 and Firefox 155, on an installed copy:** typed numbers, a slider, choices, a list, reset, plugins that need each other, refused values, search, keyboard, export and import, Spanish, and a change that waits for a restart. Previews of `Zoom` and `NameColors` started, followed the selection and used an unsaved value.
+- **Logins:** with the 22 plugins on, both browsers logged in to the test server, entered the map and left cleanly. Neither the visible effect of each newly enabled plugin nor a folder with a `clientinfo.xml` was tried.
+
 ## Plugins in their own files (trial, 2026-12-30)
 
 A trial build loaded FastItemTable (2 KB) and UiDrawCache (16 KB) from their own `.wasm` files and reached the login screen in Chromium in three of three runs. Plugins are still linked into the published client. Separate files need the whole game compiled as movable code, a slot on nearly every game function (14,919 in the trial) and those names visible to the files. The page must also wait for each file while plugins start; without that wait, the game crashed when both files were on.

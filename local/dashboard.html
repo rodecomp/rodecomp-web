@@ -1,58 +1,337 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>rodecomp-web dashboard</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>rodecomp-web plugins</title>
 <style>
-:root {color-scheme:dark;--back:#0d1420;--panel:#141d2c;--raised:#1c2739;--line:#29364b;--text:#e8eef7;--soft:#93a2b8;--accent:#5eb1ff;--good:#4cc38a;--bad:#ff7b72;font:14px/1.5 system-ui;background:var(--back);color:var(--text)}
-* {box-sizing:border-box} body {margin:0;height:100vh;display:grid;grid-template:auto 1fr / 200px 1fr} [hidden] {display:none!important}
-header {grid-column:1/-1;display:flex;align-items:center;gap:12px;padding:12px 20px;border-bottom:1px solid var(--line);background:var(--panel)}
-#languages {color:var(--soft)} #languages select {width:auto;margin:0 0 0 6px} header b {font-size:16px} header a {color:var(--accent)} .space {flex:1} .dot {width:9px;height:9px;border-radius:50%;background:var(--soft)} .dot.on {background:var(--good)}
-nav {padding:12px;border-right:1px solid var(--line);display:flex;flex-direction:column;gap:4px}
-button {font:inherit;color:inherit;background:var(--raised);border:1px solid var(--line);border-radius:8px;padding:7px 14px;cursor:pointer} button:hover {border-color:var(--accent)} button:disabled {opacity:.45;cursor:default}
-button.main {background:var(--accent);border-color:var(--accent);color:#06121f;font-weight:600} nav button {text-align:left;background:none;border-color:transparent} nav button.on {background:var(--raised)}
-:focus-visible {outline:2px solid var(--accent);outline-offset:1px}
-main {overflow:auto;padding:24px} section {max-width:720px} section.wide {max-width:none;height:100%;display:grid;grid-template-columns:minmax(280px,400px) 1fr;gap:20px}
-h1 {font-size:20px;margin:0 0 4px} h2 {font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--soft);margin:18px 0 6px} p {margin:4px 0 12px;color:var(--soft)}
-.card {background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;margin:16px 0} label.field {display:block;margin:0 0 14px} label.field small {display:block;color:var(--soft)}
-input:not([type=checkbox]),select,textarea {font:inherit;color:inherit;background:var(--back);border:1px solid var(--line);border-radius:8px;padding:7px 10px;width:100%;margin-top:4px} .row {display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
-input[type=checkbox] {appearance:none;flex:none;width:36px;height:20px;border-radius:10px;background:var(--line);position:relative;cursor:pointer;margin:0} input[type=checkbox]::after {content:'';position:absolute;inset:3px auto 3px 3px;width:14px;border-radius:50%;background:#fff;transition:left .12s} input[type=checkbox]:checked {background:var(--accent)} input[type=checkbox]:checked::after {left:19px}
-.list,.detail {overflow:auto;min-height:0} .plugin {display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;border:1px solid transparent} .plugin.on {background:var(--raised);border-color:var(--line)} .plugin button {flex:1;background:none;border:0;padding:0;text-align:left;min-width:0}
-.switch {display:flex;gap:12px;align-items:start;margin:0 0 14px} .switch small {display:block;color:var(--soft)} .reset {padding:0;border:0;background:none;color:var(--accent);font-size:12px}
-.side {display:flex;flex-direction:column;gap:16px;min-height:0} .side .card {margin:0} .side .detail {flex:1} #preview .bar {display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:10px} #preview .bar b {flex:1} #preview .bar select {width:auto;margin:0} #frames {display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:10px} #frames figure {margin:0} #frames figcaption {color:var(--soft);margin-bottom:4px} #frames iframe {display:block;width:100%;aspect-ratio:4/3;border:1px solid var(--line);border-radius:8px}
-pre {background:#080d16;border:1px solid var(--line);border-radius:8px;padding:12px;height:320px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.5 ui-monospace,monospace}
-footer {position:fixed;right:24px;bottom:20px;display:flex;gap:10px;align-items:center;background:var(--raised);border:1px solid var(--line);border-radius:12px;padding:10px 14px;box-shadow:0 8px 30px #0008} #error {color:var(--bad)}
-@media (max-width:860px) {body {grid-template:auto auto 1fr / 1fr} nav {flex-direction:row;border:0} section.wide {display:block}}
+/* The look of ro-plugins, the desktop plugin manager (gui/theme.rs): areas are separated by tone and spacing, not borders. */
+@font-face {font-family:Inter;src:url(/inter-regular.ttf)} @font-face {font-family:Inter;font-weight:600;src:url(/inter-semibold.ttf)}
+:root {color-scheme:dark;--chrome:#0f1115;--bg:#14161b;--surface:#1b1e25;--raised:#232730;--hover:#191c22;--field:#171a20;--line:#272b34;--track:#363b47;--text:#eceef2;--soft:#b6bbc6;--muted:#888e9b;--faint:#5c626e;
+    --accent:#7b89ff;--fill:#5865f2;--green:#3ecf8e;--amber:#f0b35a;--red:#f0616d;font:13.5px/1.45 Inter,system-ui,sans-serif;background:var(--bg);color:var(--text)}
+* {box-sizing:border-box;scrollbar-width:thin;scrollbar-color:var(--track) transparent} [hidden] {display:none!important}
+body {margin:0;height:100vh;display:grid;grid-template:auto minmax(0,1fr) / 288px minmax(0,1fr)}
+button,input,select,textarea {font:inherit;color:inherit} button,summary {cursor:pointer} :focus-visible {outline:2px solid var(--accent);outline-offset:1px}
+button {background:var(--surface);border:0;border-radius:8px;padding:6px 12px;min-height:30px} button:hover {background:var(--raised)} button:disabled {opacity:.45;cursor:default}
+button.main {background:var(--fill);color:#fff;font-weight:600} button.main:hover {background:#6a76f4}
+button.quiet {background:none;color:var(--muted)} button.quiet:hover:enabled {color:var(--accent);background:#7b89ff1a} button.quiet.accent {color:var(--accent)}
+svg {width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;vertical-align:-3px;flex:none} svg.star {width:12px;height:12px;color:var(--accent);vertical-align:-1px}
+h1 {font-size:22px;font-weight:600;margin:0;line-height:1.3} h2 {font-size:12.5px;font-weight:600;color:var(--muted);margin:22px 0 8px} p {margin:6px 0;color:var(--soft)} small,.note {font-size:12.5px;color:var(--muted)}
+.chip {display:inline-flex;align-items:center;gap:6px;font-size:12.5px;border-radius:99px;padding:4px 11px;min-height:0;color:color-mix(in srgb,var(--tone) 65%,var(--text));background:color-mix(in srgb,var(--tone) 13%,transparent)}
+button.chip {border:1px solid color-mix(in srgb,var(--tone) 60%,transparent)} button.chip:hover {background:color-mix(in srgb,var(--tone) 22%,transparent)}
+input:not([type=checkbox],[type=range],[type=file]),select,textarea {background:var(--field);border:1px solid var(--line);border-radius:8px;padding:5px 8px;min-height:30px}
+input[type=checkbox] {appearance:none;flex:none;width:40px;height:22px;border-radius:11px;background:var(--track);position:relative;cursor:pointer;margin:0;transition:background .12s}
+input[type=checkbox]::after {content:'';position:absolute;top:2.5px;left:2.5px;width:17px;height:17px;border-radius:50%;background:#fff;transition:left .12s} input[type=checkbox]:checked {background:var(--fill)} input[type=checkbox]:checked::after {left:20.5px}
+input[type=range] {width:160px;accent-color:#fff;height:22px;margin:0}
+
+header {grid-column:1/-1;display:flex;align-items:center;gap:8px;padding:10px 12px 10px 16px;background:var(--chrome)} header>svg {width:18px;height:18px;color:var(--accent)} header b {font-size:14.5px;font-weight:600;margin-right:12px} .space {flex:1}
+header a {color:var(--accent);text-decoration:none;padding:6px 8px} #server-button {color:var(--soft);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.menu {position:relative} .menu>div {position:absolute;right:0;top:36px;width:250px;z-index:5;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:6px;box-shadow:0 6px 16px #0008}
+.menu>div button {display:flex;gap:12px;align-items:center;width:100%;text-align:left;background:none;color:var(--soft);border-radius:6px} .menu>div button:hover {background:var(--raised)} .menu hr {border:0;border-top:1px solid var(--line);margin:4px 0}
+.menu label {display:flex;gap:12px;align-items:center;justify-content:space-between;padding:5px 12px;color:var(--soft)} .menu select {width:120px}
+
+#list {background:var(--chrome);padding:4px 12px 12px;display:flex;flex-direction:column;min-height:0} #search {width:100%;padding:8px 10px}
+#show {display:grid;grid-template-columns:repeat(3,1fr);background:var(--field);border-radius:8px;margin:8px 0} #show button {background:none;color:var(--muted);font-size:12.5px;min-height:28px;padding:0} #show button:hover {color:var(--text)} #show button.on {background:var(--fill);color:#fff}
+#names {overflow:auto;flex:1;min-height:0} .group {display:flex;align-items:center;gap:8px;width:100%;min-height:26px;padding:2px 8px;margin-top:6px;border-radius:6px;background:none;font-size:12.5px;font-weight:600;color:var(--muted)} .group.used {color:var(--text)} .group:hover {background:var(--hover)}
+.group svg {width:11px;height:11px;color:var(--faint);transition:transform .12s} .group.open svg {transform:rotate(90deg)} .group span {font-size:11.5px;font-weight:400;color:var(--faint);padding:0 6px;border-radius:9px} .group.used span {color:var(--accent);background:#7b89ff24}
+.plugin {position:relative;display:flex;align-items:center;border-radius:8px;margin-top:2px;padding-right:12px} .plugin:hover {background:var(--hover)} .plugin.on {background:var(--surface)} .plugin.on::before {content:'';position:absolute;left:0;top:calc(50% - 9px);width:3px;height:18px;border-radius:2px;background:var(--accent)}
+.plugin button {flex:1;min-width:0;background:none;text-align:left;font-weight:600;min-height:40px;padding:4px 8px 4px 14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .plugin.off button {color:var(--muted)} .plugin small {display:block;font-size:12px;font-weight:400;overflow:hidden;text-overflow:ellipsis} .plugin input[type=checkbox] {width:32px;height:18px} .plugin input[type=checkbox]::after {width:13px;height:13px} .plugin input[type=checkbox]:checked::after {left:16.5px}
+mark {background:var(--fill);color:#fff;border-radius:4px;padding:0 2px;margin:0 -2px} #names details {margin:14px 8px;font-size:12px;color:var(--muted)} #names details p {font-size:12px;color:var(--muted)} .empty {text-align:center;margin-top:28px;color:var(--muted)}
+
+main {display:flex;flex-direction:column;min-height:0;min-width:0} #scroll {flex:1;overflow:auto;padding:28px 36px 32px} #scroll>* {max-width:980px} section>p:first-of-type {margin-bottom:18px}
+#preview {background:var(--chrome);padding:10px 24px} #preview .bar {display:flex;flex-wrap:wrap;gap:8px;align-items:center;min-height:30px} #preview .bar b {font-weight:600}
+#folder {display:flex;gap:12px;align-items:center} #folder p {margin:0;flex:1;font-size:12.5px;color:var(--muted)} #frames {display:flex;justify-content:center;gap:10px;margin-top:8px} #frames:empty {display:none} #frames figure {margin:0;flex:0 1 calc(44vh*4/3);min-width:0} #frames figcaption {font-size:12.5px;color:var(--muted);margin-bottom:4px} #frames iframe {display:block;width:100%;aspect-ratio:4/3;border:0;border-radius:8px;background:#000}
+.title {display:flex;align-items:center;flex-wrap:wrap;gap:8px} .title span:not(.chip) {font-size:14px;color:var(--muted)} .status {display:flex;align-items:center;gap:8px;font-weight:600;margin-top:6px} .status i {width:8px;height:8px;border-radius:50%;background:var(--green)} .status.off {color:var(--muted)} .status.off i {background:none;border:1.5px solid var(--faint)}
+.card {background:var(--surface);border-radius:10px} .row {padding:12px 16px;position:relative} .row+.row::before {content:'';position:absolute;top:0;left:16px;right:16px;border-top:1px solid var(--line)} .line {display:flex;align-items:center;gap:8px;min-height:24px} .line>div:first-child {flex:1;min-width:0} .line small {display:block;margin-top:2px}
+.changed {font-size:11.5px;color:var(--accent);margin-left:6px} .saved {font-size:12px;color:var(--green);margin-left:6px;animation:fade 2s forwards} @keyframes fade {50% {opacity:1} to {opacity:0}} .line .reset {width:30px;padding:0;visibility:hidden} .line .reset.set {visibility:visible}
+.line input[type=number] {width:90px} .line input[type=text] {width:260px} .choices {display:flex;flex-wrap:wrap;gap:6px;margin-top:10px} .choices.described {flex-direction:column;max-width:620px}
+.choice {display:flex;gap:10px;text-align:left;background:var(--field);border:1px solid var(--line);padding:8px 12px;color:var(--soft)} .choice i {flex:none;width:14px;height:14px;margin-top:3px;border:1.5px solid var(--muted);border-radius:50%} .choice small {display:block;margin-top:2px} .choice:hover {border-color:var(--faint)} .choice.on {background:#5865f229;border-color:var(--accent);color:var(--text)} .choice.on b {font-weight:600} .choice b {font-weight:400} .choice.on i {border-color:var(--accent);background:radial-gradient(var(--accent) 3.5px,transparent 4px)}
+.items {margin-top:8px} .items div {display:flex;align-items:center;gap:4px;margin-bottom:4px} .items div>span {width:22px;font-size:12.5px;color:var(--faint)} .items input {flex:1;min-width:0} .items button {padding:0;width:30px} .items>button {width:auto;padding:0 10px}
+.head {display:flex;align-items:center;justify-content:space-between} .pills {display:flex;flex-wrap:wrap;gap:8px} .pills button {border-radius:99px;color:var(--soft)} .center {text-align:center;padding-top:22vh} .center svg {width:40px;height:40px;stroke-width:1.2;color:var(--accent)} .center h1 {font-size:20px}
+.fields {padding:16px} .fields label {display:block;margin-bottom:14px} .fields label:last-child {margin:0} .fields small {display:block} .fields input,.fields select {width:100%;margin-top:4px} .ports {display:grid;grid-template-columns:repeat(3,1fr);gap:12px} .error {color:var(--red);white-space:pre-wrap}
+pre {background:var(--field);border-radius:8px;padding:12px;height:300px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font:12.5px/1.5 ui-monospace,monospace;color:var(--muted)}
+#toast {position:fixed;left:50%;bottom:24px;transform:translateX(-50%);max-width:min(620px,90vw);background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 16px;box-shadow:0 12px 32px #000a;white-space:pre-wrap} #toast.bad {color:var(--red)}
+@media (max-width:760px) {body {display:block;height:auto} #names {max-height:45vh} #scroll {padding:20px 16px} header {flex-wrap:wrap}}
 </style></head><body>
-<header><b>rodecomp-web</b><span class="dot" id="dot"></span><span id="status">Stopped</span><a id="open" target="_blank" rel="noopener" hidden>Open the game</a><span class="space"></span><label id="languages">Plugin texts <select id="language"></select></label><button id="stop" hidden>Stop</button><button id="start" class="main">Start the web game</button></header>
-<nav><button data-tab="server">Server</button><button data-tab="plugins">Plugins</button><button data-tab="activity">Build and log</button></nav>
-<main>
-<section id="server"><h1>Server</h1><p>Where the game connects, and the address players open.</p>
-<div class="card"><label class="field">Game server address<small>A name or IP address, such as ro.example.com</small><input data-path="game.host"></label>
-<div class="row"><label class="field">Login port<input type="number" min="1" max="65535" data-path="game.login"></label><label class="field">Character port<input type="number" min="1" max="65535" data-path="game.character"></label><label class="field">Map port<input type="number" min="1" max="65535" data-path="game.map"></label></div></div>
-<div class="card"><label class="field">Address players open<small>Such as play.example.com. Leave empty to play on this computer only.</small><input data-path="page.address"></label>
-<label class="field">Port the page is served on<input type="number" min="1" max="65535" data-path="page.port"></label>
-<div id="public"><label class="field">HTTPS certificate<select data-path="page.kind"><option value="files">Use my certificate files</option><option value="proxy">Another web server provides HTTPS</option><option value="none">Make one that browsers warn about</option></select></label>
-<div id="files"><label class="field">Certificate file (PEM)<input data-path="page.certificate"></label><label class="field">Key file (PEM)<input data-path="page.key"></label></div></div></div></section>
-<section id="plugins" class="wide" hidden><div class="list"><h1>Plugins</h1><p id="count"></p><input id="search" type="search" placeholder="Search plugins and settings" aria-label="Search plugins and settings"><div id="names"></div></div><div class="side"><div class="card" id="preview" hidden><div class="bar"><b id="previewed"></b><select id="place" aria-label="Place"><option value="town">Town</option><option value="field">Field</option><option value="indoors">Indoors</option><option value="login">Login screen</option></select><select id="sides" aria-label="View"><option value="both">Side by side</option><option value="with">With the plugin</option><option value="without">Without it</option></select><button id="again">Restart</button><button id="close">Close</button></div>
-<div id="folder" hidden><p id="ask"></p><button>Select client folder</button><input type="file" webkitdirectory hidden></div><div id="frames"></div><p>Both sides look the same? Some plugins change nothing until one of their settings is turned on below.</p></div><div class="detail card" id="detail"></div></div></section>
-<section id="activity" hidden><h1>Build and log</h1><div class="card" id="builder"><p>Rebuild after adding or updating a plugin. This takes several minutes and needs Docker. Afterwards, players reload the page.</p><button id="build">Rebuild the game</button> <span id="built"></span><pre id="buildlog"></pre></div><div class="card"><h2>Web game</h2><pre id="gamelog"></pre></div></section>
-</main>
-<footer id="bar" hidden><span id="error" role="alert"></span><button id="undo">Undo</button><button id="save" class="main">Save</button></footer>
+<header><svg data-icon="puzzle"></svg><b data-t="top.plugins"></b><button id="server-button" title="The game server, and the address players open"></button><span id="state" class="chip"></span><a id="open" target="_blank" rel="noopener" hidden>Open the game</a><span class="space"></span>
+<button id="restart" class="chip" style="--tone:var(--accent)" hidden></button><button id="stop" hidden>Stop</button><button id="start" class="main"></button>
+<div class="menu"><button id="gear" class="quiet" aria-expanded="false" aria-controls="menu"><svg data-icon="gear"></svg></button><div id="menu" hidden>
+<button id="to-server"><svg data-icon="globe"></svg>Game server and address</button><button id="to-activity"><svg data-icon="log"></svg>Build and log</button><hr>
+<button id="export"><svg data-icon="up"></svg><span data-t="menu.export"></span></button><button id="import"><svg data-icon="down"></svg><span data-t="menu.import"></span></button><input id="import-file" type="file" accept=".json" hidden><hr>
+<label><span data-t="preview.prewarm"></span><input type="checkbox" id="automatic"></label><label><span data-t="menu.language"></span><select id="language"></select></label></div></div></header>
+<aside id="list"><input id="search" type="search"><div id="show"></div><div id="names"></div></aside>
+<main><div id="preview" hidden><div class="bar"><b id="previewed"></b><span class="space"></span><select id="place" aria-label="Place"><option value="town">Town</option><option value="field">Field</option><option value="indoors">Indoors</option><option value="login">Login screen</option></select>
+<select id="sides" aria-label="View"><option value="both"></option><option value="with"></option><option value="without"></option></select><button id="again" class="quiet">Restart</button><button id="play">Live preview</button><button id="close" class="quiet" data-t="common.close"></button></div>
+<div id="folder" hidden><p id="ask"></p><button class="main">Select client folder</button><input type="file" webkitdirectory hidden></div><div id="frames"></div></div>
+<div id="scroll"><section id="plugins"></section>
+<section id="server" hidden><h1>Game server and address</h1><p>Where the game connects, and the address players open.</p><p class="error" id="error" role="alert"></p>
+<div class="card fields"><label>Game server address<small>A name or IP address, such as ro.example.com</small><input data-path="game.host"></label>
+<div class="ports"><label>Login port<input type="number" min="1" max="65535" data-path="game.login"></label><label>Character port<input type="number" min="1" max="65535" data-path="game.character"></label><label>Map port<input type="number" min="1" max="65535" data-path="game.map"></label></div></div><br>
+<div class="card fields"><label>Address players open<small>Such as play.example.com. Leave empty to play on this computer only.</small><input data-path="page.address"></label>
+<label>Port the page is served on<input type="number" min="1" max="65535" data-path="page.port"></label>
+<div id="public"><label>HTTPS certificate<select data-path="page.kind"><option value="files">Use my certificate files</option><option value="proxy">Another web server provides HTTPS</option><option value="none">Make one that browsers warn about</option></select></label>
+<div id="files"><label>Certificate file (PEM)<input data-path="page.certificate"></label><label>Key file (PEM)<input data-path="page.key"></label></div></div></div>
+<p><button id="save" class="main">Save</button></p></section>
+<section id="activity" hidden><h1>Build and log</h1><p></p><div id="builder"><p class="note">Rebuild after adding or updating a plugin. This takes several minutes and needs Docker. Afterwards, players reload the page.</p><button id="build">Rebuild the game</button> <span id="built" class="note"></span><pre id="buildlog"></pre></div><h2>Web game</h2><pre id="gamelog"></pre></section></div></main>
+<div id="toast" role="status" hidden></div>
 <script type="module">
 const $=id => document.getElementById(id);
-const make=(tag,fields={},...children) => { const item=Object.assign(document.createElement(tag),fields); item.append(...children); return item; };
-let data, config, saved, selected='', wasBuilding=false;
+const make=(tag,fields={},...children) => { const {data={},...own}=fields, item=Object.assign(document.createElement(tag),own); Object.assign(item.dataset,data); item.append(...children); return item; };
+const ICONS={puzzle:'M3 6h3a2 2 0 1 1 4 0h3v3a2 2 0 1 1 0 4v1H3z',gear:'M8 5.5a2.5 2.5 0 1 0 0 5a2.5 2.5 0 0 0 0-5M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4',
+    globe:'M8 2a6 6 0 1 0 0 12A6 6 0 0 0 8 2M2 8h12M8 2c-4 4-4 8 0 12M8 2c4 4 4 8 0 12',log:'M3 2h10v12H3zM5.5 5.5h5M5.5 8h5M5.5 10.5h3',up:'M8 10V2M5 5l3-3 3 3M3 10v4h10v-4',down:'M8 2v8M5 7l3 3 3-3M3 10v4h10v-4',
+    star:'M8 1.8l1.9 4 4.3.6-3.1 3 .7 4.3L8 11.6l-3.8 2.1.7-4.3-3.1-3 4.3-.6z',caret:'M6 3l5 5-5 5',grid:'M2.5 2.5h4v4h-4zM9.5 2.5h4v4h-4zM2.5 9.5h4v4h-4zM9.5 9.5h4v4h-4z',toggle:'M5 4h6a4 4 0 0 1 0 8H5a4 4 0 0 1 0-8M11 6.5a1.5 1.5 0 1 0 0 3a1.5 1.5 0 0 0 0-3',
+    play:'M5 3l8 5-8 5z',back:'M3 3v4h4M3.5 7a5 5 0 1 1 0 3',check:'M3 8.5l3.5 3.5L13 4.5',x:'M4 4l8 8M12 4l-8 8',higher:'M8 13V3M4 7l4-4 4 4',lower:'M8 3v10M4 9l4 4 4-4',plus:'M8 3v10M3 8h10'};
+function paint(svg,name) {
+    const path=document.createElementNS('http://www.w3.org/2000/svg','path');
+    svg.setAttribute('viewBox','0 0 16 16'); svg.setAttribute('aria-hidden','true'); path.setAttribute('d',ICONS[name]); svg.replaceChildren(path);
+    if (name==='star') svg.classList.add('star');
+    return svg;
+}
+const icon=name => paint(document.createElementNS('http://www.w3.org/2000/svg','svg'),name);
+
+// data: what this build has. config: what is saved. drafts: values still being typed or dragged, by plugin and setting.
+let data, config, selected='', page='plugins', show='all', wasBuilding=false, language=localStorage.getItem('language') ?? '';
+const drafts=new Map(), expanded=new Set();
 const post=async (path,body={}) => {
     const reply=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
     const answer=await reply.json();
     if (!reply.ok) throw new Error(answer.error ?? 'The dashboard refused this.');
     return answer;
 };
-const changed=() => { $('bar').hidden=JSON.stringify(config)===saved; $('error').textContent=''; };
+let hiding;
+function toast(text,bad=false) {
+    $('toast').textContent=text; $('toast').classList.toggle('bad',bad); $('toast').hidden=false;
+    clearTimeout(hiding); hiding=setTimeout(() => { $('toast').hidden=true; },bad ? 8000 : 6000);
+}
 
-// The live preview of a web plugin: the web game in a small offline scene, with and without the plugin.
+// The words of the desktop manager's window, and the plugins' own. A plugin text without a translation,
+// or whose English has changed since, stays in English.
+// The manager version in this build has no words for previews yet. These are the ones of its newer versions.
+const PREVIEW={en:['Automatic live previews','Before / after','With the plugin','Without it'],es:['Vistas previas automáticas en vivo','Antes / después','Con el plugin','Sin él'],
+    'pt-BR':['Prévias ao vivo automáticas','Antes / depois','Com o plugin','Sem ele'],'pt-PT':['Pré-visualizações automáticas em direto','Antes / depois','Com o plugin','Sem ele']};
+const newer=key => (PREVIEW[language] ?? PREVIEW.en)[['preview.prewarm','preview.compare','preview.with','preview.without'].indexOf(key)];
+const t=(key,values={}) => (data.window[language]?.[key] ?? newer(key) ?? data.window.en?.[key] ?? key).replace(/\{(\w+)\}/g,(all,name) => values[name] ?? all);
+const say=(key,english) => data.texts[language]?.[key] ?? english ?? '';
+const category=name => data.window.en?.[`category.${name.toLowerCase()}`] ? t(`category.${name.toLowerCase()}`) : name;
+function languages() {
+    const names=[...new Set(['en',...Object.keys(data.window)])];
+    if (!language) language=navigator.languages.flatMap(wanted => names.filter(name => name===wanted)
+        .concat(names.filter(name => name.split('-')[0]===wanted.split('-')[0]).reverse()))[0] ?? 'en';
+    if (!names.includes(language)) language='en';
+    $('language').replaceChildren(...names.map(name => {
+        const own=new Intl.DisplayNames([name],{type:'language'}).of(name);
+        return make('option',{value:name,textContent:own[0].toLocaleUpperCase(name)+own.slice(1)});
+    }));
+    $('language').value=language;
+}
+function words() {
+    document.documentElement.lang=language;
+    for (const item of document.querySelectorAll('[data-t]')) item.textContent=t(item.dataset.t);
+    $('search').placeholder=$('search').ariaLabel=t('list.search');
+    $('gear').title=$('gear').ariaLabel=t('menu.settings');
+    $('export').title=t('menu.export.hint'); $('import').title=t('menu.import.hint');
+    $('sides').options[0].textContent=t('preview.compare'); $('sides').options[1].textContent=t('preview.with'); $('sides').options[2].textContent=t('preview.without');
+    $('start').replaceChildren(icon('play'),` ${t('run.button')}`);
+}
+
+const needs=name => Object.keys(data.plugins[name].dependencies ?? {}).filter(other => other in data.plugins);
+const users=name => Object.keys(data.plugins).filter(other => needs(other).includes(name));
+const settings=name => Object.entries(data.plugins[name].settings ?? {}).filter(([,s]) => !s.fixed);
+const same=(a,b) => JSON.stringify(a)===JSON.stringify(b);
+const value=(name,key) => drafts.has(`${name}.${key}`) ? drafts.get(`${name}.${key}`) : config.settings[name]?.[key] ?? data.plugins[name].settings[key].default;
+const isSet=(name,key) => key in (config.settings[name] ?? {});
+
+// Every change is saved at once, one after the other. A refused one is undone and explained.
+let queue=Promise.resolve(), savedAt='';
+function save(change,row) {
+    return queue=queue.then(async () => {
+        const next=structuredClone(config);
+        change(next);
+        if (!same(next,config)) {
+            try { await post('/api/save',next); config=next; savedAt=row ?? ''; }
+            catch (error) { toast(error.message,true); }
+        }
+        refresh(); savedAt='';
+        jobs();
+    });
+}
+function turn(name,on) {
+    save(next => {
+        const visit=name => {
+            if (next.plugins[name]===on) return;
+            next.plugins[name]=on;
+            // A plugin takes the ones it needs with it, and goes with them.
+            for (const other of on ? needs(name) : users(name)) visit(other);
+        };
+        visit(name);
+    },name);
+}
+function set(name,key,wanted) {
+    drafts.delete(`${name}.${key}`);
+    previewChanged(name);
+    return save(next => {
+        const values=next.settings[name] ??= {};
+        if (same(wanted,data.plugins[name].settings[key].default)) delete values[key]; else values[key]=wanted;
+        if (!Object.keys(values).length) delete next.settings[name];
+    },`${name}.${key}`);
+}
+function draft(name,key,wanted) { drafts.set(`${name}.${key}`,wanted); previewChanged(name); }
+
+// The list: categories that open and close, one of three views, and a search that marks what it found.
+const folded=text => text.toLowerCase();
+function marked(text,wanted) {
+    const at=wanted ? folded(text).indexOf(wanted) : -1;
+    return at<0 ? [text] : [text.slice(0,at),make('mark',{textContent:text.slice(at,at+wanted.length)}),text.slice(at+wanted.length)];
+}
+function excerpt(text,wanted) {
+    const at=folded(text).indexOf(wanted), start=Math.max(0,at-20), end=Math.min(text.length,at+wanted.length+20);
+    return marked((start ? '…' : '')+text.slice(start,end).replace(/\s/g,' ')+(end<text.length ? '…' : ''),wanted);
+}
+// The text a plugin was found by: '' for its name or category, null when it does not match.
+function hit(name,wanted) {
+    const p=data.plugins[name], about=say(`${name}.description`,p.description), has=text => folded(text).includes(wanted);
+    if (!wanted || has(name)) return '';
+    if (has(about)) return about;
+    if (has(category(p.category))) return '';
+    for (const [key,s] of settings(name)) for (const text of [say(`${name}.${key}.label`,s.label),key,say(`${name}.${key}.description`,s.description)]) if (has(text)) return text;
+    return null;
+}
+const keeps={all:() => true,on:name => config.plugins[name],recommended:name => data.recommended.includes(name)};
+function groups() {
+    const wanted=folded($('search').value.trim()), result={};
+    for (const name of Object.keys(data.plugins).sort((a,b) => folded(a)<folded(b) ? -1 : 1)) if (keeps[show](name)) {
+        const found=hit(name,wanted);
+        if (found!==null) (result[data.plugins[name].category] ??= []).push([name,found]);
+    }
+    return {wanted,list:Object.entries(result).sort(([a],[b]) => a<b ? -1 : 1)};
+}
+function names() {
+    const {wanted,list}=groups(), all=Object.keys(data.plugins), scroll=$('names').scrollTop;
+    $('show').replaceChildren(...[['all','grid'],['on','toggle'],['recommended','star']].map(([name,glyph]) =>
+        make('button',{className:show===name ? 'on' : '',title:t(`list.show.${name}`),ariaLabel:t(`list.show.${name}`),ariaPressed:show===name,data:{focus:`show ${name}`},
+            onclick:() => { show=name; localStorage.setItem('show',name); refresh(); }},icon(glyph),` ${all.filter(keeps[name]).length}`)));
+    for (const star of $('show').querySelectorAll('.star')) star.style.color='inherit';
+    const rows=list.flatMap(([group,found]) => {
+        const on=found.filter(([name]) => config.plugins[name]).length, open=!!wanted || expanded.has(group);
+        const head=make('button',{className:`group${on ? ' used' : ''}${open ? ' open' : ''}`,ariaExpanded:open,title:t('list.category_count',{on,total:found.length}),data:{focus:`group ${group}`},
+            onclick:() => { if (!expanded.delete(group)) expanded.add(group); names(); }},icon('caret'),category(group),make('span',{textContent:`${on}/${found.length}`}));
+        return [head,...(open ? found : []).map(([name,text]) => {
+            const recommended=data.recommended.includes(name);
+            const title=make('button',{title:recommended ? t('recommended.hint') : '',data:{focus:`open ${name}`},onclick:() => select(name)},...marked(name,wanted),...(recommended ? [' ',icon('star')] : []),...(text ? [make('small',{},...excerpt(text,wanted))] : []));
+            return make('div',{className:`plugin${name===selected && page==='plugins' ? ' on' : ''}${config.plugins[name] ? '' : ' off'}`},title,...(savedAt===name ? [tick('')] : []),toggle(config.plugins[name],`Turn on ${name}`,on => turn(name,on)));
+        })];
+    });
+    if (!rows.length) rows.push(make('p',{className:'empty',textContent:t(!all.length ? 'list.empty.none' : show==='all' ? 'list.empty.search' : `list.empty.${show}${wanted ? '_search' : ''}`)}));
+    const left=show==='all' ? Object.entries(data.left).filter(([name]) => folded(name).includes(wanted)) : [];
+    if (left.length) rows.push(make('details',{},make('summary',{textContent:`${left.length} not available on the web`}),...left.map(([name,why]) => make('p',{},make('b',{textContent:name}),`: ${why}`))));
+    $('names').replaceChildren(...rows);
+    $('names').scrollTop=scroll;
+}
+function select(name) {
+    selected=name; open('plugins'); $('scroll').scrollTop=0;
+    if (name) { expanded.add(data.plugins[name].category); names(); }
+    offerPreview();
+}
+
+const toggle=(on,label,change) => { const box=make('input',{type:'checkbox',checked:on,ariaLabel:label,data:{focus:label},onchange:() => change(box.checked)}); return box; };
+const tick=text => make('span',{className:'saved'},icon('check'),` ${text}`);
+// A field that is saved when it is left or Enter is pressed, and shown in the preview before.
+function entry(name,key,input,read) {
+    input.dataset.focus ??= `${name}.${key}`;
+    input.oninput=() => { if (input.validity.valid && input.value!=='') draft(name,key,read()); };
+    const done=() => {
+        if (input.value==='' && input.type==='number') { drafts.delete(`${name}.${key}`); refresh(); return; }
+        if (!same(read(),config.settings[name]?.[key] ?? data.plugins[name].settings[key].default)) set(name,key,read()); else drafts.delete(`${name}.${key}`);
+    };
+    input.onchange=input.onblur=() => { if (input.isConnected) done(); };
+    return input;
+}
+function field(name,key,s) {
+    const now=value(name,key), own=`${name}.${key}`, label=say(`${own}.label`,s.label ?? key), about=say(`${own}.description`,s.description), changed=isSet(name,key);
+    const inline=[], below=[];
+    if (s.type==='bool') inline.push(toggle(!!now,label,on => set(name,key,on)));
+    else if (s.type==='enum') {
+        const described=s.values.some(v => s.choices?.[v]?.description);
+        below.push(make('div',{className:`choices${described ? ' described' : ''}`,role:'radiogroup',ariaLabel:label},...s.values.map(v => {
+            const text=say(`${own}.${v}.description`,s.choices?.[v]?.description);
+            return make('button',{className:`choice${v===now ? ' on' : ''}`,role:'radio',ariaChecked:v===now,data:{focus:`${own}.${v}`},onclick:() => set(name,key,v)},make('i'),make('span',{},make('b',{textContent:say(`${own}.${v}.label`,s.choices?.[v]?.label ?? v)}),...(text ? [make('small',{textContent:text})] : [])));
+        })));
+    } else if (s.type==='list') {
+        const change=items => set(name,key,items), button=(glyph,hint,click) => make('button',{className:'quiet',title:hint,ariaLabel:hint,onclick:click},icon(glyph));
+        const swap=(a,b) => { const items=[...now]; [items[a],items[b]]=[items[b],items[a]]; change(items); };
+        below.push(make('div',{className:'items'},...(now.length ? [] : [make('small',{textContent:t('listedit.empty')})]),...now.map((item,index) => {
+            const input=make('input',{type:s.of==='int' ? 'number' : 'text',value:item,ariaLabel:`${label} ${index+1}`,data:{focus:`${own}.${index}`},placeholder:s.of==='path' ? 'A file in the player’s client folder, such as data/shop/0.bmp' : ''});
+            entry(name,key,input,() => now.map((old,at) => at===index ? s.of==='int' ? Number(input.value) : input.value : old));
+            return make('div',{},make('span',{textContent:`${index+1}.`}),input,...(index ? [button('higher',t('listedit.up'),() => swap(index,index-1))] : []),
+                ...(index+1<now.length ? [button('lower',t('listedit.down'),() => swap(index,index+1))] : []),button('x',t('listedit.remove'),() => change(now.filter((_,at) => at!==index))));
+        }),make('button',{className:'quiet accent',data:{focus:`${own} add`},onclick:() => change([...now,s.of==='int' ? 0 : ''])},icon('plus'),` ${t('listedit.add')}`)));
+    } else if (s.type==='int' || s.type==='float') {
+        const limits={min:s.min ?? '',max:s.max ?? '',step:s.step ?? (s.type==='float' ? 'any' : 1),value:now,ariaLabel:label};
+        const number=make('input',{type:'number',...limits});
+        entry(name,key,number,() => Number(number.value));
+        inline.push(number);
+        if (s.type==='float' && 'min' in s && 'max' in s) {
+            const slider=make('input',{type:'range',...limits,data:{focus:`${own} slider`}});
+            slider.value=now;
+            entry(name,key,slider,() => Number(slider.value));
+            const typed=number.oninput, slid=slider.oninput;
+            number.oninput=() => { typed(); if (number.validity.valid) slider.value=number.value; };
+            slider.oninput=() => { number.value=slider.value; slid(); };
+            inline.push(slider);
+        }
+    } else {
+        const input=make('input',{type:'text',value:now,ariaLabel:label,placeholder:s.type==='path' ? 'data/…' : ''});
+        inline.push(entry(name,key,input,() => input.value));
+        input.oninput=() => draft(name,key,input.value);
+    }
+    const shown=JSON.stringify(s.default), reset=make('button',{className:`quiet reset${changed ? ' set' : ''}`,title:t('setting.reset.hint',{default:shown}),ariaLabel:t('setting.reset.hint',{default:shown}),onclick:() => set(name,key,s.default)},icon('back'));
+    return make('div',{className:'row'},make('div',{className:'line'},make('div',{},make('span',{textContent:label,title:`${key} (${s.type})`}),
+        ...(changed ? [make('span',{className:'changed',textContent:`· ${t('setting.changed')}`,title:t('setting.changed.hint',{default:shown})})] : []),...(savedAt===own ? [tick(t('common.saved'))] : []),...(about ? [make('small',{textContent:about})] : [])),reset,...inline),...below);
+}
+function detail() {
+    const p=data.plugins[selected];
+    if (!p) {
+        const total=Object.keys(data.plugins).length, on=Object.values(config.plugins).filter(Boolean).length;
+        $('plugins').replaceChildren(make('div',{className:'center'},icon('puzzle'),make('h1',{textContent:t('overview.count',{on,total})}),make('p',{textContent:t('overview.hint')})));
+        return;
+    }
+    const on=config.plugins[selected], all=settings(selected), name=selected;
+    const shown=all.filter(([,s]) => Object.entries(s.when ?? {}).every(([key,values]) => [values].flat().includes(value(name,key))));
+    const parts=[make('div',{className:'title'},make('h1',{textContent:name}),make('span',{textContent:p.version}),make('span',{textContent:category(p.category)}),
+            ...(data.recommended.includes(name) ? [Object.assign(make('span',{className:'chip',title:t('recommended.hint'),style:'--tone:var(--accent)'},icon('star'),t('recommended.chip')))] : [])),
+        make('div',{className:`status${on ? '' : ' off'}`},make('i'),t(on ? 'status.ready' : 'status.off')),make('p',{textContent:say(`${name}.description`,p.description)}),
+        make('br'),make('div',{className:'card'},make('div',{className:'row'},make('div',{className:'line'},make('div',{},t('details.enabled'),make('small',{textContent:t(on ? 'details.enabled.on' : 'details.enabled.off')})),...(savedAt===name ? [tick(t('common.saved'))] : []),toggle(on,t('details.enabled'),wanted => turn(name,wanted)))))];
+    if (all.length) {
+        const changed=all.some(([key]) => isSet(name,key));
+        parts.push(make('h2',{textContent:t('details.settings')}),make('div',{className:'head'},make('span',{className:'note',textContent:t('details.settings.note')}),
+            make('button',{className:'quiet',disabled:!changed,title:t(changed ? 'details.reset_all.hint' : 'details.reset_all.disabled'),textContent:t('details.reset_all'),onclick:() => {
+                for (const [key] of all) drafts.delete(`${name}.${key}`);
+                save(next => { delete next.settings[name]; }).then(() => previewChanged(name));
+            }})),make('div',{className:'card'},...shown.map(([key,s]) => field(name,key,s))));
+    }
+    if (needs(name).length) parts.push(make('h2',{textContent:t('details.requires')}),make('div',{className:'card'},...needs(name).map(other => make('div',{className:'row'},make('div',{className:'line'},
+        make('div',{},make('button',{className:'quiet accent',textContent:other,onclick:() => select(other)})),make('small',{textContent:data.plugins[other].version}),
+        ...(config.plugins[other] ? [icon('check')] : [make('small',{textContent:t('dep.turned_off')}),make('button',{className:'quiet accent',textContent:t('dep.turn_on'),onclick:() => turn(other,true)})]))))));
+    if (users(name).length) parts.push(make('h2',{textContent:t('details.used_by')}),make('div',{className:'pills'},...users(name).map(other => make('button',{textContent:other,onclick:() => select(other)}))));
+    $('plugins').replaceChildren(...parts);
+}
+// Redraw what depends on the configuration. The field in use keeps the keyboard and its cursor.
+function refresh() {
+    const active=document.activeElement, id=active?.dataset?.focus, inside=['names','show','plugins'].find(part => $(part).contains(active)), text=active?.type==='text' && [active.selectionStart,active.selectionEnd];
+    names(); detail();
+    const next=id && inside && [...$(inside).querySelectorAll('[data-focus]')].find(item => item.dataset.focus===id);
+    if (next) { next.focus({preventScroll:true}); if (text) next.setSelectionRange(...text); }
+}
+function open(name) {
+    page=name;
+    for (const part of ['plugins','server','activity']) $(part).hidden=part!==name;
+    if (name!=='plugins') closePreview();
+    if (name==='server') server();
+    refresh();
+}
+
+// The live preview: the web game in a small offline scene, with and without the plugin.
 // The client folder is chosen once and stays in this page.
-let folder=null, previewed='', restarting;
-const frames=new Map();
-function closePreview() { previewed=''; clearTimeout(restarting); frames.clear(); $('frames').replaceChildren(); $('preview').hidden=true; }
+let folder=null, asking=false, previewed='', restarting;
+const frames=new Map(), automatic=() => localStorage.getItem('preview')!=='off';
+function clearFrames() { clearTimeout(restarting); frames.clear(); $('frames').replaceChildren(); }
+function closePreview() { previewed=''; clearFrames(); $('preview').hidden=page!=='plugins' || !selected; $('again').hidden=$('close').hidden=$('place').hidden=$('sides').hidden=true; $('play').hidden=false; $('folder').hidden=true; $('previewed').textContent=selected; }
 function previewPlugins(without) {
     const on=new Set(Object.keys(data.plugins).filter(name => data.plugins[name].category==='Performance' && config.plugins[name]));
     const add=name => { on.add(name); needs(name).forEach(add); };
@@ -63,13 +342,12 @@ function previewPlugins(without) {
 }
 function startFrame(side) {
     frames.get(side)?.remove();
-    const frame=make('iframe',{src:'/preview/',title:side==='with' ? 'With the plugin' : 'Without the plugin'});
-    const figure=make('figure',{},make('figcaption',{textContent:side==='with' ? `With ${previewed}` : `Without ${previewed}`}),frame);
+    const text=t(side==='with' ? 'preview.with' : 'preview.without'), figure=make('figure',{},make('figcaption',{textContent:text}),make('iframe',{src:'/preview/',title:text}));
     frames.set(side,figure);
     side==='with' ? $('frames').append(figure) : $('frames').prepend(figure);
 }
 function startFrames() {
-    frames.clear(); $('frames').replaceChildren();
+    clearFrames();
     for (const side of ['without','with']) if (['both',side].includes($('sides').value)) startFrame(side);
 }
 addEventListener('message',({source,origin,data:message}) => {
@@ -82,22 +360,28 @@ addEventListener('message',({source,origin,data:message}) => {
         }
         return;
     }
-    for (const [side,figure] of frames) {
-        const frame=figure.querySelector('iframe');
-        if (frame.contentWindow===source) source.postMessage({folder,plugins:previewPlugins(side==='without'),place:$('place').value},origin);
-    }
+    for (const [side,figure] of frames) if (figure.querySelector('iframe').contentWindow===source)
+        source.postMessage({folder,plugins:previewPlugins(side==='without'),place:$('place').value},origin);
 });
-async function openPreview(name) {
-    previewed=name;
-    const p=data.plugins[name];
-    $('previewed').textContent=`Preview of ${name}`;
-    $('place').value=p.category==='Login' ? 'login' : /indoor/i.test(name+p.description) ? 'indoors' : 'town';
-    $('preview').hidden=false;
+async function openPreview() {
+    previewed=selected;
+    const p=data.plugins[previewed];
+    $('place').value=p.category==='Login' ? 'login' : /indoor/i.test(previewed+p.description) ? 'indoors' : 'town';
+    $('play').hidden=true; $('again').hidden=$('close').hidden=$('place').hidden=$('sides').hidden=false;
     if (!folder) {
+        $('folder').hidden=false;
+        if (asking) return;
+        asking=true;
         const {chooseFolder}=await import('/preview/choose.js');
         folder=await chooseFolder($('folder'),text => { $('ask').textContent=text; });
+        asking=false;
     }
-    if (previewed===name) startFrames();
+    if (previewed) startFrames();
+}
+// Once the folder is known, the preview follows the selection by itself.
+function offerPreview() {
+    closePreview();
+    if (selected && folder && automatic()) restarting=setTimeout(openPreview,400);
 }
 // A plugin reads its settings when the game starts, so a change starts it again.
 function previewChanged(name) {
@@ -105,100 +389,13 @@ function previewChanged(name) {
     clearTimeout(restarting);
     restarting=setTimeout(() => startFrame('with'),700);
 }
-function tab(name) {
-    if (name!=='plugins') closePreview();
-    for (const section of document.querySelectorAll('section')) section.hidden=section.id!==name;
-    for (const button of document.querySelectorAll('nav button')) button.classList.toggle('on',button.dataset.tab===name);
-}
+
 function server() {
     for (const input of document.querySelectorAll('[data-path]')) { const [part,key]=input.dataset.path.split('.'); input.value=config[part][key]; }
-    visible();
+    $('error').textContent=''; visible();
 }
-const visible=() => { $('public').hidden=!config.page.address; $('files').hidden=config.page.kind!=='files'; };
-
-// The plugins' own texts. One without a translation, or whose English has changed since, stays in English.
-let language=localStorage.getItem('language') ?? '';
-const say=(key,english) => data.texts[language]?.[key] ?? english;
-function languages() {
-    const names=Object.keys(data.texts);
-    if (!localStorage.getItem('language')) language=navigator.languages.flatMap(wanted => {
-        if (wanted.startsWith('en')) return ['en'];
-        return names.filter(name => name===wanted).concat(names.filter(name => name.split('-')[0]===wanted.split('-')[0]).reverse());
-    })[0] ?? 'en';
-    if (!names.includes(language)) language='en';
-    $('language').replaceChildren(...['en',...names].map(name => {
-        const own=new Intl.DisplayNames([name],{type:'language'}).of(name);
-        return make('option',{value:name,textContent:own[0].toLocaleUpperCase(name)+own.slice(1)});
-    }));
-    $('language').value=language;
-    $('languages').hidden=!names.length;
-}
-
-const needs=name => Object.keys(data.plugins[name].dependencies ?? {}).filter(other => other in data.plugins);
-function turn(name,on) {
-    if (config.plugins[name]===on) return;
-    config.plugins[name]=on;
-    // A plugin takes the ones it needs with it, and goes with them.
-    for (const other of on ? needs(name) : Object.keys(data.plugins).filter(other => needs(other).includes(name))) turn(other,on);
-}
-const value=(name,key) => config.settings[name]?.[key] ?? data.plugins[name].settings[key].default;
-function set(name,key,next) {
-    const values=config.settings[name] ??= {};
-    if (JSON.stringify(next)===JSON.stringify(data.plugins[name].settings[key].default)) delete values[key]; else values[key]=next;
-    if (!Object.keys(values).length) delete config.settings[name];
-    changed();
-    previewChanged(name);
-}
-function names() {
-    const wanted=$('search').value.trim().toLowerCase(), groups={};
-    const matches=(name,p) => [name,p.description,say(`${name}.description`,''),...Object.entries(p.settings ?? {}).flatMap(([key,s]) => [s.label,say(`${name}.${key}.label`,'')])]
-        .join(' ').toLowerCase().includes(wanted);
-    for (const [name,p] of Object.entries(data.plugins)) if (matches(name,p)) (groups[p.category] ??= []).push(name);
-    $('count').textContent=`${Object.values(config.plugins).filter(Boolean).length} of ${Object.keys(data.plugins).length} are on`;
-    $('names').replaceChildren(...Object.keys(groups).sort().flatMap(group => [make('h2',{textContent:group}),...groups[group].sort().map(name => {
-        const box=make('input',{type:'checkbox',checked:config.plugins[name],ariaLabel:`Turn on ${name}`,onchange:() => { turn(name,box.checked); changed(); names(); detail(); }});
-        return make('div',{className:'plugin'+(name===selected ? ' on' : '')},box,make('button',{textContent:name,onclick:() => { selected=name; names(); detail(); if (previewed && previewed!==name) openPreview(name); }}));
-    })]));
-    const left=Object.entries(data.left).filter(([name]) => name.toLowerCase().includes(wanted));
-    if (left.length) $('names').append(make('details',{},make('summary',{textContent:`${left.length} not available on the web`}),...left.map(([name,why]) => make('p',{},make('b',{textContent:name}),` – ${why}`))));
-}
-function field(name,key,s) {
-    const now=value(name,key), reset=make('button',{className:'reset',type:'button',textContent:'Reset',onclick:() => { set(name,key,s.default); detail(); }});
-    const own=`${name}.${key}`, label=say(`${own}.label`,s.label ?? key), about=say(`${own}.description`,s.description ?? ''), note=make('small',{textContent:about}), extra=name in config.settings && key in config.settings[name] ? [' ',reset] : [];
-    if (s.type==='bool') {
-        const box=make('input',{type:'checkbox',checked:now,onchange:() => { set(name,key,box.checked); detail(); }});
-        return make('label',{className:'switch'},box,make('span',{},label,...extra,note));
-    }
-    let input;
-    if (s.type==='enum') {
-        input=make('select',{},...s.values.map(v => make('option',{value:v,textContent:say(`${own}.${v}.label`,s.choices?.[v]?.label ?? v)})));
-        input.value=now;
-        note.textContent=[about,say(`${own}.${now}.description`,s.choices?.[now]?.description)].filter(Boolean).join(' ');
-    } else if (s.type==='list') input=make('textarea',{rows:4,value:now.join('\n'),placeholder:s.of==='path' ? 'One file per line, inside the player’s client folder, such as data/shop/0.bmp' : 'One per line'});
-    else input=make('input',{type:s.type==='string' || s.type==='path' ? 'text' : 'number',value:now,min:s.min ?? '',max:s.max ?? '',step:s.step ?? (s.type==='float' ? 'any' : 1)});
-    const apply=() => {
-        // An empty line keeps its place: some lists mean "unchanged" by it.
-        const text=input.value.trimEnd(), lines=text ? text.split('\n').map(line => line.trim()) : [];
-        set(name,key,s.type==='list' ? (s.of==='int' ? lines.filter(Boolean).map(Number) : lines) : s.type==='int' || s.type==='float' ? input.value==='' ? s.default : Number(input.value) : input.value);
-    };
-    // Typing counts at once; the texts around the field follow when it is left.
-    input.oninput=() => { if (input.validity.valid) apply(); };
-    input.onchange=() => { apply(); detail(); };
-    return make('label',{className:'field'},label,...extra,note,input);
-}
-function detail() {
-    const p=data.plugins[selected];
-    if (!p) { $('detail').replaceChildren(make('p',{textContent:'Select a plugin to see its settings.'})); return; }
-    const shown=Object.entries(p.settings ?? {}).filter(([,s]) => Object.entries(s.when ?? {}).every(([key,values]) => [values].flat().includes(value(selected,key))));
-    $('detail').replaceChildren(make('h1',{textContent:selected}),make('p',{textContent:`Version ${p.version}${needs(selected).length ? `, needs ${needs(selected).join(', ')}` : ''}`}),
-        make('p',{textContent:say(`${selected}.description`,p.description ?? '')}),make('button',{className:'preview',textContent:'Live preview',onclick:() => openPreview(selected)}),make('p'),...shown.map(([key,s]) => field(selected,key,s)),...(shown.length ? [] : [make('p',{textContent:'This plugin has no settings.'})]));
-}
-async function load() {
-    data=await (await fetch('/api/state')).json();
-    config=data.config; saved=JSON.stringify(config);
-    $('builder').hidden=!data.source;
-    languages(); server(); names(); detail(); changed();
-}
+const written=path => document.querySelector(`[data-path="${path}"]`).value;
+const visible=() => { $('public').hidden=!written('page.address'); $('files').hidden=written('page.kind')!=='files'; };
 function log(id,lines) {
     const box=$(id), text=lines.join('\n');
     if (box.textContent===text) return;
@@ -206,36 +403,92 @@ function log(id,lines) {
     box.textContent=text;
     if (end) box.scrollTop=box.scrollHeight;
 }
+let next;
 async function jobs() {
+    clearTimeout(next);
+    const state=(text,tone) => { $('state').textContent=text; $('state').style.setProperty('--tone',`var(--${tone})`); };
     try {
-        const {game,build}=await (await fetch('/api/jobs')).json(), {page}=JSON.parse(saved);
-        const ready=game.running && game.log.some(line => line.startsWith('https://'));
-        $('dot').classList.toggle('on',ready);
-        $('status').textContent=ready ? 'Running' : game.running ? 'Starting…' : game.code ? 'Stopped by an error, see the log' : 'Stopped';
+        const {game,build,pending}=await (await fetch('/api/jobs')).json(), ready=game.running && game.log.some(line => line.startsWith('https://'));
+        state(ready ? t('run.running') : game.running ? 'Starting…' : game.code ? 'Stopped by an error, see the log' : 'Stopped',ready ? 'green' : game.running ? 'amber' : game.code ? 'red' : 'muted');
         $('start').hidden=game.running; $('stop').hidden=!game.running; $('open').hidden=!ready;
-        $('open').href=page.address || `https://127.0.0.1:${page.port}/`;
+        $('open').href=config.page.address || `https://127.0.0.1:${config.page.port}/`;
+        $('server-button').textContent=`${config.game.host}:${config.game.login}`;
+        $('restart').hidden=!pending.length;
+        $('restart').textContent=t(`top.restart.${pending.length===1 ? 'one' : 'other'}`,{count:pending.length});
+        $('restart').title=[t('top.restart.tooltip'),...pending.map(name => `•  ${name==='server' ? 'Game server and address' : name}`)].join('\n');
         $('build').disabled=build.running;
         $('built').textContent=build.running ? 'Rebuilding…' : build.code===0 ? 'The last rebuild finished.' : build.code===null ? '' : 'The last rebuild failed. The previous game still works.';
         log('gamelog',game.log); log('buildlog',build.log);
-        // A rebuild can add plugins. Unsaved changes stay on the page.
-        if (wasBuilding && !build.running && $('bar').hidden) await load();
+        // A rebuild can add plugins.
+        if (wasBuilding && !build.running) await load();
         wasBuilding=build.running;
-    } catch { $('status').textContent='The dashboard is not running'; $('dot').classList.remove('on'); }
-    setTimeout(jobs,1500);
+    } catch { state('The dashboard is not running','red'); }
+    clearTimeout(next); next=setTimeout(jobs,1500);
 }
-document.querySelector('nav').onclick=event => { if (event.target.dataset.tab) tab(event.target.dataset.tab); };
-for (const input of document.querySelectorAll('[data-path]')) input.oninput=() => {
-    const [part,key]=input.dataset.path.split('.');
-    config[part][key]=input.type==='number' ? Number(input.value) : input.value;
-    visible(); changed();
+async function load() {
+    data=await (await fetch('/api/state')).json();
+    config=data.config;
+    $('builder').hidden=!data.source;
+    if (!(selected in data.plugins)) selected='';
+    languages(); words(); refresh();
+}
+
+for (const svg of document.querySelectorAll('[data-icon]')) paint(svg,svg.dataset.icon);
+for (const input of document.querySelectorAll('[data-path]')) input.oninput=visible;
+$('save').onclick=async () => {
+    await queue;
+    const wanted=structuredClone(config);
+    for (const input of document.querySelectorAll('[data-path]')) { const [part,key]=input.dataset.path.split('.'); wanted[part][key]=input.type==='number' ? Number(input.value) : input.value; }
+    try { await post('/api/save',wanted); await load(); server(); jobs(); toast(t('common.saved')); } catch (error) { $('error').textContent=error.message; }
 };
+const closeMenu=() => { $('menu').hidden=true; $('gear').ariaExpanded=false; };
+$('gear').onclick=() => { $('menu').hidden=!$('menu').hidden; $('gear').ariaExpanded=!$('menu').hidden; };
+document.addEventListener('click',event => { if (!event.target.closest('.menu') || event.target.closest('#menu button')) closeMenu(); });
+$('server-button').onclick=$('to-server').onclick=() => open('server');
+$('to-activity').onclick=() => open('activity');
+$('export').onclick=() => {
+    const link=make('a',{download:'plugins.json',href:URL.createObjectURL(new Blob([JSON.stringify({plugins:config.plugins,settings:config.settings},null,2)+'\n'],{type:'application/json'}))});
+    link.click(); setTimeout(() => URL.revokeObjectURL(link.href),60000);
+};
+$('import').onclick=() => $('import-file').click();
+$('import-file').onchange=async () => {
+    const [file]=$('import-file').files;
+    try { const {skipped}=await post('/api/import',JSON.parse(await file.text())); drafts.clear(); await load(); offerPreview(); jobs(); toast([t('common.saved'),...skipped].join('\n')); }
+    catch (error) { toast(error instanceof SyntaxError ? 'This is not a file written by export.' : error.message,true); }
+    $('import-file').value='';
+};
+$('automatic').checked=automatic();
+$('automatic').onchange=() => { localStorage.setItem('preview',$('automatic').checked ? 'on' : 'off'); if (page==='plugins') offerPreview(); };
+$('language').onchange=() => { language=$('language').value; localStorage.setItem('language',language); words(); refresh(); jobs(); };
 $('search').oninput=names;
-$('language').onchange=() => { language=$('language').value; localStorage.setItem('language',language); names(); detail(); };
-$('undo').onclick=() => { config=JSON.parse(saved); server(); if (previewed) previewChanged(previewed); names(); detail(); changed(); };
-$('close').onclick=closePreview;
+$('play').onclick=openPreview; $('close').onclick=closePreview;
 for (const id of ['place','sides']) $(id).onchange=() => { if (folder) startFrames(); };
 $('again').onclick=() => { if (folder) startFrames(); };
-$('save').onclick=async () => { $('save').disabled=true; try { await post('/api/save',config); await load(); } catch (error) { $('error').textContent=error.message; } $('save').disabled=false; };
-for (const action of ['start','stop','build']) $(action).onclick=() => post('/api/'+action).catch(error => { $('status').textContent=error.message; });
-await load(); tab('server'); jobs();
+for (const action of ['start','stop','restart','build']) $(action).onclick=() => {
+    if (action==='restart' && !confirm('Restart the web game now? Players in the game are disconnected.')) return;
+    post('/api/'+action).then(jobs,error => toast(error.message,true));
+};
+// Up and Down move through the list, Space turns the plugin on or off, Ctrl+F searches, Esc goes back.
+addEventListener('keydown',event => {
+    if ((event.ctrlKey || event.metaKey) && event.key==='f') { event.preventDefault(); if (page!=='plugins') open('plugins'); $('search').focus(); return; }
+    if (event.key==='Escape') {
+        if (!$('menu').hidden) closeMenu();
+        else if (page!=='plugins') { open('plugins'); offerPreview(); }
+        else if ($('search').value) { $('search').value=''; names(); }
+        else document.activeElement?.blur();
+        return;
+    }
+    const at=document.activeElement, free=at===document.body || at.closest('#names .plugin button');
+    if (page!=='plugins' || !(free || at===$('search'))) return;
+    if (event.key==='ArrowDown' || event.key==='ArrowUp') {
+        const {wanted,list}=groups(), order=list.flatMap(([group,found]) => wanted || expanded.has(group) ? found.map(([name]) => name) : []), index=order.indexOf(selected);
+        if (!order.length) return;
+        event.preventDefault();
+        select(order[index<0 ? 0 : Math.min(order.length-1,Math.max(0,index+(event.key==='ArrowDown' ? 1 : -1)))]);
+        document.querySelector('.plugin.on')?.scrollIntoView({block:'nearest'});
+    } else if (event.key===' ' && free && selected) { event.preventDefault(); turn(selected,!config.plugins[selected]); }
+});
+show=localStorage.getItem('show') ?? 'all';
+if (!(show in keeps)) show='all';
+await load(); closePreview(); jobs();
 </script></body></html>

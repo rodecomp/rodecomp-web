@@ -105,8 +105,8 @@ def configure(config,options):
         page['port']=ask('Port this server listens on',default,port,options.port,quiet)
     if not page['address'] and options.port: page['port']=port(str(options.port))
 
-    available=json.loads(release.files(ROOT)[release.PLUGINS].read_text(encoding='utf-8'))['plugins']
-    chosen=config.get('plugins',{})
+    found=json.loads(release.files(ROOT)[release.PLUGINS].read_text(encoding='utf-8'))
+    available=found['plugins']
     def names(text):
         wanted=[] if text=='none' else text.replace(',',' ').split()
         if unknown:=sorted(set(wanted)-set(available)): raise ValueError(f"Not in this build: {', '.join(unknown)}")
@@ -119,7 +119,7 @@ def configure(config,options):
         print('\nPlugins')
         for name,manifest in sorted(available.items(),key=lambda item: (item[1]['category'],item[0])):
             print(f"  {manifest['category']}/{name}: {manifest['description']}")
-    on=[name for name,manifest in available.items() if chosen.get(name,manifest['category']=='Performance')]
+    on=[name for name,wanted in release.turned_on(found,config.get('plugins',{})).items() if wanted]
     wanted=ask('Plugins to turn on, or none',' '.join(on) or 'none',names,None if options.plugins is None else ' '.join(options.plugins) or 'none',quiet)
     config['plugins']={name:name in wanted for name in available}
     if options.font: config['font']=existing(options.font)

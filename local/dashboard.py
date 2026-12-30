@@ -30,6 +30,7 @@ from local import release
 HOST='127.0.0.1'
 CONFIG=ROOT/'server.json'
 PAGE=ROOT/'local/dashboard.html'
+FONTS={f'/inter-{name.lower()}.ttf':ROOT/f'upstream/rodecomp-plugins/tools/plugin-manager/crates/ro-plugins/assets/Inter-{name}.ttf' for name in ('Regular','SemiBold')}
 LIMIT=1<<20
 NO_WINDOW=getattr(subprocess,'CREATE_NO_WINDOW',0)
 
@@ -55,6 +56,7 @@ class Job:
         if self.running():
             self.process.terminate()
             self.process.wait(10)
+            self.process=None # Its exit code would read as an error.
 
     def state(self):
         return dict(running=self.running(),code=self.process.poll() if self.process else None,log=list(self.lines))
@@ -63,11 +65,12 @@ class Job:
 GAME=Job(sys.executable,'-B','-u','local/serve.py')
 BUILD=Job(sys.executable,'-B','-u','scripts/link_modes.py')
 LOCK=threading.Lock()
+started={} # The configuration the running game was started with.
 
 
 def manifests():
     path=release.files(ROOT)[release.PLUGINS]
-    return json.loads(path.read_text(encoding='utf-8')) if path.is_file() else dict(plugins={},left={})
+    return json.loads(path.read_text(encoding='utf-8')) if path.is_file() else dict(plugins={},recommended=[],left={},texts={},window={})
 
 
 def load():
@@ -102,7 +105,7 @@ def chosen(sent,available):
     for name,values in sent['settings'].items():
         declared=available.get(name,{}).get('settings',{})
         for key,value in values.items():
-            if key not in declared: continue
+            if key not in declared or declared[key].get('fixed'): continue
             try: setting(declared[key],value)
             except ValueError as error: raise ValueError(f"{name}, {declared[key].get('label',key)}: {error}.")
             if value!=declared[key]['default']: settings.setdefault(name,{})[key]=value
@@ -127,11 +130,12 @@ def checked(sent,config):
 def state():
     config,found=load(),manifests()
     game,page=config.get('game',{}),config.get('page',{})
-    return dict(source=install.SOURCE,plugins=found['plugins'],left=found['left'],texts=found.get('texts',{}),
+    return dict(source=install.SOURCE,plugins=found['plugins'],recommended=found.get('recommended',[]),left=found['left'],
+        texts=found.get('texts',{}),window=found.get('window',{}),
         config=dict(game={'host':HOST,'login':6900,'character':6121,'map':5121,**game},
             page=dict(address=page.get('address',''),port=page.get('port',8443),certificate=page.get('certificate',''),key=page.get('key',''),
                       kind='proxy' if page.get('proxy') else 'files' if page.get('certificate') or not page.get('address') else 'none'),
-            plugins={name:config.get('plugins',{}).get(name,manifest['category']=='Performance') for name,manifest in found['plugins'].items()},
+            plugins=release.turned_on(found,config.get('plugins',{})),
             settings=config.get('settings',{})))
 
 
@@ -140,10 +144,47 @@ def save(sent):
     temporary=CONFIG.with_suffix('.new')
     temporary.write_text(text,encoding='utf-8')
     temporary.replace(CONFIG)
-    # The game reads its configuration when it starts.
-    if GAME.running():
-        GAME.stop()
-        GAME.start()
+
+
+def start(_=None):
+    if GAME.running(): return
+    global started
+    started=state()['config']
+    GAME.start()
+
+
+def restart(_):
+    GAME.stop()
+    start()
+
+
+def pending():
+    """What changed since the game started, which it reads only then: plugin names, and 'server'."""
+    if not GAME.running(): return []
+    now=state()['config']
+    changed=[name for name,on in now['plugins'].items() if on!=started['plugins'].get(name) or on and now['settings'].get(name)!=started['settings'].get(name)]
+    return changed+['server']*any(now[part]!=started[part] for part in ('game','page'))
+
+
+def merge(sent,config,plugins):
+    """Apply an exported file to the configuration. Returns a line for each thing this game does not have."""
+    if not isinstance(sent,dict) or not all(isinstance(sent.get(part),dict) for part in ('plugins','settings')) or not all(isinstance(values,dict) for values in sent['settings'].values()):
+        raise ValueError('This is not a file written by export.')
+    skipped=[f'Skipped {name}: not in this game' for name in sorted({*sent['plugins'],*sent['settings']}-set(plugins))]
+    config['plugins'].update({name:value for name,value in sent['plugins'].items() if name in plugins})
+    for name,values in sent['settings'].items():
+        if name in plugins: skipped+=[f'Skipped {name}, {key}: there is no such setting' for key in sorted(set(values)-set(plugins[name].get('settings',{})))]
+    # A listed plugin gets exactly the file's settings.
+    for name in sent['plugins']: config['settings'].pop(name,None)
+    config['settings'].update({name:values for name,values in sent['settings'].items() if name in plugins})
+    return skipped
+
+
+def imported(sent):
+    now=state()
+    skipped=merge(sent,now['config'],now['plugins'])
+    save(now['config'])
+    return dict(skipped=skipped)
 
 
 def find(name,plugins):
@@ -182,21 +223,11 @@ def command(options):
         print(f'Written to {options.file}')
         return
     if options.command=='import':
-        sent=json.loads(options.file.read_text(encoding='utf-8'))
-        if not isinstance(sent,dict) or not all(isinstance(sent.get(part),dict) for part in ('plugins','settings')) or not all(isinstance(values,dict) for values in sent['settings'].values()):
-            raise ValueError(f'{options.file} is not a file written by export.')
-        done+=[f'Skipped {name}: not in this game' for name in sorted({*sent['plugins'],*sent['settings']}-set(plugins))]
-        on.update({name:value for name,value in sent['plugins'].items() if name in plugins})
-        for name,values in sent['settings'].items():
-            if name not in plugins: continue
-            done+=[f'Skipped {name}, {key}: there is no such setting' for key in sorted(set(values)-set(plugins[name].get('settings',{})))]
-        # A listed plugin gets exactly the file's settings.
-        for name in sent['plugins']: settings.pop(name,None)
-        settings.update({name:values for name,values in sent['settings'].items() if name in plugins})
+        done+=merge(json.loads(options.file.read_text(encoding='utf-8')),config,plugins)
     else:
         name=find(options.name,plugins)
         manifest=plugins[name]
-        declared=manifest.get('settings',{})
+        declared={key:declaration for key,declaration in manifest.get('settings',{}).items() if not declaration.get('fixed')}
         if options.command=='info':
             print(f"{name} {manifest['version']}, {'on' if on[name] else 'off'}\n{manifest.get('description','')}")
             for title,names in (('Needs',related(name,plugins)),('Needed by',related(name,plugins,True)),('Does not work with',manifest.get('conflicts',[]))):
@@ -231,7 +262,7 @@ def build(_):
     BUILD.start()
 
 
-ACTIONS={'/api/save':save,'/api/start':lambda _: GAME.start(),'/api/stop':lambda _: GAME.stop(),'/api/build':build}
+ACTIONS={'/api/save':save,'/api/import':imported,'/api/start':start,'/api/restart':restart,'/api/stop':lambda _: GAME.stop(),'/api/build':build}
 
 
 def preview(name):
@@ -248,7 +279,7 @@ def preview(name):
     return (files[name].read_bytes(),release.PAGES['/'+name][1]) if '/'+name in release.PAGES else None
 
 
-OWN="default-src 'none'; connect-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; frame-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+OWN="default-src 'none'; connect-src 'self'; font-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; frame-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
 PLAYED="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' blob: data:; media-src blob:; frame-ancestors 'self'; base-uri 'none'; form-action 'none'"
 
 
@@ -270,8 +301,9 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if not self.allowed(): return self.answer(403,{})
         if self.path=='/': return self.answer(200,PAGE.read_bytes(),'text/html; charset=utf-8')
+        if self.path in FONTS and FONTS[self.path].is_file(): return self.answer(200,FONTS[self.path].read_bytes(),'font/ttf')
         if self.path=='/api/state': return self.answer(200,state())
-        if self.path=='/api/jobs': return self.answer(200,dict(game=GAME.state(),build=BUILD.state()))
+        if self.path=='/api/jobs': return self.answer(200,dict(game=GAME.state(),build=BUILD.state(),pending=pending()))
         # The client asks for its font at this address.
         name='font' if self.path=='/font' else self.path.removeprefix('/preview/') if self.path.startswith('/preview/') else None
         try: found=None if name is None else preview(name)
