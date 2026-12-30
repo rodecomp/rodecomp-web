@@ -171,11 +171,11 @@ Settings that name files now work, and CashShop is linked with them: 95 plugins.
 
 ## Dashboard: desktop game and live previews (2026-12-30)
 
-The desktop page was tried in Chromium 153 on a throwaway client with the original exe. `ro-plugins` installed 165 plugins, changed settings, a list and a switch, updated and restored. A setting survived the update, and the restored exe was identical to the original. The desktop preview's client started for `Zoom` with an unsaved distance of 700, and saving closed it; its picture was not reviewed. The game itself was not started, and a folder that needs administrator rights was not tried.
+The desktop page was tried in Chromium 153 on a throwaway client with the original exe. `ro-plugins` installed 165 plugins, changed settings, a list and a switch, updated and restored. A setting survived the update, and the restored exe was identical to the original. The desktop preview showed `Zoom` at an unsaved distance of 700, and saving closed it. The game itself was not started, and a folder that needs administrator rights was not tried.
 
 The web preview ran in Chromium 153 and Firefox 155 in the town, indoors and at the login screen, without a request outside the dashboard. Reviewed pictures:
 
-- **Zoom, Firefox:** after wheel turns, the side with the plugin showed much more of the town.
+- **Zoom, Chromium:** after wheel turns, the side with the plugin showed much more of the town.
 - **Input, Chromium:** after a click and a typed chat line, the character had moved and showed the line on both sides.
 - **NameColors, Firefox:** the companion's chat bubble was green instead of white. The name under a character was not checked.
 - **Indoors, Firefox:** the room, both characters, the guide and two monsters were drawn.
