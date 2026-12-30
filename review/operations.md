@@ -85,16 +85,20 @@ FastItemTable 1.1.0 also hashes long strings whole while the item table loads. L
 
 The step is shorter in both browsers. The whole startup varied too much to show a gain: its median fell in Chromium and rose in Firefox. In a separate Node program that ran the same table with the plugin's code on and off, the 575,056 calls that pass item data to the game were identical.
 
-The same startup was then timed with FastItemTable 1.1.0 off and on in turn, five times each. The security checks below started before the last runs ended, so the machine was not idle throughout. Medians, with the range in brackets; the whole startup leaves out the wait for the folder:
+The same startup was then timed with FastItemTable 1.1.0 off and on in turn, seven times each. Medians, with the range in brackets; the whole startup leaves out the wait for the folder:
 
 | Browser | Step | Off | On |
 |---|---|---|---|
-| Firefox 155 | Pass the items to the game | 1.93 s (1.46-2.56) | 0.73 s (0.63-0.84) |
-| Firefox 155 | Whole startup | 7.56 s (6.27-8.37) | 5.77 s (5.39-6.59) |
-| Chromium 153 | Pass the items to the game | 1.21 s (1.11-1.77) | 0.54 s (0.48-0.83) |
-| Chromium 153 | Whole startup | 5.37 s (5.05-6.38) | 4.90 s (4.30-6.66) |
+| Firefox 155 | Pass the items to the game | 2.59 s (1.98-3.18) | 0.89 s (0.77-1.16) |
+| Firefox 155 | Whole startup | 9.25 s (7.82-11.44) | 7.69 s (6.54-8.26) |
+| Chromium 153 | Pass the items to the game | 1.82 s (1.14-2.26) | 0.66 s (0.48-0.86) |
+| Chromium 153 | Whole startup | 7.58 s (5.22-9.25) | 5.69 s (4.29-7.85) |
 
-The step is shorter in both browsers. The ranges of the whole startup overlap.
+The step was shorter in every run with the plugin than in any run without it. The whole startup has a lower median in both browsers, but its ranges overlap. An earlier series of five runs each, partly on a busy machine, showed the same.
+
+A version that also stored the description lines with fewer copies was timed in the same series. The step took 1.05 s in Firefox and 0.63 s in Chromium, so it showed no clear gain over 1.1.0 and was dropped.
+
+With 1.1.0 on, the largest cost left in the startup is reading the 23 MB item file itself: 1.33 s in Firefox and 0.84 s in Chromium, as medians of the same seven runs. No other file took more than 0.4 s.
 
 ## Security review (2026-12-30)
 
