@@ -23,7 +23,7 @@ sys.path.insert(0,str(ROOT))
 from local import release
 PACKAGES=('websockets==13.1','cryptography==50.0.2')
 # The server's own files. local/release.py lists the ones players load.
-FILES=('install.py','local/dashboard.py','local/dashboard.html','local/serve.py','local/release.py','gateway/stream.py','platform/granny/LICENSE.txt',
+FILES=('install.py','local/dashboard.py','local/dashboard.html','local/serve.py','local/data.py','local/release.py','gateway/stream.py','platform/granny/LICENSE.txt',
        # The desktop plugin manager's font, for the dashboard.
        *(f'upstream/rodecomp-plugins/tools/plugin-manager/crates/ro-plugins/assets/Inter-{name}' for name in ('Regular.ttf','SemiBold.ttf','LICENSE.txt')))
 
@@ -69,6 +69,15 @@ def existing(text):
     return str(path)
 
 
+def client(text):
+    """A game client folder, or '' for none."""
+    if text in ('','none'): return ''
+    path=Path(text).expanduser().resolve()
+    if not path.is_dir() or not any(file.name.lower()=='data.ini' for file in path.iterdir()):
+        raise ValueError(f'{path} is not a game client folder: it has no DATA.INI.')
+    return str(path)
+
+
 def build():
     subprocess.run([sys.executable,'-m','pip','install','-r','adapters/parser-requirements.txt','fonttools==4.67.0'],cwd=ROOT,check=True)
     for script in ('checkout','fixtures','viewer','link_modes'):
@@ -105,6 +114,11 @@ def configure(config,options):
         page['port']=ask('Port this server listens on',default,port,options.port,quiet)
     if not page['address'] and options.port: page['port']=port(str(options.port))
 
+    print('\nGame data. Players can always use their own game folder. With a client folder here, players without\n'
+          'one download the files they need from this server. "none" turns that off.')
+    data=config.setdefault('data',{})
+    data['folder']=ask('Game client folder for players',data.get('folder') or 'none',client,options.data,quiet)
+
     found=json.loads(release.files(ROOT)[release.PLUGINS].read_text(encoding='utf-8'))
     available=found['plugins']
     def names(text):
@@ -140,6 +154,7 @@ def main():
     kind.add_argument('--certificate',help='PEM file with the certificate chain; needs --key')
     parser.add_argument('--key',help='PEM file with the private key')
     parser.add_argument('--plugins',nargs='*',metavar='NAME',help='plugins to turn on; the others are turned off')
+    parser.add_argument('--data',metavar='FOLDER',help='game client folder that players without one download from, or none')
     parser.add_argument('--font',help='TrueType font with Korean characters, sent to every player')
     parser.add_argument('--build',action='store_true',help='compile the game and plugins first')
     parser.add_argument('--rollback',action='store_true',help='return to the version before the current one, and change nothing else')

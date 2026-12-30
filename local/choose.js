@@ -13,7 +13,6 @@ function wanted(path) {
 export function chooseFolder(panel,show) {
     const field=panel.querySelector('input');
     panel.hidden=false;
-    show('Select the game client folder. The browser may call this an upload, but the files stay on this computer.');
     return new Promise(resolve => {
         panel.querySelector('button').onclick=() => field.click();
         field.onchange=() => {

@@ -63,6 +63,7 @@ pre {background:var(--field);border-radius:8px;padding:12px;height:300px;overflo
 <section id="server" hidden><h1>Game server and address</h1><p>Where the game connects, and the address players open.</p><p class="error" id="error" role="alert"></p>
 <div class="card fields"><label>Game server address<small>A name or IP address, such as ro.example.com</small><input data-path="game.host"></label>
 <div class="ports"><label>Login port<input type="number" min="1" max="65535" data-path="game.login"></label><label>Character port<input type="number" min="1" max="65535" data-path="game.character"></label><label>Map port<input type="number" min="1" max="65535" data-path="game.map"></label></div></div><br>
+<div class="card fields"><label>Game data folder<small>A game client folder on this computer, with DATA.INI. Players without the game then download the files they need from it and keep them in their browser. Leave empty to require their own game folder.</small><input data-path="data.folder"></label></div><br>
 <div class="card fields"><label>Address players open<small>Such as play.example.com. Leave empty to play on this computer only.</small><input data-path="page.address"></label>
 <label>Port the page is served on<input type="number" min="1" max="65535" data-path="page.port"></label>
 <div id="public"><label>HTTPS certificate<select data-path="page.kind"><option value="files">Use my certificate files</option><option value="proxy">Another web server provides HTTPS</option><option value="none">Make one that browsers warn about</option></select></label>
@@ -409,7 +410,9 @@ async function jobs() {
     const state=(text,tone) => { $('state').textContent=text; $('state').style.setProperty('--tone',`var(--${tone})`); };
     try {
         const {game,build,pending}=await (await fetch('/api/jobs')).json(), ready=game.running && game.log.some(line => line.startsWith('https://'));
-        state(ready ? t('run.running') : game.running ? 'Starting…' : game.code ? 'Stopped by an error, see the log' : 'Stopped',ready ? 'green' : game.running ? 'amber' : game.code ? 'red' : 'muted');
+        const reason=game.code ? game.log.findLast(line => line.startsWith('Cannot start: '))?.slice(14) : '';
+        $('state').title=reason ?? '';
+        state(ready ? t('run.running') : game.running ? 'Starting…' : reason ? 'Cannot start: '+reason.split(',')[0] : game.code ? 'Stopped by an error, see the log' : 'Stopped',ready ? 'green' : game.running ? 'amber' : game.code ? 'red' : 'muted');
         $('start').hidden=game.running; $('stop').hidden=!game.running; $('open').hidden=!ready;
         $('open').href=config.page.address || `https://127.0.0.1:${config.page.port}/`;
         $('server-button').textContent=`${config.game.host}:${config.game.login}`;

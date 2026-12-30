@@ -123,6 +123,7 @@ def checked(sent,config):
     config['page']={'address':address,'listen':'0.0.0.0' if address and kind!='proxy' else HOST,'port':install.port(str(page['port'])),
                     'proxy':bool(address) and kind=='proxy',**{name:install.existing(page[name].strip()) if files else '' for name in ('certificate','key')}}
 
+    config['data']={'folder':install.client(sent['data']['folder'].strip())}
     config['plugins'],config['settings']=chosen(sent,manifests()['plugins'])
     return config
 
@@ -135,6 +136,7 @@ def state():
         config=dict(game={'host':HOST,'login':6900,'character':6121,'map':5121,**game},
             page=dict(address=page.get('address',''),port=page.get('port',8443),certificate=page.get('certificate',''),key=page.get('key',''),
                       kind='proxy' if page.get('proxy') else 'files' if page.get('certificate') or not page.get('address') else 'none'),
+            data=dict(folder=config.get('data',{}).get('folder','')),
             plugins=release.turned_on(found,config.get('plugins',{})),
             settings=config.get('settings',{})))
 
@@ -163,7 +165,7 @@ def pending():
     if not GAME.running(): return []
     now=state()['config']
     changed=[name for name,on in now['plugins'].items() if on!=started['plugins'].get(name) or on and now['settings'].get(name)!=started['settings'].get(name)]
-    return changed+['server']*any(now[part]!=started[part] for part in ('game','page'))
+    return changed+['server']*any(now[part]!=started[part] for part in ('game','page','data'))
 
 
 def merge(sent,config,plugins):
@@ -270,7 +272,7 @@ def preview(name):
     files=release.files(ROOT)
     if name=='':
         text=files[release.INDEX].read_text(encoding='utf-8')
-        for key,value in dict(base='/preview/',preview='yes',content='',choose='',ports='{}',plugins='{}').items(): text=text.replace('{{'+key+'}}',value)
+        for key,value in dict(base='/preview/',preview='yes',content='',choose='',stream='',ports='{}',plugins='{}').items(): text=text.replace('{{'+key+'}}',value)
         return text.encode(),'text/html; charset=utf-8'
     if name=='font':
         from local import serve # Only the game's server needs its packages.

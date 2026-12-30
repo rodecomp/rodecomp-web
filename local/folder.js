@@ -1,5 +1,6 @@
-// Reads a client folder the player selected, without sending it anywhere. The same rules as
-// Content in local/serve.py: later archives win, and the desktop plugins' file choices apply.
+// Reads a client folder: one the player selected, without sending it anywhere, or the server's through
+// local/remote.js. The same rules as local/content.py: later archives win, and the desktop plugins'
+// file choices apply.
 import createArchive from './archive.mjs';
 
 export const FOLDERS=['system','systemen','ai','data','bgm'];
@@ -25,12 +26,12 @@ function settings(text) {
     return result;
 }
 
-// files: [path inside the folder, File]. replaced: local/replaced.json.
+// files: [path inside the folder, File or {size,read(start,end)}]. replaced: local/replaced.json.
 export async function openFolder(files,replaced) {
     const module=await createArchive(), reader=new FileReaderSync();
     const all=new Map(files.map(([path,file]) => [path.toLowerCase(),file]));
     const archive=new Map(), loose=new Map();
-    const bytes=(file,start=0,end=file.size) => new Uint8Array(reader.readAsArrayBuffer(file.slice(start,end)));
+    const bytes=(file,start=0,end=file.size) => file.read ? file.read(start,end) : new Uint8Array(reader.readAsArrayBuffer(file.slice(start,end)));
     const text=path => all.has(path) ? utf8.decode(bytes(all.get(path))) : null;
 
     // Copies the inputs in, runs one call and returns its output, or null when it failed.
@@ -103,20 +104,30 @@ export async function openFolder(files,replaced) {
         for (const path of replaced[setting]) { archive.delete(path); loose.set(path,source); }
     }
 
-    function read(root,path) {
-        if (root==='loose') return bytes(loose.get(path));
-        const {pack:{file,id,table,records},at,end,decoded}=archive.get(path);
-        if (!decoded) return new Uint8Array();
-        const stored=records.getUint32(end+1,true), aligned=records.getUint32(end+5,true), flags=table[end+13];
+    // The [file,start,end] an entry's data is stored in.
+    function stored({pack:{file,table,records},end}) {
         const offset=46+Number(records.getBigUint64(end+14,true));
         // Only encrypted entries need their padding.
-        const data=bytes(file,offset,offset+(flags&~1 ? aligned : stored));
+        return [file,offset,offset+records.getUint32(end+(table[end+13]&~1 ? 5 : 1),true)];
+    }
+    // The same for a path, or null. The client also looks in the archives first.
+    function place(path) {
+        if (archive.has(path)) return stored(archive.get(path));
+        const file=loose.get(path);
+        return file ? [file,0,file.size] : null;
+    }
+
+    function read(root,path) {
+        if (root==='loose') return bytes(loose.get(path));
+        const entry=archive.get(path), {pack:{id,table,records},at,end,decoded}=entry;
+        if (!decoded) return new Uint8Array();
+        const data=bytes(...stored(entry)), flags=table[end+13];
         const name=table.slice(at,end).map(byte => byte>=65 && byte<=90 ? byte+32 : byte);
         const result=call(path,decoded,[data,name],(input,key,output) =>
-            module._pak_extract(id,input,data.length,stored,flags,key,name.length,output,decoded));
+            module._pak_extract(id,input,data.length,records.getUint32(end+1,true),flags,key,name.length,output,decoded));
         if (!result) throw new Error(`${path}: damaged entry`);
         return result;
     }
-    return {read,index:{archive:Array.from(archive,([path,entry]) => [path,entry.decoded]),
+    return {read,place,find:path => read(archive.has(path) ? 'archive' : 'loose',path),index:{archive:Array.from(archive,([path,entry]) => [path,entry.decoded]),
         loose:Array.from(loose,([path,file]) => [path,file.size])}};
 }

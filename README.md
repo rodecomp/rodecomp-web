@@ -77,7 +77,14 @@ rAthena sees every web player at one address, the one of this web game. Its prot
 - **`login_conf.txt`:** `ipban_dynamic_pass_failure_ban: no`. This also turns the ban off for desktop players, and the web game does not limit wrong passwords.
 - **Server passwords:** change the default account that the login, character and map servers use between themselves, because web visitors can reach those ports.
 
-The page asks each player for their own client folder, the one with `DATA.INI`, and reads it in the browser; nothing is uploaded, although the browser may ask to confirm an upload. The folder must be selected again each time the page loads. It reads GRF 3 archives, including encrypted entries, and follows the folder's `ReadDataFolderFirst` and `CustomPaths` desktop plugin settings.
+The first page offers two ways to play:
+
+- **Play now:** the game downloads the files it needs from your server while it runs and keeps them in the player's browser, so the next visit downloads only what is new or changed. The page shows how much is saved and can delete it. This needs a client folder on the server: enter it as **Game data folder** in the dashboard, or run the installer with `--data <client folder>`. Without one, only the second way is offered. Anyone who can open the page can download the archives, `System`, `SystemEN`, `AI`, `data` and `BGM` of that folder, so check that you may share them.
+- **Use my game folder:** the player selects their own client folder, the one with `DATA.INI`, and the browser reads it. Nothing is uploaded, although the browser may ask to confirm an upload. The folder must be selected again each time the page loads.
+
+Files are saved per browser and page address. A private window, a second tab, or a browser without room still plays, but downloads again. After you replace files in the folder, players get them the next time they open the page; a running game may ask to be reloaded. Do not change an archive in place while people play.
+
+Both ways read GRF 3 archives, including encrypted entries, and follow the folder's `ReadDataFolderFirst` and `CustomPaths` desktop plugin settings.
 
 Text needs a TrueType font with Korean characters, which every player downloads. The server finds Malgun Gothic on Windows and the `fonts-nanum` package on Debian or Ubuntu. Check that the font's licence allows this before opening the page to others, or choose another with `--font`.
 

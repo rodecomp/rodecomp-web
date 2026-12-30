@@ -56,6 +56,7 @@ async def drive(address,pin,seconds,account,password,enter,play,gpu=False,cut=No
         if folder:
             await page.locator('#folder').wait_for()
             await page.set_input_files('#folder input',folder)
+        elif await page.locator('#start').is_visible(): await page.click('#start')
         for _ in range(seconds):
             await asyncio.sleep(1)
             state=await page.evaluate('({...client,measure:null,events:client.events.slice(-12)})')

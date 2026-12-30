@@ -1,12 +1,22 @@
 import {createAudio,connectSound} from './media.js';
 import {storageKey} from './window-settings.js';
-import {chooseFolder} from './choose.js';
+import {choose,progress,end,megabytes} from './landing.js';
 
 // The hidden field holds the keyboard focus, so input methods can compose text.
 const canvas=document.querySelector('canvas'), editor=document.querySelector('textarea'), status=document.querySelector('output');
 const worker=new Worker(new URL('client.js',import.meta.url));
 const state=window.client={events:[],frames:0,files:0,fades:0,stats:[],measure:() => worker.postMessage({kind:'stats'}),phase:'boot',error:null};
-const show=text => { status.textContent=text; };
+const landing=document.querySelector('#landing'), game=document.querySelector('#game');
+const previewing=!!document.body.dataset.preview;
+let downloading=false, notSaving=false;
+// Before the game starts, the landing page shows what happens; a preview has only the line below the game.
+const show=(text,done,total) => { if (previewing || state.started) status.textContent=text; else progress(text,done,total); };
+const running=() => show(notSaving ? 'The game files are not being saved: another tab uses them, the browser has no room left, or this window does not allow it.' : '');
+function close(title,text) {
+    if (previewing) return show(text || title);
+    game.hidden=true; landing.hidden=false;
+    end(title,text);
+}
 const ended=channel => worker.postMessage({kind:'soundEnded',channel});
 const audio=createAudio(() => {},{ended}), sounds=connectSound(audio,ended);
 
@@ -16,10 +26,18 @@ const input=message => {
     if (document.body.dataset.preview) parent.postMessage({input:message},location.origin);
 };
 
-worker.onerror=event => { state.error=event.message; show(event.message); };
+worker.onerror=event => { state.error=event.message; close('The game stopped',event.message); };
 worker.onmessage=({data:m}) => {
-    if (m.kind==='frame') { ++state.frames; return; }
-    if (m.kind==='file') { ++state.files; state.lastFile=m.path; if (!state.started) show(`Loading ${m.path}`); return; }
+    if (m.kind==='frame') { ++state.frames; if (downloading) { downloading=false; running(); } return; }
+    if (m.kind==='file') { ++state.files; state.lastFile=m.path; if (!state.started) show('Starting the game…'); return; }
+    if (m.kind==='download') {
+        if (m.full) { state.full=notSaving=true; return; }
+        state.downloaded=(state.downloaded ?? 0)+(m.bytes ?? 0);
+        if (m.total) { state.prepared=m.done; show('Downloading the game files…',m.done,m.total); }
+        else if (m.bytes) { downloading=state.started; show(`Downloading ${megabytes(m.bytes)}…`); }
+        return;
+    }
+    if (m.kind==='saving') { state.saving=m.saving; notSaving=!m.saving; return; }
     if (m.kind==='sound') return sounds.receive(m.message);
     if (m.kind==='windowState') { if (!document.body.dataset.preview) localStorage.setItem(storageKey,m.raw); return; }
     if (m.kind==='fade') { ++state.fades; canvas.animate([{filter:'brightness(1)'},{filter:'brightness(0)'}],{duration:255}); return; }
@@ -35,12 +53,16 @@ worker.onmessage=({data:m}) => {
     state.events.push(m);
     if (m.kind==='phase') state.phase=m.phase;
     // The game draws its own cursor.
-    if (m.kind==='started') { state.started=true; canvas.classList.add('playing'); show('Running'); }
+    if (m.kind==='started') {
+        state.started=true; landing.hidden=true; game.hidden=false;
+        canvas.classList.add('playing'); running();
+        editor.focus({preventScroll:true});
+    }
     if (m.kind==='stopped' || m.kind==='error') canvas.classList.remove('playing');
     if (m.kind==='log') console.log(m.text);
     if (m.kind==='notice') show(`Client notice: ${m.reason}`);
-    if (m.kind==='stopped') show('Client closed');
-    if (m.kind==='error') { state.error=m.message; show(m.message); console.error(m.message); }
+    if (m.kind==='stopped') close('Thanks for playing','');
+    if (m.kind==='error') { state.error=m.message; close('The game stopped',m.message); console.error(m.message); }
 };
 
 // Windows virtual keys by hardware position.
@@ -118,9 +140,10 @@ const preview=document.body.dataset.preview ? await new Promise(resolve => {
     parent.postMessage('ready',location.origin);
 }) : null;
 document.body.classList.toggle('preview',!!preview);
-const folder=preview ? preview.folder : document.body.dataset.choose ? await chooseFolder(document.querySelector('#folder'),show) : null;
-show('Starting…');
-worker.postMessage({kind:'start',canvas:offscreen,content:document.body.dataset.content,folder,
+if (preview) { landing.hidden=true; game.hidden=false; }
+const {folder=null,stream=false}=preview ?? (document.body.dataset.choose ? await choose(!!document.body.dataset.stream) : {});
+show('Starting the game…');
+worker.postMessage({kind:'start',canvas:offscreen,content:document.body.dataset.content,folder,stream,
     ports:JSON.parse(document.body.dataset.ports),
     plugins:preview ? preview.plugins : Object.fromEntries(Object.entries(plugins).filter(([,{on}]) => on).map(([name,{settings}]) => [name,settings])),
     scene:preview?.place,

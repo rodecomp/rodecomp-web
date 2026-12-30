@@ -191,6 +191,23 @@ The page now follows the window of `ro-plugins`, and its recommended plugins are
 - **Every plugin previewed:** each of the 95 was previewed alone with its first settings, in both browsers. All were loaded, entered the scene or the login screen and were still drawing 2.5 seconds later, without a page error. This does not show that their effects are right. In the Chromium pictures most looked the same with and without the plugin; `FreeIndoorCamera` clearly differed.
 - **Windows client capture:** `tests/client/native.py` logged in to the test server, reached the map and took its picture, and no sound was measured from the client. Its last check failed, because the picture must be 768 pixels high and this desktop is 576.
 
+## Landing page and streamed game files (2026-12-30)
+
+The first page offers the server's files or the player's own folder. The server sends byte ranges of its client folder, and the page decodes the archives itself. The browser keeps the ranges in its private file storage, under a tag that changes with the file's size or time.
+
+Checked in Chromium 153 and Firefox 155 against the test server, with server and browser on one computer, so the times say nothing about a real connection:
+
+| Visit | Requests before the login screen | Data |
+|---|---:|---:|
+| First | 26 | 20.8 MB |
+| Second, in a restarted browser | 0 | 0 MB |
+| After one 23 MB script changed | 6 | 2.2 MB |
+| Second tab while the first plays | 26 | 20.8 MB, not saved |
+
+- **Data:** sizes are as sent, with text compressed. Entering `pay_fild01` for the first time took 5.7 MB more in 36 to 43 requests, and at most one request on the second visit. After it, 67 MB were saved.
+- **Also checked:** deleting the saved files in both browsers, and a full storage in Chromium, where the game started without saving.
+- **Not checked:** a slow or interrupted connection, many players at once, other maps, and files replaced while a game runs.
+
 ## Plugins in their own files (trial, 2026-12-30)
 
 A trial build loaded FastItemTable (2 KB) and UiDrawCache (16 KB) from their own `.wasm` files and reached the login screen in Chromium in three of three runs. Plugins are still linked into the published client. Separate files need the whole game compiled as movable code, a slot on nearly every game function (14,919 in the trial) and those names visible to the files. The page must also wait for each file while plugins start; without that wait, the game crashed when both files were on.

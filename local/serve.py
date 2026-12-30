@@ -4,12 +4,14 @@
 
 server.json, written by install.py, names the game server, the page's address and the plugins that
 are on. Without it the page is https://127.0.0.1:8443 and the game server runs on this machine.
-Players select their own client folder in the page; its files are never sent here. --content is for
-tests on this machine: the server then reads the folder in place.
+Players select their own client folder in the page; its files are never sent here. When server.json
+names a client folder in data.folder, players without one get its files from this server instead.
+--content is for tests on this machine: the server then reads the folder in place.
 """
 import argparse
 import asyncio
 import base64
+import errno
 from contextlib import asynccontextmanager
 from copy import deepcopy
 from datetime import datetime, timedelta, timezone
@@ -47,7 +49,7 @@ CONFIG=ROOT/'server.json'
 # plugins says which are on, settings holds their changed settings: {"Zoom":{"Factor":2}}.
 DEFAULT={'game':{'host':HOST,'login':6900,'character':6121,'map':5121},
          'page':{'address':'','listen':HOST,'port':8443,'proxy':False,'certificate':'','key':''},
-         'plugins':{},'settings':{},'font':''}
+         'data':{'folder':''},'plugins':{},'settings':{},'font':''}
 SESSION=12*3600
 PLAYERS=1000
 # A slow connection needs this long to download the client.
@@ -180,7 +182,10 @@ async def serve(folder,font,port=0,config=None):
     address=page['address']
     pages=Files(font)
     ready={} # The first page of the current version.
-    files=None
+    files=data=None
+    if config['data']['folder'] and not folder:
+        from local.data import Changed, Data
+        data=await asyncio.to_thread(Data,Path(config['data']['folder']))
     if folder:
         from local.content import Content, content_server
         files=content_server(Content(folder),lambda:address)
@@ -212,7 +217,7 @@ async def serve(folder,font,port=0,config=None):
             changed=config['settings'].get(name,{})
             return {'on':on[name],
                     'settings':{key:changed.get(key,setting['default']) for key,setting in manifest.get('settings',{}).items()}}
-        values={'base':pages.base(),'preview':'','content':f'http://{HOST}:{files.server_port}' if files else '','choose':'' if files else 'yes',
+        values={'base':pages.base(),'preview':'','content':f'http://{HOST}:{files.server_port}' if files else '','choose':'' if files else 'yes','stream':'yes' if data else '',
                 'ports':json.dumps({str(game[phase]):phase for phase in ('character','map')}),
                 'plugins':json.dumps({name:plugin(name,manifest) for name,manifest in found['plugins'].items()})}
         text=pages.text(release.INDEX)
@@ -233,6 +238,16 @@ async def serve(folder,font,port=0,config=None):
                 body,cookie=await route(ws,request,path[7:])
                 extra+=cookie
             except (ValueError,RuntimeError): status,body=403,b''
+        elif data and path.startswith('/data/'):
+            # Only the game itself may ask, not another website.
+            if request.headers.get('Sec-Fetch-Site')!='same-origin': status,body=403,b''
+            else:
+                try:
+                    body,packed=(await asyncio.to_thread(data.listing),True) if path=='/data/index' else await asyncio.to_thread(data.answer,path[6:])
+                    mime='application/octet-stream'
+                    if packed: extra.append(('Content-Encoding','gzip'))
+                except Changed: status,body=409,b''
+                except (ValueError,OSError): status,body=404,b''
         elif path=='/':
             await asyncio.to_thread(pages.update)
             body,mime=index(),'text/html; charset=utf-8'
@@ -297,3 +312,6 @@ if __name__=='__main__':
     try:
         with asyncio.Runner(loop_factory=new_loop) as runner: runner.run(main())
     except KeyboardInterrupt: pass
+    except OSError as error:
+        if error.errno not in (errno.EADDRINUSE,errno.EACCES): raise
+        raise SystemExit('Cannot start: the port is already in use, perhaps by another copy of the game, or not allowed. Close the other copy or choose another port.')

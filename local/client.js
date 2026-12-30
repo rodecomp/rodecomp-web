@@ -16,11 +16,12 @@ graphics.createTexture=function() { ++textures; return createTexture.call(this);
 graphics.deleteTexture=function(texture) { if (texture) --textures; deleteTexture.call(this,texture); };
 
 // canvas: the page's own, drawn from here.
-// folder: the files the player selected, or null to read them from the content server.
+// folder: the files the player selected, or null. stream: read the server's files, and keep them for
+// the next visit. With neither, the files come from a test's content server.
 // ports: the phase behind each port the game server names, such as {6121:'character',5121:'map'}.
 // plugins: the plugins that are on, each with all its settings, such as {ActorLookup:{Verify:false}}.
 // scene: for a preview, one of the places in scene.js. No server is contacted.
-async function start({canvas,content,folder,windowState,plugins,ports,scene}) {
+async function start({canvas,content,folder,stream:streamed,windowState,plugins,ports,scene}) {
     enter('capabilities');
     const probe=new OffscreenCanvas(1,1).getContext('webgl2');
     if (!probe) throw new Error('WebGL 2 is not available in this browser');
@@ -33,8 +34,13 @@ async function start({canvas,content,folder,windowState,plugins,ports,scene}) {
         const {Scene,PLACES}=await import('./scene.js');
         connection=new Scene(place=PLACES[scene]);
     }
-    const files=folder ? await (await import('./folder.js')).openFolder(folder,JSON.parse(new TextDecoder().decode(fetchSync('replaced.json'))))
-        : openServer(content);
+    const list=name => JSON.parse(new TextDecoder().decode(fetchSync(name)));
+    const remote=streamed ? await (await import('./remote.js')).openRemote(state => post('download',state)) : null;
+    const files=folder || remote ? await (await import('./folder.js')).openFolder(folder ?? remote.files,list('replaced.json')) : openServer(content);
+    if (remote) {
+        post('saving',{saving:remote.saving});
+        await remote.prepare(files,list('startup.json'));
+    }
     const fonts=await createText([fetchSync('/font')]);
     const decoders=new Map([[949,'euc-kr'],[65001,'utf-8'],[1252,'windows-1252'],[0,'windows-1252']]
         .map(([page,name]) => [page,new TextDecoder(name)]));
@@ -51,7 +57,7 @@ async function start({canvas,content,folder,windowState,plugins,ports,scene}) {
         preRun:[module => {
             for (const root of ['archive','loose']) {
                 module.FS.mkdir('/'+root);
-                module.FS.mount(contentFs(module.FS,files.index[root],path => { post('file',{path}); return files.read(root,path); }),{},'/'+root);
+                module.FS.mount(contentFs(module.FS,files.index[root],path => { post('file',{path}); remote?.expect(files,path); return files.read(root,path); }),{},'/'+root);
             }
         }],
         print:text => post('log',{text}), printErr:text => post('log',{text}),
