@@ -4,7 +4,7 @@
 :root {color-scheme:dark;--back:#0d1420;--panel:#141d2c;--raised:#1c2739;--line:#29364b;--text:#e8eef7;--soft:#93a2b8;--accent:#5eb1ff;--good:#4cc38a;--bad:#ff7b72;font:14px/1.5 system-ui;background:var(--back);color:var(--text)}
 * {box-sizing:border-box} body {margin:0;height:100vh;display:grid;grid-template:auto 1fr / 200px 1fr} [hidden] {display:none!important}
 header {grid-column:1/-1;display:flex;align-items:center;gap:12px;padding:12px 20px;border-bottom:1px solid var(--line);background:var(--panel)}
-header b {font-size:16px} header a {color:var(--accent)} .space {flex:1} .dot {width:9px;height:9px;border-radius:50%;background:var(--soft)} .dot.on {background:var(--good)}
+#languages {color:var(--soft)} #languages select {width:auto;margin:0 0 0 6px} header b {font-size:16px} header a {color:var(--accent)} .space {flex:1} .dot {width:9px;height:9px;border-radius:50%;background:var(--soft)} .dot.on {background:var(--good)}
 nav {padding:12px;border-right:1px solid var(--line);display:flex;flex-direction:column;gap:4px}
 button {font:inherit;color:inherit;background:var(--raised);border:1px solid var(--line);border-radius:8px;padding:7px 14px;cursor:pointer} button:hover {border-color:var(--accent)} button:disabled {opacity:.45;cursor:default}
 button.main {background:var(--accent);border-color:var(--accent);color:#06121f;font-weight:600} nav button {text-align:left;background:none;border-color:transparent} nav button.on {background:var(--raised)}
@@ -20,7 +20,7 @@ pre {background:#080d16;border:1px solid var(--line);border-radius:8px;padding:1
 footer {position:fixed;right:24px;bottom:20px;display:flex;gap:10px;align-items:center;background:var(--raised);border:1px solid var(--line);border-radius:12px;padding:10px 14px;box-shadow:0 8px 30px #0008} #error {color:var(--bad)}
 @media (max-width:860px) {body {grid-template:auto auto 1fr / 1fr} nav {flex-direction:row;border:0} section.wide {display:block}}
 </style></head><body>
-<header><b>rodecomp-web</b><span class="dot" id="dot"></span><span id="status">Stopped</span><a id="open" target="_blank" rel="noopener" hidden>Open the game</a><span class="space"></span><button id="stop" hidden>Stop</button><button id="start" class="main">Start the web game</button></header>
+<header><b>rodecomp-web</b><span class="dot" id="dot"></span><span id="status">Stopped</span><a id="open" target="_blank" rel="noopener" hidden>Open the game</a><span class="space"></span><label id="languages">Plugin texts <select id="language"></select></label><button id="stop" hidden>Stop</button><button id="start" class="main">Start the web game</button></header>
 <nav><button data-tab="server">Server</button><button data-tab="plugins">Plugins</button><button data-tab="activity">Build and log</button></nav>
 <main>
 <section id="server"><h1>Server</h1><p>Where the game connects, and the address players open.</p>
@@ -54,6 +54,24 @@ function server() {
 }
 const visible=() => { $('public').hidden=!config.page.address; $('files').hidden=config.page.kind!=='files'; };
 
+// The plugins' own texts. One without a translation, or whose English has changed since, stays in English.
+let language=localStorage.getItem('language') ?? '';
+const say=(key,english) => data.texts[language]?.[key] ?? english;
+function languages() {
+    const names=Object.keys(data.texts);
+    if (!localStorage.getItem('language')) language=navigator.languages.flatMap(wanted => {
+        if (wanted.startsWith('en')) return ['en'];
+        return names.filter(name => name===wanted).concat(names.filter(name => name.split('-')[0]===wanted.split('-')[0]).reverse());
+    })[0] ?? 'en';
+    if (!names.includes(language)) language='en';
+    $('language').replaceChildren(...['en',...names].map(name => {
+        const own=new Intl.DisplayNames([name],{type:'language'}).of(name);
+        return make('option',{value:name,textContent:own[0].toLocaleUpperCase(name)+own.slice(1)});
+    }));
+    $('language').value=language;
+    $('languages').hidden=!names.length;
+}
+
 const needs=name => Object.keys(data.plugins[name].dependencies ?? {}).filter(other => other in data.plugins);
 function turn(name,on) {
     if (config.plugins[name]===on) return;
@@ -70,7 +88,8 @@ function set(name,key,next) {
 }
 function names() {
     const wanted=$('search').value.trim().toLowerCase(), groups={};
-    const matches=(name,p) => [name,p.description,...Object.values(p.settings ?? {}).map(s => s.label)].join(' ').toLowerCase().includes(wanted);
+    const matches=(name,p) => [name,p.description,say(`${name}.description`,''),...Object.entries(p.settings ?? {}).flatMap(([key,s]) => [s.label,say(`${name}.${key}.label`,'')])]
+        .join(' ').toLowerCase().includes(wanted);
     for (const [name,p] of Object.entries(data.plugins)) if (matches(name,p)) (groups[p.category] ??= []).push(name);
     $('count').textContent=`${Object.values(config.plugins).filter(Boolean).length} of ${Object.keys(data.plugins).length} are on`;
     $('names').replaceChildren(...Object.keys(groups).sort().flatMap(group => [make('h2',{textContent:group}),...groups[group].sort().map(name => {
@@ -82,16 +101,16 @@ function names() {
 }
 function field(name,key,s) {
     const now=value(name,key), reset=make('button',{className:'reset',type:'button',textContent:'Reset',onclick:() => { set(name,key,s.default); detail(); }});
-    const label=s.label ?? key, note=make('small',{textContent:s.description ?? ''}), extra=name in config.settings && key in config.settings[name] ? [' ',reset] : [];
+    const own=`${name}.${key}`, label=say(`${own}.label`,s.label ?? key), about=say(`${own}.description`,s.description ?? ''), note=make('small',{textContent:about}), extra=name in config.settings && key in config.settings[name] ? [' ',reset] : [];
     if (s.type==='bool') {
         const box=make('input',{type:'checkbox',checked:now,onchange:() => { set(name,key,box.checked); detail(); }});
         return make('label',{className:'switch'},box,make('span',{},label,...extra,note));
     }
     let input;
     if (s.type==='enum') {
-        input=make('select',{},...s.values.map(v => make('option',{value:v,textContent:s.choices?.[v]?.label ?? v})));
+        input=make('select',{},...s.values.map(v => make('option',{value:v,textContent:say(`${own}.${v}.label`,s.choices?.[v]?.label ?? v)})));
         input.value=now;
-        note.textContent=[s.description,s.choices?.[now]?.description].filter(Boolean).join(' ');
+        note.textContent=[about,say(`${own}.${now}.description`,s.choices?.[now]?.description)].filter(Boolean).join(' ');
     } else if (s.type==='list') input=make('textarea',{rows:4,value:now.join('\n'),placeholder:s.of==='path' ? 'One file per line, inside the player’s client folder, such as data/shop/0.bmp' : 'One per line'});
     else input=make('input',{type:s.type==='string' ? 'text' : 'number',value:now,min:s.min ?? '',max:s.max ?? '',step:s.step ?? (s.type==='float' ? 'any' : 1)});
     input.onchange=() => {
@@ -107,13 +126,13 @@ function detail() {
     if (!p) { $('detail').replaceChildren(make('p',{textContent:'Select a plugin to see its settings.'})); return; }
     const shown=Object.entries(p.settings ?? {}).filter(([,s]) => Object.entries(s.when ?? {}).every(([key,values]) => [values].flat().includes(value(selected,key))));
     $('detail').replaceChildren(make('h1',{textContent:selected}),make('p',{textContent:`Version ${p.version}${needs(selected).length ? `, needs ${needs(selected).join(', ')}` : ''}`}),
-        make('p',{textContent:p.description ?? ''}),...shown.map(([key,s]) => field(selected,key,s)),...(shown.length ? [] : [make('p',{textContent:'This plugin has no settings.'})]));
+        make('p',{textContent:say(`${selected}.description`,p.description ?? '')}),...shown.map(([key,s]) => field(selected,key,s)),...(shown.length ? [] : [make('p',{textContent:'This plugin has no settings.'})]));
 }
 async function load() {
     data=await (await fetch('/api/state')).json();
     config=data.config; saved=JSON.stringify(config);
     $('builder').hidden=!data.source;
-    server(); names(); detail(); changed();
+    languages(); server(); names(); detail(); changed();
 }
 function log(id,lines) {
     const box=$(id), text=lines.join('\n');
@@ -146,6 +165,7 @@ for (const input of document.querySelectorAll('[data-path]')) input.oninput=() =
     visible(); changed();
 };
 $('search').oninput=names;
+$('language').onchange=() => { language=$('language').value; localStorage.setItem('language',language); names(); detail(); };
 $('undo').onclick=() => { config=JSON.parse(saved); server(); names(); detail(); changed(); };
 $('save').onclick=async () => { $('save').disabled=true; try { await post('/api/save',config); await load(); } catch (error) { $('error').textContent=error.message; } $('save').disabled=false; };
 for (const action of ['start','stop','build']) $(action).onclick=() => post('/api/'+action).catch(error => { $('status').textContent=error.message; });

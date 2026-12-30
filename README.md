@@ -48,7 +48,7 @@ python install.py --build
 
 It asks for the install folder, the game server's address and ports, the address players open and the plugins to turn on. Start the result with `start.bat` on Windows or `./start.sh` elsewhere. The answers are in `server.json`.
 
-- **Dashboard:** `dashboard.bat` or `./dashboard.sh` in the installed folder opens a local page to change the server, the plugins and their settings, and to start or stop the web game. From this checkout, `python local/dashboard.py` does the same and can also rebuild the game.
+- **Dashboard:** `dashboard.bat` or `./dashboard.sh` in the installed folder opens a local page to change the server, the plugins and their settings, and to start or stop the web game. The plugins' descriptions and settings are also available in Spanish and Portuguese there; the rest of the page is in English. From this checkout, `python local/dashboard.py` does the same and can also rebuild the game.
 - **Plugins from the command line:** add a command to the dashboard, for example `./dashboard.sh list`, `info Zoom`, `enable Zoom`, `set Zoom Distance 840` or `export plugins.json`. `--help` lists them all. Restart the web game afterwards.
 - **Change the server or plugins:** run `python install.py` inside the installed folder, or `python install.py <folder>` from this checkout, then restart it. Nothing is compiled.
 - **Update the game or its plugins:** run `python install.py <folder> --build` from this checkout. New players get the new version when they open the page, and players in the game keep theirs. If the update changed `local/serve.py` or `gateway/`, restart the web game to use it.

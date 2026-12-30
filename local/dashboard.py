@@ -122,7 +122,7 @@ def checked(sent,config):
 def state():
     config,found=load(),manifests()
     game,page=config.get('game',{}),config.get('page',{})
-    return dict(source=install.SOURCE,plugins=found['plugins'],left=found['left'],
+    return dict(source=install.SOURCE,plugins=found['plugins'],left=found['left'],texts=found.get('texts',{}),
         config=dict(game={'host':HOST,'login':6900,'character':6121,'map':5121,**game},
             page=dict(address=page.get('address',''),port=page.get('port',8443),certificate=page.get('certificate',''),key=page.get('key',''),
                       kind='proxy' if page.get('proxy') else 'files' if page.get('certificate') or not page.get('address') else 'none'),

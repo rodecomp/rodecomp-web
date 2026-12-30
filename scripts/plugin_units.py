@@ -178,6 +178,23 @@ def discover():
     return order
 
 
+def translations(plugins):
+    """{language: {key: text}} from the desktop manager, without the ones whose English has changed since."""
+    folder=PLUGINS.parent/'tools/plugin-manager/crates/ro-plugins/lang/plugins'
+    def read(path):
+        lines=(line.partition('=') for line in path.read_text(encoding='utf-8').splitlines() if not line.startswith('#'))
+        return {key:text.replace('\\n','\n') for key,found,text in lines if found}
+    english,now=read(folder/'en.lang'),{}
+    def add(key,item): now.update({f'{key}.{field}':item[field] for field in ('label','description') if item.get(field)})
+    for name,plugin in plugins.items():
+        add(name,plugin['manifest'])
+        for key,setting in plugin['manifest'].get('settings',{}).items():
+            add(f'{name}.{key}',setting)
+            for value,choice in setting.get('choices',{}).items(): add(f'{name}.{key}.{value}',choice)
+    return {path.stem:{key:text for key,text in read(path).items() if key in now and english.get(key)==now[key]}
+            for path in sorted(folder.glob('*.lang')) if path.stem!='en'}
+
+
 def needed(plugins,name):
     """The plugins that a plugin depends on, directly or not."""
     result=[]
@@ -294,7 +311,9 @@ def build():
     """Run on the host: find the plugins, then compile in the container."""
     from sandbox import run
     OUT.mkdir(parents=True,exist_ok=True)
-    (OUT/'found.json').write_text(json.dumps(discover()),encoding='utf-8')
+    plugins=discover()
+    (OUT/'found.json').write_text(json.dumps(plugins),encoding='utf-8')
+    (OUT/'texts.json').write_text(json.dumps(translations(plugins),ensure_ascii=False),encoding='utf-8')
     run('python3','-B','scripts/plugin_units.py','--inside')
 
 
@@ -351,7 +370,9 @@ def inside():
     subprocess.run(['emcc','-c',OUT/'stubs.s','-o',OUT/'stubs.o'],check=True)
     objects+=[f'build/modes/plugins/{name}.o' for name in ('host','table','stubs')]
     (OUT/'link.txt').write_text('\n'.join([*objects,*(f'-Wl,--wrap={name}' for name in points)])+'\n',encoding='utf-8')
-    (OUT/'manifests.json').write_text(json.dumps(dict(plugins=linked,left=left),indent=1),encoding='utf-8')
+    texts=json.loads((OUT/'texts.json').read_text(encoding='utf-8'))
+    texts={language:{key:text for key,text in found.items() if key.split('.')[0] in linked} for language,found in texts.items()}
+    (OUT/'manifests.json').write_text(json.dumps(dict(plugins=linked,left=left,texts=texts),indent=1,ensure_ascii=False),encoding='utf-8')
     print(f'{len(linked)} plugins linked, {len(points)} hook points, {len(left)} left out')
     for name,why in left.items(): print(f'  {name}: {why}')
 
