@@ -41,6 +41,8 @@ A profile of the game worker in Chromium then showed interface redraws, text lay
 | Firefox 155 | Prontera | 13.91 ms | 12.58 ms | 9.77 ms |
 | Firefox 155 | 100 plants | 11.60 ms | 12.02 ms | 8.82 ms |
 
+The Prontera screenshots of the previous build and of the new build with all ten plugins on were compared pixel by pixel. In Chromium no pixel differed by more than 16 of 255 levels. In Firefox 266 did, all in the mouse pointer and the blinking text cursor.
+
 The plugins are therefore on by default. In Firefox, `transferToImageBitmap`, which hands each picture to the page, took 7.2 to 9.3 ms of each frame. The full gameplay test with all ten plugins on ran to a clean exit in both browsers, with two reconnects, at 109.2 frames per second in Firefox and 180.3 in Chromium on `pay_fild01`. WASM memory stayed at 340,066,304 bytes. The server's records were not compared for these two runs.
 
 The owner played the local test client on 2026-12-29 and reported good rendering, but a game cursor that trailed the real pointer. Asked later that day about walking, chat, skills, map changes and logging in again, the owner confirmed that all of them work and approved the result. A public release is planned for later. After the fix the owner called the cursor perfect, and accepted these limits for now: login screen within 20 seconds, at least 30 frames per second on the owner's machine and at most 400 MB of game memory.
@@ -64,7 +66,7 @@ A second check played one scene in Chromium 153 with every plugin off, then with
 | Plugin | Setting tried | Seen in the game |
 |---|---|---|
 | HealthBars | larger player and monster bars | yes |
-| ExpBars | numbers and bottom bar | yes; the numbers are cut off and overlap the level text, and the 20 pixel bottom bar covers the chat input |
+| ExpBars | numbers and bottom bar | yes; the 20 pixel bottom bar covers the chat input. The experience bars cover most of the numbers: this plugin version draws them before the bars, and version 1.3.3 draws them after |
 | ChatColors | own chat in orange | yes |
 | ChatWindowStyle | dark blue background | yes |
 | CamAngle | starting angle -65 | yes |
