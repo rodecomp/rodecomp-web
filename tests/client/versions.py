@@ -57,7 +57,9 @@ async def rehearse(temp):
     game=await asyncio.start_server(echo,'127.0.0.1',0)
     port=game.sockets[0].getsockname()[1]
     first=release.publish(source,folder)
-    (folder/'server.json').write_text(json.dumps(dict(game=dict(login=port,character=port,map=port),page=dict(port=0))),encoding='utf-8')
+    # The server only passes the font on, and a test machine may have none with Korean characters.
+    (folder/'font.ttf').write_bytes(b'font')
+    (folder/'server.json').write_text(json.dumps(dict(game=dict(login=port,character=port,map=port),page=dict(port=0),font='font.ttf')),encoding='utf-8')
     log=(temp/'serve.log').open('w+',encoding='utf-8')
     server=subprocess.Popen([sys.executable,'-B','-u','local/serve.py'],cwd=folder,stdout=log,stderr=subprocess.STDOUT)
     try:

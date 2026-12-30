@@ -91,9 +91,24 @@ The step is shorter in both browsers. The whole startup varied too much to show 
 
 `tests/client/versions.py` rehearses this on this machine with the built client, a script changed by one comment line and a local echo server in place of the game server. Two updates and a rollback passed while one game connection stayed open, and a damaged version was refused. The slowest answer on that connection while the server loaded an update was 5 ms in one run. A copy made by `install.py` then reached the first game screen with KRo data in headless Chromium 153 and Firefox 155. An update during real play, and an update of the server's own code, which needs a restart, were not tested.
 
+## Agreed limits (2026-12-30)
+
+One session per browser with KRo data, headless, on the owner's PC with its graphics card, a separate test server and the default plugins. The page was opened in a new profile, then twice more. The session then changed maps, summoned 100 plants and cut the connection five times.
+
+| Measure | Limit | Firefox 155 | Chromium 153 |
+|---|---:|---:|---:|
+| Worker start to login screen, first | 20 s | 9.48 s | 6.78 s |
+| The same, opened again | 20 s | 8.98 and 8.96 s | 6.92 and 6.64 s |
+| Frames drawn in 20 s: `pay_fild01`, Prontera, 100 plants | 600 | 3,554, 3,570, 3,554 | 3,600, 3,599, 3,601 |
+| Largest WASM memory | 400 MB | 341,180,416 bytes | 341,180,416 bytes |
+
+- **Long frames:** in those three 20 second samples the longest frame took 60 ms in Firefox and 4 ms in Chromium. Map changes, logins and the arrival of 100 plants had single frames of 277 to 824 ms. No limit was agreed for these.
+- **Reconnects:** all five logins returned to the map. Memory did not grow, and 205 textures were live after each one. Each reconnect also shows one step of about 5.7 seconds: the game waits in its disconnect message until OK is pressed. Pressing OK three seconds earlier in a separate Chromium run shortened it to 2.7 seconds.
+- **Queues:** at most 16,527 of 65,536 bytes waited for the game, when the plants appeared, and at most 55 bytes waited to be sent.
+
 ## All linked plugins in game (2026-12-30)
 
-One session in Chromium 153 with the desktop graphics card ran the gameplay test with all 94 linked plugins on and their default settings: login, chat, a skill, map changes, clicks on monsters, return to character selection and exit. All 94 loaded and the game drew 180.0 frames per second. The pictures show some effects, such as the AP bar of ApBarAllJobs, but most plugins were not checked one by one, and many do nothing visible with their default settings. CustomShields reported `[GetShieldID] attempt to call a nil value` repeatedly: it needs the `ShieldTable` and `ShieldTable_F` scripts, whose function was not defined with this client folder. Leave it off without them.
+One session in Chromium 153 with the desktop graphics card ran the gameplay test with all 94 linked plugins on and their default settings: login, chat, a skill, map changes, clicks on monsters, return to character selection and exit. All 94 loaded and the game drew 180.0 frames per second. The pictures show some effects, such as the AP bar of ApBarAllJobs, but most plugins were not checked one by one, and many do nothing visible with their default settings. CustomShields reported `[GetShieldID] attempt to call a nil value` repeatedly: it needs the `ShieldTable` and `ShieldTable_F` scripts, whose function was not defined with this client folder. Leave it off without them. From the Prontera picture onward the page also showed the notice `native-error`, which means that the game opened an error message box. Its cause was not isolated.
 
 A second check played one scene in Chromium 153 with every plugin off, then with eight on and settings that stand out, and compared the pictures:
 
