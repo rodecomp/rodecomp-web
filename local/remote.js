@@ -15,11 +15,12 @@ function refuse(status) {
 
 // report({done,total}) while the first files arrive, report({bytes}) before a download in the game,
 // and report({full:true}) once when the browser has no more room.
-export async function openRemote(report) {
+// save: whether to keep the files in the browser for the next visit.
+export async function openRemote(report,save=true) {
     const answer=await fetch('/data/index');
     if (!answer.ok) refuse(answer.status);
     const listing=await answer.json(), tags=new Set(listing.map(([,,tag]) => tag));
-    const saved=await openSaved(key => tags.has(key.split('.')[0]));
+    const saved=save ? await openSaved(key => tags.has(key.split('.')[0])) : null;
     const held=new Map();
     let holding=0, full=false;
 

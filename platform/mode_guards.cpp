@@ -62,14 +62,18 @@ int easyGetinfo(void*,int info,...) {
 using Function=INT (*)();
 }
 
+extern "C" int RendererCore_GpuFps(); // in WebGLDevice.cpp
+static char curlLibrary,rendererLibrary;
 HMODULE LoadLibraryA(LPCSTR name) {
-    static char library;
-    return std::string_view(name)=="libcurl.dll" ? reinterpret_cast<HMODULE>(&library) : nullptr;
+    const std::string_view wanted(name);
+    return wanted=="libcurl.dll" ? reinterpret_cast<HMODULE>(&curlLibrary) : wanted=="RendererCore.dll" ? reinterpret_cast<HMODULE>(&rendererLibrary) : nullptr;
 }
 BOOL FreeLibrary(HMODULE) { return TRUE; }
 INT (*GetProcAddress(HMODULE library,LPCSTR name))() {
     if (!library) return nullptr;
     const std::string_view wanted(name);
+    if (library==reinterpret_cast<HMODULE>(&rendererLibrary))
+        return wanted=="RendererCore_GpuFps" ? reinterpret_cast<Function>(RendererCore_GpuFps) : nullptr;
 #define CURL_FUNCTION(symbol,function) if (wanted==symbol) return reinterpret_cast<Function>(function)
     CURL_FUNCTION("curl_global_init",globalInit);
     CURL_FUNCTION("curl_global_cleanup",globalCleanup);

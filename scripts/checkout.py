@@ -41,4 +41,6 @@ if __name__ == '__main__':
     upstream.mkdir(exist_ok=True)
     checkout(upstream, 'rodecomp', pins['game'])
     checkout(upstream, 'rodecomp-plugins', pins['plugins'])
+    # The preview scenes and the look of the desktop manager come from a newer version of the plugins.
+    checkout(upstream, 'rodecomp-scenes', dict(url=pins['plugins']['url'], sha=pins['scenes']['sha']))
     print(json.dumps(snapshot(), indent=2))

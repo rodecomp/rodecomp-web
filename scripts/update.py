@@ -99,7 +99,8 @@ def pointers(lock):
 
 def pair(base, game, plugins, link):
     lock = dict(schema=1, game=dict(url=base['game']['url'], sha=game),
-                plugins=dict(url=base['plugins']['url'], sha=plugins, game_gitlink=link))
+                plugins=dict(url=base['plugins']['url'], sha=plugins, game_gitlink=link),
+                scenes=dict(sha=identifier(base['scenes']['sha'], 40))) # Moved by hand: the port adapts this version.
     if game != link:
         lock['comparison'] = pointers(lock)
     return lock
@@ -138,6 +139,8 @@ def resolve(root, temp, base, game_ref=None):
             target = identifier(git(local, 'rev-parse', '--verify', ref + '^{commit}'), 40)
             require(fetch(repo, local, target) == target, 'Unavailable explicit game commit')
             tips[key] = target
+    scenes = identifier(base['scenes']['sha'], 40)
+    require(fetch(temp/'plugins', base['plugins']['url'], scenes) == scenes, 'Missing preview scenes commit')
     require(gitlink(temp/'plugins', old['plugins']) == old['game_gitlink'], 'Baseline pointer mismatch')
     link = gitlink(temp/'plugins', tips['plugins'])
     if link not in (tips['game'], old['game']):
@@ -288,6 +291,7 @@ def build(root, temp, run, plan, ci):
             checkout(work, root, plan['port'])
             for repo, folder in REPOS.items():
                 checkout(work/'upstream'/folder, temp/repo, lock[repo]['sha'])
+            checkout(work/'upstream/rodecomp-scenes', temp/'plugins', lock['scenes']['sha'])
             (work/'upstream.lock').write_bytes(encode(lock))
             frame(work, old['game']['sha'], key[0])
             entry['commands'] = []
@@ -305,6 +309,7 @@ def build(root, temp, run, plan, ci):
                         entry['changes']['port'] = plan['port_changes']
             for repo, folder in REPOS.items():
                 require(clean(work/'upstream'/folder) == lock[repo]['sha'], 'Input drift')
+            require(clean(work/'upstream/rodecomp-scenes') == lock['scenes']['sha'], 'Input drift')
             if key == (plan['tips']['game'], plan['tips']['plugins']):
                 entry.update(package(work, run/'payload'))
                 entry['adapter'] = digest(encode(dict(rules=files(work/'adapters'),

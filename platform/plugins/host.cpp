@@ -42,6 +42,8 @@ EM_JS(int,pluginSettingCount,(const char* plugin,const char* key),{
 });
 
 namespace {
+std::set<std::string_view> loaded;
+
 void log(const char* format,...) {
     va_list arguments;
     va_start(arguments,format);
@@ -128,6 +130,10 @@ const RoHostApi api={
 };
 }
 
+// For the preview scenes.
+const RoHostApi* webPluginApi() { return &api; }
+bool webPluginLoaded(const char* name) { return loaded.contains(name); }
+
 int DeviceOwnerDX7::RestoreLostSurfaces() { return 0; }
 
 // The browser paces frames, so the game's own frame sleep does not exist here.
@@ -136,7 +142,6 @@ extern "C" void SleepDelays_SetActive(bool) {}
 // Called once by the page, before web_start. Like on the desktop, a plugin that fails is reported
 // and takes the ones that need it with it, and the game starts without them.
 extern "C" EMSCRIPTEN_KEEPALIVE void web_start_plugins() {
-    std::set<std::string_view> loaded;
     for (const auto& unit:pluginUnits) {
         if (!pluginOn(unit.name)) continue;
         std::string_view needs=unit.needs, missing;

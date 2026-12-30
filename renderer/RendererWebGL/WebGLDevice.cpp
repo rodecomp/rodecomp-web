@@ -5,6 +5,10 @@
 #include <climits>
 #include <unordered_map>
 
+// Pictures handed to the browser in the last second, or -1 before the first is over.
+static int presentedFps = -1;
+extern "C" int RendererCore_GpuFps() { return presentedFps; }
+
 namespace {
 using Pixels = std::vector<DWORD>;
 DWORD swapRB(DWORD p) {
@@ -232,8 +236,16 @@ struct Device final : NativeDevice {
         if (emscripten_webgl_get_drawing_buffer_size(context,&w,&h) != EMSCRIPTEN_RESULT_SUCCESS) return E_FAIL;
         glBindFramebuffer(GL_READ_FRAMEBUFFER, scene.framebuffer);
         glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
-        glBlitFramebuffer(0,0,scene.w,scene.h,0,h,w,0,GL_COLOR_BUFFER_BIT,GL_NEAREST);
+        glBlitFramebuffer(0,0,scene.w,scene.h,0,h,w,0,GL_COLOR_BUFFER_BIT,UINT(w)==scene.w && UINT(h)==scene.h ? GL_NEAREST : GL_LINEAR);
         scene.bind();
+        static double since = emscripten_get_now();
+        static int frames;
+        ++frames;
+        if (const double now = emscripten_get_now(); now-since >= 1000) {
+            presentedFps = static_cast<int>(frames*1000/(now-since)+.5);
+            frames = 0;
+            since = now;
+        }
         return S_OK;
     }
     bool CreateTexture(GpuResource& resource, bool target) override {

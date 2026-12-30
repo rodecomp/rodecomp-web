@@ -1,5 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>rodecomp-web plugins</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='%237b89ff' d='M3 6h3a2 2 0 1 1 4 0h3v3a2 2 0 1 1 0 4v1H3z'/%3E%3C/svg%3E">
 <style>
 /* The look of ro-plugins, the desktop plugin manager (gui/theme.rs): areas are separated by tone and spacing, not borders. */
 @font-face {font-family:Inter;src:url(/inter-regular.ttf)} @font-face {font-family:Inter;font-weight:600;src:url(/inter-semibold.ttf)}
@@ -35,9 +36,19 @@ header a {color:var(--accent);text-decoration:none;padding:6px 8px} #server-butt
 mark {background:var(--fill);color:#fff;border-radius:4px;padding:0 2px;margin:0 -2px} #names details {margin:14px 8px;font-size:12px;color:var(--muted)} #names details p {font-size:12px;color:var(--muted)} .empty {text-align:center;margin-top:28px;color:var(--muted)}
 
 main {display:flex;flex-direction:column;min-height:0;min-width:0} #scroll {flex:1;overflow:auto;padding:28px 36px 32px} #scroll>* {max-width:980px} section>p:first-of-type {margin-bottom:18px}
-#preview {background:var(--chrome);padding:10px 24px} #preview .bar {display:flex;flex-wrap:wrap;gap:8px;align-items:center;min-height:30px} #preview .bar b {font-weight:600}
-#folder {display:flex;gap:12px;align-items:center} #folder p {margin:0;flex:1;font-size:12.5px;color:var(--muted)} #frames {display:flex;justify-content:center;gap:10px;margin-top:8px} #frames:empty {display:none} #frames figure {margin:0;flex:0 1 calc(44vh*4/3);min-width:0} #frames figcaption {font-size:12.5px;color:var(--muted);margin-bottom:4px} #frames iframe {display:block;width:100%;aspect-ratio:4/3;border:0;border-radius:8px;background:#000}
-.title {display:flex;align-items:center;flex-wrap:wrap;gap:8px} .title span:not(.chip) {font-size:14px;color:var(--muted)} .status {display:flex;align-items:center;gap:8px;font-weight:600;margin-top:6px} .status i {width:8px;height:8px;border-radius:50%;background:var(--green)} .status.off {color:var(--muted)} .status.off i {background:none;border:1.5px solid var(--faint)}
+#preview {background:var(--chrome);padding:10px 24px} #preview .bar {display:flex;flex-wrap:wrap;gap:8px;align-items:center;min-height:30px;margin-bottom:4px} #preview .bar b {font-weight:400} #preview .bar select {width:190px}
+.spinner {width:16px;height:16px;flex:none;border:2px solid var(--track);border-top-color:var(--soft);border-radius:50%;animation:turn .9s linear infinite} @keyframes turn {to {transform:rotate(1turn)}}
+#folder {display:flex;gap:12px;align-items:center} #folder p {margin:0;flex:1;font-size:12.5px;color:var(--muted)}
+#stage {position:relative;overflow:hidden} #box {position:absolute} #box iframe,#box img {position:absolute;inset:0;width:100%;height:100%;border:0} #box iframe.next {opacity:0;pointer-events:none;z-index:-1} #stage>.spinner {position:absolute;left:calc(50% - 14px);top:calc(50% - 14px);width:28px;height:28px}
+#divider {position:absolute;top:0;bottom:0;width:6px;margin-left:-3px;background:var(--chrome);cursor:ew-resize;touch-action:none;color:var(--text)} #divider:hover,#divider.held {color:var(--accent)} #divider::before {content:'';position:absolute;left:2px;top:0;bottom:0;width:2px;background:currentColor}
+#divider span {position:absolute;left:-9px;top:calc(50% - 19px);width:24px;height:38px;border-radius:6px;background:currentColor;display:grid;place-items:center} #divider svg {width:18px;height:18px;color:var(--chrome)}
+#info {position:absolute;top:0;bottom:0;right:0;overflow:auto;line-height:1.3} #info div {margin-bottom:14px} #info .value {margin-bottom:10px} #info small {display:block;margin-bottom:2px} #info .value b {display:block;font-size:16px;font-weight:400} #info .mine {color:var(--accent)} #info div>svg {width:28px;height:28px;color:var(--accent);display:block;margin-bottom:2px} #info .gauge {width:200px;height:138px;stroke:none;color:inherit}
+#line {color:var(--muted);margin:4px 0 0} #line span {margin-right:18px} #line b {font-weight:400;color:var(--text)} #line .hint {color:var(--accent)} #controls {display:flex;flex-wrap:wrap;gap:8px;align-items:center;min-height:34px;margin-top:4px;color:var(--muted)} #controls:empty {display:none} #controls>button {color:var(--text)}
+.switch {display:inline-flex;gap:2px;padding:3px;border-radius:8px;background:var(--field)} .switch button {min-height:28px;padding:0 8px;background:none;color:var(--muted);border-radius:6px} .switch button:hover {background:var(--raised)} .switch button.on {background:#5865f273;color:var(--text)}
+.media .tools {display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:18px 0 8px} .media .tools button {min-width:34px;min-height:34px} .canvas {position:relative;overflow:hidden;background:var(--chrome);touch-action:none} .canvas img {position:absolute;transform-origin:0 0;max-width:none;user-select:none}
+.canvas .cut {position:absolute;top:0;bottom:0;width:3px;margin-left:-1.5px;background:linear-gradient(90deg,#000 .75px,#fff .75px 2.25px,#000 2.25px);cursor:ew-resize} .canvas .cut::after {content:'';position:absolute;left:-5.5px;top:calc(50% - 7px);width:14px;height:14px;border-radius:50%;background:var(--accent)} .canvas span {position:absolute;top:12px;padding:3px 6px;border-radius:4px;background:#000000b4;color:#fff;font-size:13px;font-weight:600;pointer-events:none}
+.media table {border-collapse:collapse;margin-top:8px} .media th,.media td {text-align:left;padding:3px 12px 3px 4px;font-weight:400} .media th {font-weight:600} .media tr:nth-child(even) {background:var(--hover)}
+.title {display:flex;align-items:center;flex-wrap:wrap;gap:8px} .title span:not(.chip) {font-size:14px;color:var(--muted)} .status {display:flex;align-items:center;gap:8px;font-weight:600;margin:16px 0} .status i {width:8px;height:8px;border-radius:50%;background:var(--green)} .status.off {color:var(--muted)} .status.off i {background:none;border:1.5px solid var(--faint)}
 .card {background:var(--surface);border-radius:10px} .row {padding:12px 16px;position:relative} .row+.row::before {content:'';position:absolute;top:0;left:16px;right:16px;border-top:1px solid var(--line)} .line {display:flex;align-items:center;gap:8px;min-height:24px} .line>div:first-child {flex:1;min-width:0} .line small {display:block;margin-top:2px}
 .changed {font-size:11.5px;color:var(--accent);margin-left:6px} .saved {font-size:12px;color:var(--green);margin-left:6px;animation:fade 2s forwards} @keyframes fade {50% {opacity:1} to {opacity:0}} .line .reset {width:30px;padding:0;visibility:hidden} .line .reset.set {visibility:visible}
 .line input[type=number] {width:90px} .line input[type=text] {width:260px} .choices {display:flex;flex-wrap:wrap;gap:6px;margin-top:10px} .choices.described {flex-direction:column;max-width:620px}
@@ -56,9 +67,9 @@ pre {background:var(--field);border-radius:8px;padding:12px;height:300px;overflo
 <button id="export"><svg data-icon="up"></svg><span data-t="menu.export"></span></button><button id="import"><svg data-icon="down"></svg><span data-t="menu.import"></span></button><input id="import-file" type="file" accept=".json" hidden><hr>
 <label><span data-t="preview.prewarm"></span><input type="checkbox" id="automatic"></label><label><span data-t="menu.language"></span><select id="language"></select></label></div></div></header>
 <aside id="list"><input id="search" type="search"><div id="show"></div><div id="names"></div></aside>
-<main><div id="preview" hidden><div class="bar"><b id="previewed"></b><span class="space"></span><select id="place" aria-label="Place"><option value="town">Town</option><option value="field">Field</option><option value="indoors">Indoors</option><option value="login">Login screen</option></select>
-<select id="sides" aria-label="View"><option value="both"></option><option value="with"></option><option value="without"></option></select><button id="again" class="quiet">Restart</button><button id="play">Live preview</button><button id="close" class="quiet" data-t="common.close"></button></div>
-<div id="folder" hidden><p id="ask"></p><button class="main">Select client folder</button><input type="file" webkitdirectory hidden></div><div id="frames"></div></div>
+<main><div id="preview" hidden><div class="bar"><b id="previewed"></b><select id="scene" hidden></select><i id="busy" class="spinner"></i></div>
+<div id="folder" hidden><p id="ask"></p><button class="main">Select client folder</button><input type="file" webkitdirectory hidden></div>
+<div id="live"><p id="failure" class="error" role="alert" hidden></p><div id="stage"><i class="spinner"></i><div id="box"></div><div id="divider" hidden><span><svg data-icon="across"></svg></span></div><div id="info"></div></div><p id="line" hidden></p><div id="controls"></div></div></div>
 <div id="scroll"><section id="plugins"></section>
 <section id="server" hidden><h1>Game server and address</h1><p>Where the game connects, and the address players open.</p><p class="error" id="error" role="alert"></p>
 <div class="card fields"><label>Game server address<small>A name or IP address, such as ro.example.com</small><input data-path="game.host"></label>
@@ -77,7 +88,7 @@ const make=(tag,fields={},...children) => { const {data={},...own}=fields, item=
 const ICONS={puzzle:'M3 6h3a2 2 0 1 1 4 0h3v3a2 2 0 1 1 0 4v1H3z',gear:'M8 5.5a2.5 2.5 0 1 0 0 5a2.5 2.5 0 0 0 0-5M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4',
     globe:'M8 2a6 6 0 1 0 0 12A6 6 0 0 0 8 2M2 8h12M8 2c-4 4-4 8 0 12M8 2c4 4 4 8 0 12',log:'M3 2h10v12H3zM5.5 5.5h5M5.5 8h5M5.5 10.5h3',up:'M8 10V2M5 5l3-3 3 3M3 10v4h10v-4',down:'M8 2v8M5 7l3 3 3-3M3 10v4h10v-4',
     star:'M8 1.8l1.9 4 4.3.6-3.1 3 .7 4.3L8 11.6l-3.8 2.1.7-4.3-3.1-3 4.3-.6z',caret:'M6 3l5 5-5 5',grid:'M2.5 2.5h4v4h-4zM9.5 2.5h4v4h-4zM2.5 9.5h4v4h-4zM9.5 9.5h4v4h-4z',toggle:'M5 4h6a4 4 0 0 1 0 8H5a4 4 0 0 1 0-8M11 6.5a1.5 1.5 0 1 0 0 3a1.5 1.5 0 0 0 0-3',
-    play:'M5 3l8 5-8 5z',back:'M3 3v4h4M3.5 7a5 5 0 1 1 0 3',check:'M3 8.5l3.5 3.5L13 4.5',x:'M4 4l8 8M12 4l-8 8',higher:'M8 13V3M4 7l4-4 4 4',lower:'M8 3v10M4 9l4 4 4-4',plus:'M8 3v10M3 8h10'};
+    play:'M5 3l8 5-8 5z',back:'M3 3v4h4M3.5 7a5 5 0 1 1 0 3',check:'M3 8.5l3.5 3.5L13 4.5',x:'M4 4l8 8M12 4l-8 8',higher:'M8 13V3M4 7l4-4 4 4',lower:'M8 3v10M4 9l4 4 4-4',plus:'M8 3v10M3 8h10',across:'M2 8h12M5 5L2 8l3 3M11 5l3 3-3 3',mouse:'M8 1.5a4 4 0 0 0-4 4v5a4 4 0 0 0 8 0v-5a4 4 0 0 0-4-4M8 1.5V7M4 7h8',wheel:'M8 1.5a4 4 0 0 0-4 4v5a4 4 0 0 0 8 0v-5a4 4 0 0 0-4-4M8 4.5v3',keys:'M1.5 4h13v8h-13zM4 6.7h.1M6.7 6.7h.1M9.3 6.7h.1M12 6.7h.1M5 9.5h6'};
 function paint(svg,name) {
     const path=document.createElementNS('http://www.w3.org/2000/svg','path');
     svg.setAttribute('viewBox','0 0 16 16'); svg.setAttribute('aria-hidden','true'); path.setAttribute('d',ICONS[name]); svg.replaceChildren(path);
@@ -103,11 +114,8 @@ function toast(text,bad=false) {
 
 // The words of the desktop manager's window, and the plugins' own. A plugin text without a translation,
 // or whose English has changed since, stays in English.
-// The manager version in this build has no words for previews yet. These are the ones of its newer versions.
-const PREVIEW={en:['Automatic live previews','Before / after','With the plugin','Without it'],es:['Vistas previas automáticas en vivo','Antes / después','Con el plugin','Sin él'],
-    'pt-BR':['Prévias ao vivo automáticas','Antes / depois','Com o plugin','Sem ele'],'pt-PT':['Pré-visualizações automáticas em direto','Antes / depois','Com o plugin','Sem ele']};
-const newer=key => (PREVIEW[language] ?? PREVIEW.en)[['preview.prewarm','preview.compare','preview.with','preview.without'].indexOf(key)];
-const t=(key,values={}) => (data.window[language]?.[key] ?? newer(key) ?? data.window.en?.[key] ?? key).replace(/\{(\w+)\}/g,(all,name) => values[name] ?? all);
+const t=(key,values={}) => fill(data.window[language]?.[key] ?? data.previews.texts?.[language]?.[key] ?? data.window.en?.[key] ?? data.previews.texts?.en?.[key] ?? key,values);
+const fill=(text,values) => text.replace(/\{(\w+)\}/g,(all,name) => values[name] ?? all);
 const say=(key,english) => data.texts[language]?.[key] ?? english ?? '';
 const category=name => data.window.en?.[`category.${name.toLowerCase()}`] ? t(`category.${name.toLowerCase()}`) : name;
 function languages() {
@@ -127,7 +135,7 @@ function words() {
     $('search').placeholder=$('search').ariaLabel=t('list.search');
     $('gear').title=$('gear').ariaLabel=t('menu.settings');
     $('export').title=t('menu.export.hint'); $('import').title=t('menu.import.hint');
-    $('sides').options[0].textContent=t('preview.compare'); $('sides').options[1].textContent=t('preview.with'); $('sides').options[2].textContent=t('preview.without');
+    $('automatic').closest('label').title=t('preview.prewarm_hint');
     $('start').replaceChildren(icon('play'),` ${t('run.button')}`);
 }
 
@@ -165,14 +173,15 @@ function turn(name,on) {
 }
 function set(name,key,wanted) {
     drafts.delete(`${name}.${key}`);
-    previewChanged(name);
-    return save(next => {
+    const saved=save(next => {
         const values=next.settings[name] ??= {};
         if (same(wanted,data.plugins[name].settings[key].default)) delete values[key]; else values[key]=wanted;
         if (!Object.keys(values).length) delete next.settings[name];
     },`${name}.${key}`);
+    saved.then(() => edited(name,key,0));
+    return saved;
 }
-function draft(name,key,wanted) { drafts.set(`${name}.${key}`,wanted); previewChanged(name); }
+function draft(name,key,wanted) { drafts.set(`${name}.${key}`,wanted); edited(name,key,250); }
 
 // The list: categories that open and close, one of three views, and a search that marks what it found.
 const folded=text => text.toLowerCase();
@@ -296,14 +305,14 @@ function detail() {
     const shown=all.filter(([,s]) => Object.entries(s.when ?? {}).every(([key,values]) => [values].flat().includes(value(name,key))));
     const parts=[make('div',{className:'title'},make('h1',{textContent:name}),make('span',{textContent:p.version}),make('span',{textContent:category(p.category)}),
             ...(data.recommended.includes(name) ? [Object.assign(make('span',{className:'chip',title:t('recommended.hint'),style:'--tone:var(--accent)'},icon('star'),t('recommended.chip')))] : [])),
-        make('div',{className:`status${on ? '' : ' off'}`},make('i'),t(on ? 'status.ready' : 'status.off')),make('p',{textContent:say(`${name}.description`,p.description)}),
+        make('div',{className:`status${on ? '' : ' off'}`},make('i'),t(on ? 'status.ready' : 'status.off')),make('p',{textContent:say(`${name}.description`,p.description)}),...(liveOf(name) && automatic() ? [] : [still(name)]),
         make('br'),make('div',{className:'card'},make('div',{className:'row'},make('div',{className:'line'},make('div',{},t('details.enabled'),make('small',{textContent:t(on ? 'details.enabled.on' : 'details.enabled.off')})),...(savedAt===name ? [tick(t('common.saved'))] : []),toggle(on,t('details.enabled'),wanted => turn(name,wanted)))))];
     if (all.length) {
         const changed=all.some(([key]) => isSet(name,key));
         parts.push(make('h2',{textContent:t('details.settings')}),make('div',{className:'head'},make('span',{className:'note',textContent:t('details.settings.note')}),
             make('button',{className:'quiet',disabled:!changed,title:t(changed ? 'details.reset_all.hint' : 'details.reset_all.disabled'),textContent:t('details.reset_all'),onclick:() => {
                 for (const [key] of all) drafts.delete(`${name}.${key}`);
-                save(next => { delete next.settings[name]; }).then(() => previewChanged(name));
+                save(next => { delete next.settings[name]; }).then(() => edited(name,'',0));
             }})),make('div',{className:'card'},...shown.map(([key,s]) => field(name,key,s))));
     }
     if (needs(name).length) parts.push(make('h2',{textContent:t('details.requires')}),make('div',{className:'card'},...needs(name).map(other => make('div',{className:'row'},make('div',{className:'line'},
@@ -327,49 +336,109 @@ function open(name) {
     refresh();
 }
 
-// The live preview: the web game in a small offline scene, with and without the plugin.
-// The client folder is chosen once and stays in this page.
-let folder=null, asking=false, previewed='', restarting;
-const frames=new Map(), automatic=() => localStorage.getItem('preview')!=='off';
-function clearFrames() { clearTimeout(restarting); frames.clear(); $('frames').replaceChildren(); }
-function closePreview() { previewed=''; clearFrames(); $('preview').hidden=page!=='plugins' || !selected; $('again').hidden=$('close').hidden=$('place').hidden=$('sides').hidden=true; $('play').hidden=false; $('folder').hidden=true; $('previewed').textContent=selected; }
-function previewPlugins(without) {
-    const on=new Set(Object.keys(data.plugins).filter(name => data.plugins[name].category==='Performance' && config.plugins[name]));
-    const add=name => { on.add(name); needs(name).forEach(add); };
-    add(previewed);
-    const uses=name => name===previewed || needs(name).some(uses);
-    return Object.fromEntries(Object.keys(data.plugins).filter(name => on.has(name) && !(without && uses(name)))
-        .map(name => [name,Object.fromEntries(Object.keys(data.plugins[name].settings ?? {}).map(key => [key,value(name,key)]))]));
+// The live preview, laid out like the desktop manager's (gui/preview.rs): the web game plays the manager's scene for the
+// plugin. A second game without the plugin runs at the same place, left of a divider.
+const GAP=3, INFO=240, CAMERA=['mouse','wheel','keys'];
+let folder=null, asking=false, plugin='', scene='', focus='', without=false, split=.5, failure='', leader='main', waiting;
+// The games on screen, and the ones that take their place once their scene is there.
+let now={}, next={};
+const stills=new Map(), pictures=new Map();
+const automatic=() => localStorage.getItem('preview')!=='off', liveOf=name => data.previews.plugins?.[name], media=name => data.previews.media?.includes(name);
+const ownsCamera=() => data.previews.camera.includes(plugin);
+const tell=(game,message) => game?.frame.contentWindow?.postMessage({input:message},location.origin);
+
+// The manager's sizes. A wide panel leaves room for the information, and windows need a whole game window.
+const area=() => { const width=$('preview').clientWidth-48, height=$('preview').parentElement.clientHeight, windows=data.previews.scenes[scene]?.hud, share=scene==='login' ? .66 : windows ? .56 : .42;
+    return {width,height:Math.min(share>.5 ? 900 : 440,Math.max(145,height*share)),plain:Math.min(440,Math.max(145,height*.42))}; };
+function surface() {
+    if (scene==='login') return [1024,768];
+    const {width,plain}=area(), scale=devicePixelRatio, size=[(width>=1000 ? width-2*INFO : width)*scale,plain*scale].map(Math.round);
+    return data.previews.scenes[scene].hud ? [Math.max(1024,size[0]),Math.max(680,size[1])] : size;
 }
-function startFrame(side) {
-    frames.get(side)?.remove();
-    const text=t(side==='with' ? 'preview.with' : 'preview.without'), figure=make('figure',{},make('figcaption',{textContent:text}),make('iframe',{src:'/preview/',title:text}));
-    frames.set(side,figure);
-    side==='with' ? $('frames').append(figure) : $('frames').prepend(figure);
+// The values the scene runs with until a setting of the plugin is changed.
+const example=() => focus || Object.keys(config.settings[plugin] ?? {}).length || settings(plugin).some(([key]) => drafts.has(`${plugin}.${key}`)) ? {} : liveOf(plugin).example;
+function game(lacking) {
+    const s=data.previews.scenes[scene] ?? {}, shown=liveOf(plugin), on=[], add=name => { if (!on.includes(name)) { on.push(name); needs(name).forEach(add); } }, values=example();
+    add(plugin);
+    const plugins=Object.fromEntries(Object.keys(data.plugins).filter(name => on.includes(name) && !(lacking && name===plugin))
+        .map(name => [name,Object.fromEntries(Object.keys(data.plugins[name].settings ?? {}).map(key => [key,name===plugin && key in values ? values[key] : value(name,key)]))]));
+    const given={PARENT:1,STATE:'Replay',PROVIDER:plugin,CATEGORY:shown.category,SETTING:focus,WITHOUT:lacking ? 1 : '',FREE_CAMERA:ownsCamera() ? 1 : '',
+        ...(scene==='login' ? {} : {REPLAY:`${scene}.rrf`,MAP:s.map,X:s.x,Y:s.y,ROTATION:s.rotation,DISTANCE:s.distance,TILT:s.tilt,HUD:s.hud ? 1 : '',STEPS:s.steps,REPEAT:s.steps && s.playback==='loop' ? 1 : ''})};
+    const size=surface();
+    return {plugins,size,preview:Object.fromEntries(Object.entries(given).map(([key,v]) => [`RO_PREVIEW_${key}`,v])),place:JSON.stringify([scene,focus,size]),key:JSON.stringify([plugins,given,size])};
 }
-function startFrames() {
-    clearFrames();
-    for (const side of ['without','with']) if (['both',side].includes($('sides').value)) startFrame(side);
+function drop(games,slot) { const old=games[slot]; if (old) { clearTimeout(old.late); old.frame.remove(); delete games[slot]; } }
+function startGame(slot,wanted) {
+    drop(next,slot);
+    const frame=make('iframe',{className:'next',title:t(wanted.preview.RO_PREVIEW_WITHOUT ? 'preview.without' : 'preview.with'),src:'/preview/'});
+    next[slot]={...wanted,frame,rows:[],late:setTimeout(() => fail(slot,t('preview.scene_timeout')),120000)};
+    $('box').append(frame);
+}
+function fail(slot,text) {
+    drop(next,slot); drop(now,slot);
+    // The plugin then plays alone.
+    if (slot==='main') failure=text; else console.error(text);
+    draw();
+}
+// Starts the games that show what is chosen, when they do not run already.
+function update() {
+    if (!plugin || failure || !(folder || config.data.folder)) return draw();
+    const main=game(without);
+    if (main.key!==(next.main ?? now.main)?.key) startGame('main',main);
+    if (without || !liveOf(plugin).compare) { drop(now,'other'); drop(next,'other'); }
+    // The second game never holds up the first.
+    else if (now.main && !failedOther) { const other=game(true); if (other.key!==(next.other ?? now.other)?.key) startGame('other',other); }
+    draw();
+}
+let failedOther=false;
+const both=() => !!(now.main && now.other && now.main.place===now.other.place);
+function pair() {
+    if (!both()) return;
+    leader='main';
+    const message={kind:'pair',from:Date.now(),start:Math.min(now.main.start,now.other.start),control:now.main.control ?? 0};
+    tell(now.main,message); tell(now.other,message);
+    if (now.main.view) tell(now.other,{kind:'view',values:now.main.view});
+}
+function arrived(slot) {
+    const old=now[slot], fresh=next[slot];
+    clearTimeout(fresh.late);
+    now[slot]=fresh; delete next[slot];
+    fresh.frame.className=''; old?.frame.remove();
+    fresh.new=true;
+    if (slot==='main') { const name=plugin; setTimeout(() => { if (now.main===fresh && name===plugin && !without) tell(fresh,{kind:'picture'}); },1500); }
+    update();
 }
 addEventListener('message',({source,origin,data:message}) => {
     if (origin!==location.origin) return;
-    // Both sides follow the same mouse and keyboard.
-    if (message.input) {
-        for (const figure of frames.values()) {
-            const other=figure.querySelector('iframe').contentWindow;
-            if (other!==source) other.postMessage(message,origin);
+    for (const games of [now,next]) for (const [slot,one] of Object.entries(games)) {
+        if (one.frame.contentWindow!==source) continue;
+        const other=now[slot==='main' ? 'other' : 'main'];
+        if (message==='ready') source.postMessage({folder,stream:!folder,plugins:one.plugins,scene:one.preview,size:one.size},origin);
+        else if (message.input) { if (games===now) { leader=slot; if (both()) tell(other,message.input); } }
+        else if (message.failed) { if (slot==='other') failedOther=true; fail(slot,message.failed); }
+        else if (message.picture) { URL.revokeObjectURL(stills.get(plugin)); stills.set(plugin,URL.createObjectURL(message.picture)); }
+        else if (message.scene) {
+            Object.assign(one,message.scene);
+            if (games===next) arrived(slot);
+            else { if (leader===slot && both() && one.view) tell(other,{kind:'view',values:one.view}); inform(); }
         }
         return;
     }
-    for (const [side,figure] of frames) if (figure.querySelector('iframe').contentWindow===source)
-        source.postMessage({folder,plugins:previewPlugins(side==='without'),place:$('place').value},origin);
 });
-async function openPreview() {
-    previewed=selected;
-    const p=data.plugins[previewed];
-    $('place').value=p.category==='Login' ? 'login' : /indoor/i.test(previewed+p.description) ? 'indoors' : 'town';
-    $('play').hidden=true; $('again').hidden=$('close').hidden=$('place').hidden=$('sides').hidden=false;
-    if (!folder) {
+
+function clearGames() { for (const games of [now,next]) for (const slot of ['main','other']) drop(games,slot); }
+function closePreview() { clearTimeout(waiting); clearGames(); plugin=''; $('preview').hidden=true; }
+// The preview follows the selection by itself.
+function offerPreview() {
+    closePreview();
+    if (page!=='plugins' || !selected || !liveOf(selected) || !automatic()) return;
+    plugin=selected; scene=liveOf(plugin).scene; focus=failure=''; without=failedOther=false;
+    $('preview').hidden=false;
+    draw();
+    waiting=setTimeout(begin,380);
+}
+async function begin() {
+    if (!folder && !config.data.folder) {
         $('folder').hidden=false;
         if (asking) return;
         asking=true;
@@ -377,18 +446,160 @@ async function openPreview() {
         folder=await chooseFolder($('folder'),text => { $('ask').textContent=text; });
         asking=false;
     }
-    if (previewed) startFrames();
+    update();
 }
-// Once the folder is known, the preview follows the selection by itself.
-function offerPreview() {
-    closePreview();
-    if (selected && folder && automatic()) restarting=setTimeout(openPreview,400);
+// A plugin reads its settings when the game starts, so an edit starts it again, in the scene that shows the setting.
+function edited(name,key,rest) {
+    if (name!==plugin) return;
+    if (key) {
+        focus=key; without=false;
+        const row=data.previews.settings.find(([owner,keys,start]) => owner===name && (!keys || keys.some(k => start ? key.startsWith(k) : k===key)));
+        if (row) scene=row[3];
+    }
+    failure=''; failedOther=false;
+    clearTimeout(waiting); waiting=setTimeout(update,rest);
 }
-// A plugin reads its settings when the game starts, so a change starts it again.
-function previewChanged(name) {
-    if (!frames.has('with') || (name!==previewed && !(name in previewPlugins(false)))) return;
-    clearTimeout(restarting);
-    restarting=setTimeout(() => startFrame('with'),700);
+
+const live=key => t(`live.${key}`)===`live.${key}` ? key : t(`live.${key}`);
+function liveValue(text) { if (!text.startsWith('@')) return text; const [word,n='']=text.slice(1).split(/:(.*)/s); return fill(live(word),{n}); }
+const hint=key => icon(CAMERA.includes(key.split('.')[1]) ? key.split('.')[1] : 'mouse');
+function exampleRows() {
+    return Object.entries(example()).map(([key,v]) => {
+        const s=data.plugins[plugin].settings[key], own=`${plugin}.${key}`;
+        return [say(`${own}.label`,s.label ?? key),typeof v==='boolean' ? live(v ? 'yes' : 'no') : s.type==='enum' ? say(`${own}.${v}.label`,s.choices?.[v]?.label ?? v) : Array.isArray(v) ? v.join(', ') : String(v)];
+    });
+}
+// CamAngle from the side, in degrees above the ground: the camera now, the angle a map starts at, and the range.
+function gauge(tilt) {
+    const pitch=value(plugin,'Pitch'), range=value(plugin,'Range'), at=(degrees,radius) => [58+radius*Math.cos(degrees*Math.PI/180),124-radius*Math.sin(degrees*Math.PI/180)].map(v => v.toFixed(1)).join(' ');
+    const limits=range => [Math.max(0,45-range),45+range], arc=(range,radius,style) => { const [low,high]=limits(range); return `<path d="M${at(low,radius)}A${radius} ${radius} 0 0 0 ${at(high,radius)}" fill="none" ${style}/>`; };
+    const line=(degrees,from,to,style) => `<path d="M${at(degrees,from)}L${at(degrees,to)}" ${style}/>`, svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+    svg.setAttribute('viewBox','0 0 200 138'); svg.classList.add('gauge');
+    svg.innerHTML=`<path d="M0 124H200" stroke="var(--muted)"/><path d="M58 102a3 3 0 1 0 .1 0M58 108v8M52 111h12M58 116l-4 8M58 116l4 8" stroke="var(--soft)" stroke-width="1.6" fill="none"/>${arc(20,82,'stroke="var(--muted)" stroke-width="4"')}`+
+        (typeof range==='number' ? arc(range,104,'stroke="var(--accent)" stroke-opacity=".35" stroke-width="8"')+limits(range).map((end,high) => { const [x,y]=at(end,120).split(' '); return line(end,34,104,'stroke="var(--accent)" stroke-opacity=".6"')+`<text x="${x}" y="${+y+(high ? 0 : 4)}" font-size="12" fill="var(--muted)">${Math.round(end)}°</text>`; }).join('') : '')+
+        (typeof pitch==='number' ? line(-pitch,34,104,'stroke="var(--soft)" stroke-dasharray="4 4"') : '')+line(tilt,30,92,'stroke="var(--text)" stroke-width="2"')+
+        (([x,y]) => `<g transform="translate(${x} ${y})" fill="var(--text)"><rect x="-8" y="-5" width="11" height="10" rx="2"/><path d="M4 -1l5-3v8l-5-3z"/></g>`)(at(tilt,104).split(' '));
+    return svg;
+}
+function inform() {
+    const rows=now.main?.rows ?? [], beside=!$('info').hidden, hints=rows.filter(([key]) => key.startsWith('hint.')), values=rows.filter(([key]) => !key.startsWith('hint.')), examples=now.main ? exampleRows() : [];
+    const tilt=rows.find(([key]) => key==='camera.tilt'), twin=new Map(both() ? now.other.rows : []);
+    if (beside) $('info').replaceChildren(
+        ...(tilt ? [make('div',{},gauge(Number(tilt[1])),make('small',{className:'mine',textContent:t('preview.tilt_yours')}),make('small',{textContent:t('preview.tilt_game')}))] : []),
+        ...(examples.length ? [make('div',{title:t('preview.example_hint')},make('small',{className:'mine',textContent:t('preview.example')}),...examples.map(([label,text]) => make('div',{textContent:`${label}: ${text}`,style:'margin:0'})))] : []),
+        ...hints.map(([key]) => make('div',{},hint(key),live(key))),
+        ...values.map(([key,v]) => { const unit=key==='camera.tilt' ? '°' : '', old=twin.get(key); return make('div',{className:'value'},make('small',{textContent:live(key)}),make('b',{textContent:liveValue(v)+unit}),
+            ...(old!==undefined && old!==v ? [make('small',{textContent:`${t('preview.without')}: ${liveValue(old)}${unit}`})] : [])); }));
+    $('line').hidden=beside || !(rows.length+examples.length);
+    if (!beside) $('line').replaceChildren(...(examples.length ? [make('span',{textContent:`${t('preview.example')}  ${examples.map(row => row.join(': ')).join(' · ')}`})] : []),
+        ...hints.map(([key]) => make('span',{className:'hint'},hint(key),` ${live(key)}`)),...values.map(([key,v]) => make('span',{},live(key),' ',make('b',{textContent:liveValue(v)}))));
+    // Not beside the scene's own, more exact hint.
+    const words=$('controls').querySelector('.gestures');
+    if (words) words.hidden=!!hints.length;
+}
+const choice=(rows) => make('span',{className:'switch'},...rows.map(([label,title,on,click]) => make('button',{textContent:label,title,className:on ? 'on' : '',ariaPressed:on,onclick:() => { if (!on) click(); }})));
+function draw() {
+    $('preview').hidden=!plugin;
+    if (!plugin) return;
+    const {width,height}=area(), pairing=both(), loading=!now.main && !failure;
+    $('previewed').textContent=plugin;
+    const scenes=['lab','pool','meadow','torch','combat'];
+    $('scene').hidden=!scenes.includes(scene);
+    $('scene').ariaLabel=t('preview.scene');
+    $('scene').replaceChildren(...scenes.map(name => make('option',{value:name,textContent:t(`preview.${name}`),selected:name===scene})));
+    $('folder').hidden=!!(folder || config.data.folder) || !asking;
+    $('live').hidden=!$('folder').hidden;
+    $('busy').hidden=!$('folder').hidden || !!failure || !(loading || next.main);
+    $('failure').hidden=!failure; $('failure').textContent=failure;
+    $('stage').hidden=!!failure; $('stage').style.height=`${height}px`;
+    // The picture keeps its shape. The gauge explains CamAngle's settings, so a small window makes room for it.
+    const [w,h]=(now.main ?? next.main)?.size ?? surface(), fit=width => Math.min(width/w,height/h);
+    let across=width;
+    if (plugin==='CamAngle' && width>=700 && width-w*fit(width)<2*INFO) across-=INFO;
+    const scale=fit(across), [shownWidth,shownHeight]=[w*scale,h*scale], left=(across-shownWidth)/2;
+    Object.assign($('box').style,{left:`${left}px`,top:`${(height-shownHeight)/2}px`,width:`${shownWidth}px`,height:`${shownHeight}px`});
+    $('stage').firstElementChild.hidden=!loading || stills.has(plugin);
+    const picture=$('box').querySelector('img');
+    if (loading && stills.has(plugin)) { if (!picture) $('box').prepend(make('img',{src:stills.get(plugin),alt:''})); } else picture?.remove();
+    const middle=shownWidth*split, cutting=pairing && split>0 && split<1;
+    if (now.main) now.main.frame.style.clipPath=pairing && split>=1 ? 'inset(0 0 0 100%)' : cutting ? `inset(0 0 0 ${middle+GAP}px)` : '';
+    if (now.other) now.other.frame.style.clipPath=!pairing || split<=0 ? 'inset(0 100% 0 0)' : cutting ? `inset(0 ${shownWidth-middle+GAP}px 0 0)` : '';
+    $('divider').hidden=!cutting; $('divider').style.left=`${left+middle}px`;
+    $('divider').style.top=$('box').style.top; $('divider').style.height=`${shownHeight}px`;
+    // A game that is not on screen, or about to be replaced, stands still. Both start over when one goes on.
+    let woke=false;
+    for (const [slot,rests] of [['main',!!next.main || pairing && split>=1],['other',!!next.main || !pairing || split<=0]]) {
+        const one=now[slot];
+        if (!one || !!one.rests===rests && !one.new) continue;
+        if (!rests) woke=true;
+        if (!!one.rests!==rests) tell(one,{kind:'rest',on:rests});
+        one.rests=rests; one.new=false;
+    }
+    if (woke) pair();
+    const silent=pairing && split<1;
+    if (now.other && now.other.silent!==silent) { now.other.silent=silent; tell(now.other,{kind:'mute',on:silent}); }
+    const room=width-(left+shownWidth)-16;
+    $('info').hidden=room<INFO-40; $('info').style.left=`${left+shownWidth+16}px`;
+    const parts=[];
+    if (liveOf(plugin).compare) parts.push(pairing ? choice([[t('preview.without'),t('preview.without_hint'),split>=1,() => { split=1; draw(); }],
+        [t('preview.compare'),t('preview.divider_hint'),split>0 && split<1,() => { split=.5; draw(); }],[t('preview.with'),'',split<=0,() => { split=0; draw(); }]]) :
+        choice([[t('preview.with'),'',!without,() => { without=false; failure=''; update(); }],[t('preview.without'),t('preview.without_hint'),without,() => { without=true; failure=''; update(); }]]));
+    if (failure) parts.push(make('button',{textContent:t('preview.retry'),onclick:() => { failure=''; update(); }}));
+    else if (now.main && scene!=='login') {
+        if (ownsCamera()) parts.push(make('button',{textContent:t('preview.reset'),onclick:() => { for (const one of Object.values(now)) tell(one,{kind:'resetView'}); }}));
+        parts.push(make('span',{className:'gestures',textContent:t(plugin==='ThirdPerson' ? 'preview.look_controls' : ownsCamera() ? 'preview.game_controls' : 'preview.gestures')}));
+    } else if (loading) parts.push(make('i',{className:'spinner'}),make('span',{textContent:t('preview.starting')}));
+    $('controls').replaceChildren(...parts);
+    inform();
+}
+$('scene').onchange=() => { scene=$('scene').value; focus=failure=''; update(); };
+$('divider').onpointerdown=event => { $('divider').setPointerCapture(event.pointerId); $('divider').classList.add('held'); event.preventDefault(); };
+$('divider').onpointermove=event => { if (!$('divider').hasPointerCapture(event.pointerId)) return; const box=$('box').getBoundingClientRect(); split=Math.min(.98,Math.max(.02,(event.clientX-box.left)/box.width)); draw(); };
+$('divider').onpointerup=$('divider').onpointercancel=() => $('divider').classList.remove('held');
+$('divider').ondblclick=() => { split=.5; draw(); };
+let resized;
+addEventListener('resize',() => { draw(); clearTimeout(resized); resized=setTimeout(() => { if (now.main || next.main) update(); },500); });
+
+// The plugin's own pictures or measurements.
+function still(name) {
+    const root=make('div',{className:'media'});
+    if (media(name)) (async () => {
+        if (!pictures.size) for (const [key,items] of Object.entries(await (await fetch('/preview/media.json')).json())) pictures.set(key,items);
+        const [item]=pictures.get(name);
+        if (item.type==='benchmark') {
+            root.replaceChildren(make('div',{className:'tools'},make('b',{textContent:t('preview.title')})),...['hardware','conditions'].flatMap(key => [make('b',{textContent:t(`preview.${key}`)}),make('p',{textContent:item[key]})]),
+                make('table',{},make('tr',{},...['metric','before','after'].map(key => make('th',{textContent:t(`preview.${key}`)}))),...item.measurements.map(m => make('tr',{},...[`${m.metric} (${m.unit})`,m.before,m.after].map(text => make('td',{textContent:text}))))));
+            return;
+        }
+        const images=item.images.map(src => make('img',{src,alt:'',draggable:false})), canvas=make('div',{className:'canvas'},...images), start={zoom:0,x:0,y:0,split:.5}, view={...start};
+        await Promise.all(images.map(image => image.decode()));
+        const [first,after]=images, bar=make('div',{className:'cut'}), captions=['before','after'].map(key => make('span',{textContent:t(`preview.${key}`)}));
+        if (after) canvas.append(bar,...captions);
+        let original=false;
+        function paint() {
+            const box=canvas.clientWidth, height=Math.min(box*9/16,innerHeight*.48), [w,h]=[first.naturalWidth,first.naturalHeight], zoom=view.zoom || Math.min(box/w,height/h), [sw,sh]=[w*zoom,h*zoom];
+            canvas.style.height=`${height}px`;
+            const limit=(size,room) => Math.max(0,(size-room)/2);
+            view.x=Math.max(-limit(sw,box),Math.min(limit(sw,box),view.x)); view.y=Math.max(-limit(sh,height),Math.min(limit(sh,height),view.y));
+            const left=(box-sw)/2+view.x, visible=Math.min(sw,box), from=(box-visible)/2, cut=original ? visible : visible*view.split;
+            for (const image of images) image.style.transform=`translate(${left}px,${(height-sh)/2+view.y}px) scale(${zoom})`;
+            if (!after) return;
+            after.style.clipPath=`inset(0 0 0 ${(from+cut-left)/zoom}px)`;
+            bar.hidden=captions[1].hidden=original; bar.style.left=`${from+cut}px`; captions[0].style.left=`${from+12}px`; captions[1].style.right=`${box-from-visible+12}px`;
+        }
+        const zoomBy=factor => { const fit=Math.min(canvas.clientWidth/first.naturalWidth,canvas.clientHeight/first.naturalHeight), old=view.zoom || fit; view.zoom=Math.min(Math.max(fit,16),Math.max(Math.min(fit,1),old*factor)); view.x*=view.zoom/old; view.y*=view.zoom/old; paint(); };
+        const button=(textContent,title,onclick) => make('button',{textContent,title,onclick});
+        let dragging='';
+        canvas.onpointerdown=event => { event.preventDefault(); canvas.setPointerCapture(event.pointerId); const fits=first.naturalWidth*(view.zoom || 0)<=canvas.clientWidth; dragging=after && (fits || Math.abs(event.clientX-bar.getBoundingClientRect().left)<=12) ? 'cut' : 'pan'; };
+        canvas.onpointermove=event => { if (!canvas.hasPointerCapture(event.pointerId)) return; if (dragging==='cut') { const box=canvas.getBoundingClientRect(), shown=Math.min(box.width,first.getBoundingClientRect().width); view.split=Math.min(1,Math.max(0,(event.clientX-box.left-(box.width-shown)/2)/shown)); } else { view.x+=event.movementX; view.y+=event.movementY; } paint(); };
+        canvas.ondblclick=() => { Object.assign(view,start); paint(); };
+        const shift=event => { if (!root.isConnected) return; if (original!==event.shiftKey) { original=event.shiftKey; paint(); } };
+        if (after) { canvas.onpointerenter=shift; addEventListener('keydown',shift); addEventListener('keyup',shift); }
+        root.replaceChildren(make('div',{className:'tools'},make('b',{textContent:t('preview.title')}),button('−',t('preview.zoom_out'),() => zoomBy(.8)),button('+',t('preview.zoom_in'),() => zoomBy(1.25)),
+            button('1:1',t('preview.pixels'),() => { Object.assign(view,{zoom:1/devicePixelRatio,x:0,y:0}); paint(); }),button(t('preview.reset'),'',() => { Object.assign(view,start); paint(); })),...(after ? [make('small',{textContent:t('preview.compare_hint')})] : []),canvas);
+        new ResizeObserver(paint).observe(canvas);
+    })().catch(error => root.replaceChildren(make('p',{className:'error',textContent:error.message})));
+    return root;
 }
 
 function server() {
@@ -404,9 +615,9 @@ function log(id,lines) {
     box.textContent=text;
     if (end) box.scrollTop=box.scrollHeight;
 }
-let next;
+let polling;
 async function jobs() {
-    clearTimeout(next);
+    clearTimeout(polling);
     const state=(text,tone) => { $('state').textContent=text; $('state').style.setProperty('--tone',`var(--${tone})`); };
     try {
         const {game,build,pending}=await (await fetch('/api/jobs')).json(), ready=game.running && game.log.some(line => line.startsWith('https://'));
@@ -426,7 +637,7 @@ async function jobs() {
         if (wasBuilding && !build.running) await load();
         wasBuilding=build.running;
     } catch { state('The dashboard is not running','red'); }
-    clearTimeout(next); next=setTimeout(jobs,1500);
+    clearTimeout(polling); polling=setTimeout(jobs,1500);
 }
 async function load() {
     data=await (await fetch('/api/state')).json();
@@ -442,7 +653,7 @@ $('save').onclick=async () => {
     await queue;
     const wanted=structuredClone(config);
     for (const input of document.querySelectorAll('[data-path]')) { const [part,key]=input.dataset.path.split('.'); wanted[part][key]=input.type==='number' ? Number(input.value) : input.value; }
-    try { await post('/api/save',wanted); await load(); server(); jobs(); toast(t('common.saved')); } catch (error) { $('error').textContent=error.message; }
+    try { await post('/api/save',wanted); await load(); server(); offerPreview(); jobs(); toast(t('common.saved')); } catch (error) { $('error').textContent=error.message; }
 };
 const closeMenu=() => { $('menu').hidden=true; $('gear').ariaExpanded=false; };
 $('gear').onclick=() => { $('menu').hidden=!$('menu').hidden; $('gear').ariaExpanded=!$('menu').hidden; };
@@ -461,12 +672,9 @@ $('import-file').onchange=async () => {
     $('import-file').value='';
 };
 $('automatic').checked=automatic();
-$('automatic').onchange=() => { localStorage.setItem('preview',$('automatic').checked ? 'on' : 'off'); if (page==='plugins') offerPreview(); };
-$('language').onchange=() => { language=$('language').value; localStorage.setItem('language',language); words(); refresh(); jobs(); };
+$('automatic').onchange=() => { localStorage.setItem('preview',$('automatic').checked ? 'on' : 'off'); refresh(); if (page==='plugins') offerPreview(); };
+$('language').onchange=() => { language=$('language').value; localStorage.setItem('language',language); words(); refresh(); draw(); jobs(); };
 $('search').oninput=names;
-$('play').onclick=openPreview; $('close').onclick=closePreview;
-for (const id of ['place','sides']) $(id).onchange=() => { if (folder) startFrames(); };
-$('again').onclick=() => { if (folder) startFrames(); };
 for (const action of ['start','stop','restart','build']) $(action).onclick=() => {
     if (action==='restart' && !confirm('Restart the web game now? Players in the game are disconnected.')) return;
     post('/api/'+action).then(jobs,error => toast(error.message,true));

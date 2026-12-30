@@ -52,6 +52,19 @@ bool PakRegistry::Exists(const char* filename,bool looseOnly) const {
     return valid;
 }
 
+void* PakRegistry::Read(const char* filename,std::uint32_t* size,bool looseOnly) {
+    const auto path=web::nativePath(filename);
+    auto* f=path ? readReady(*path,looseOnly) : nullptr;
+    if (!f) return nullptr;
+    LARGE_INTEGER bytes{};
+    void* data=GetFileSizeEx(f,&bytes) ? std::malloc(bytes.LowPart+8) : nullptr;
+    if (data && std::fread(data,1,bytes.LowPart,f)!=bytes.LowPart) { std::free(data); data=nullptr; }
+    std::fclose(f);
+    if (data && size) *size=bytes.LowPart;
+    return data;
+}
+BOOL PakRegistry::Free(void* data) { std::free(data); return TRUE; }
+
 HANDLE CreateFileA(const char* path,DWORD access,DWORD,void*,DWORD disposition,DWORD,HANDLE) {
     const auto name=web::nativePath(path);
     if (access!=GENERIC_READ || disposition!=OPEN_EXISTING || !name) return INVALID_HANDLE_VALUE;

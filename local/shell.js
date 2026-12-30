@@ -13,7 +13,7 @@ let downloading=false, notSaving=false;
 const show=(text,done,total) => { if (previewing || state.started) status.textContent=text; else progress(text,done,total); };
 const running=() => show(notSaving ? 'The game files are not being saved: another tab uses them, the browser has no room left, or this window does not allow it.' : '');
 function close(title,text) {
-    if (previewing) return show(text || title);
+    if (previewing) return parent.postMessage({failed:text || title},location.origin);
     game.hidden=true; landing.hidden=false;
     end(title,text);
 }
@@ -37,6 +37,8 @@ worker.onmessage=({data:m}) => {
         else if (m.bytes) { downloading=state.started; show(`Downloading ${megabytes(m.bytes)}…`); }
         return;
     }
+    if (m.kind==='scene') { const {kind,...scene}=m; state.scene=scene; parent.postMessage({scene},location.origin); return; }
+    if (m.kind==='picture') return parent.postMessage({picture:m.blob},location.origin);
     if (m.kind==='saving') { state.saving=m.saving; notSaving=!m.saving; return; }
     if (m.kind==='sound') return sounds.receive(m.message);
     if (m.kind==='windowState') { if (!document.body.dataset.preview) localStorage.setItem(storageKey,m.raw); return; }
@@ -108,8 +110,10 @@ editor.addEventListener('blur',() => { held.clear(); input({kind:'held',keys:[]}
 function mouse(event,wheel=0) {
     const box=canvas.getBoundingClientRect();
     input({kind:'mouse',x:Math.floor((event.clientX-box.left)*size.width/box.width),
-        y:Math.floor((event.clientY-box.top)*size.height/box.height),buttons:event.buttons,wheel});
+        y:Math.floor((event.clientY-box.top)*size.height/box.height),buttons:event.buttons,wheel,
+        across:(event.clientX-box.left)/box.width,down:(event.clientY-box.top)/box.height});
 }
+if (previewing) canvas.addEventListener('pointerleave',() => input({kind:'leave'}));
 canvas.addEventListener('pointerdown',async event => {
     editor.focus({preventScroll:true});
     canvas.setPointerCapture(event.pointerId);
@@ -120,8 +124,6 @@ for (const type of ['pointermove','pointerup']) canvas.addEventListener(type,eve
 canvas.addEventListener('wheel',event => { event.preventDefault(); mouse(event,-Math.sign(event.deltaY)*120); },{passive:false});
 canvas.addEventListener('contextmenu',event => event.preventDefault());
 
-const size={width:canvas.width,height:canvas.height};
-const offscreen=canvas.transferControlToOffscreen();
 // The server's choices, as {ActorLookup:{on:true,settings:{Verify:false}}}. ?ActorLookup=0 turns one
 // off for this page, ?ActorLookup.Verify=1 changes a setting. A list is written with commas.
 const plugins=JSON.parse(document.body.dataset.plugins);
@@ -140,11 +142,13 @@ const preview=document.body.dataset.preview ? await new Promise(resolve => {
     parent.postMessage('ready',location.origin);
 }) : null;
 document.body.classList.toggle('preview',!!preview);
-if (preview) { landing.hidden=true; game.hidden=false; }
+if (preview) { landing.hidden=true; game.hidden=false; [canvas.width,canvas.height]=preview.size; }
+const size={width:canvas.width,height:canvas.height};
+const offscreen=canvas.transferControlToOffscreen();
 const {folder=null,stream=false}=preview ?? (document.body.dataset.choose ? await choose(!!document.body.dataset.stream) : {});
 show('Starting the game…');
 worker.postMessage({kind:'start',canvas:offscreen,content:document.body.dataset.content,folder,stream,
     ports:JSON.parse(document.body.dataset.ports),
     plugins:preview ? preview.plugins : Object.fromEntries(Object.entries(plugins).filter(([,{on}]) => on).map(([name,{settings}]) => [name,settings])),
-    scene:preview?.place,
+    preview:preview?.scene,
     windowState:preview ? null : localStorage.getItem(storageKey)},[offscreen]);

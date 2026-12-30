@@ -9,6 +9,8 @@ struct Sample {int x,y; unsigned buttons; int wheel; bool move;};
 Sample events[128];
 unsigned head=0,count=0,lastButtons=0;
 }
+void CMouse::SetX(int value) { pendingX=x=value; }
+void CMouse::SetY(int value) { pendingY=y=value; }
 // Only the wheel arrives as a message, so that plugins can hook it. The page sends the rest as samples.
 void CMouse::Message(HWND,UINT message,WPARAM keys,LPARAM) {
     if (message==WM_MOUSEWHEEL) pendingWheel=static_cast<std::int16_t>(keys>>16);

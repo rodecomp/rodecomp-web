@@ -1,4 +1,5 @@
 """Link the client with its plugins and retain actionable failures; no unresolved imports allowed."""
+import hashlib
 import json
 from pathlib import Path
 import re
@@ -15,12 +16,34 @@ from window_lifetimes import ADAPTED_UNITS, generated_name
 from window_units import C_UNITS, CRT_UNITS, LINKED_SOURCES, SERIAL_UNITS, WINDOW_UNITS
 
 
+# These only matter after the game's own objects are built.
+LATER={'scripts/link_modes.py','scripts/plugin_units.py','scripts/preview_scenes.py','scripts/link_archive.py','scripts/notices.py'}
+
+
+def game_state():
+    """Identifies everything the game's objects are built and tested from, and the objects themselves."""
+    found=hashlib.sha256(IMAGE.encode())
+    sources=[ROOT/'upstream.lock',*(path for name in ('scripts','platform','compat','renderer','gateway','tests') for path in (ROOT/name).rglob('*'))]
+    built=[path for path in (BUILD/'modes').glob('*') if path.suffix in ('.o','.h','.inc','.cpp','.txt') and path.name!='link-map.txt']
+    for path in sorted((*sources,*built)):
+        name=path.relative_to(ROOT).as_posix()
+        if not path.is_file() or '__pycache__' in name or name in LATER or name.startswith('platform/plugins/'): continue
+        found.update(name.encode()+b'\0'+hashlib.sha256(path.read_bytes()).digest())
+    return found.hexdigest()
+
+
 def main():
     pins=snapshot()
     directory=BUILD/'modes'
     # The page keeps serving its previous build until this one links.
     for name in ('link.json','link.log','link-map.txt'): (directory/name).unlink(missing_ok=True)
-    subprocess.run([sys.executable,'scripts/contracts.py','--gate','modes'],cwd=ROOT,check=True)
+    checked=directory/'checked.sha256'
+    if checked.is_file() and checked.read_text()==game_state(): print('[1/3] Game code: unchanged',flush=True)
+    else:
+        print('[1/3] Game code: compiling and testing',flush=True)
+        checked.unlink(missing_ok=True)
+        subprocess.run([sys.executable,'scripts/contracts.py','--gate','modes'],cwd=ROOT,check=True)
+        checked.write_text(game_state())
     command=['em++','-std=c++20','-fexceptions','-Icompat/include','-Iupstream/rodecomp/Source',
              'build/modes/SnapObject.o','build/modes/SnapMgr.o','build/modes/SnapRectangle.o','build/modes/WindowSnapping.o',
              'build/modes/WindowPolicy.o','build/modes/ActorNameCard.o','build/modes/ActorNameRequests.o',
@@ -69,14 +92,15 @@ def main():
              # Unoptimized Asyncify output exceeds the browsers' limit on locals per function.
              '-O2','--no-entry','-sENVIRONMENT=worker','-sMODULARIZE=1','-sERROR_ON_UNDEFINED_SYMBOLS=1',
              # Native code and installed files disagree on letter case, as Windows allows.
-             '-sCASE_INSENSITIVE_FS=1','-sALLOW_MEMORY_GROWTH=1','-sSTACK_SIZE=1MB','-sEXPORTED_RUNTIME_METHODS=FS,ccall,HEAPU8',
-             '-sEXPORTED_FUNCTIONS=_web_step_mode','-Wl,--error-limit=0','-Wl,-Map=build/modes/link-map.txt',
+             '-sCASE_INSENSITIVE_FS=1','-sALLOW_MEMORY_GROWTH=1','-sSTACK_SIZE=1MB','-sEXPORTED_RUNTIME_METHODS=FS,ccall,HEAPU8,HEAPF32,UTF8ToString,stringToNewUTF8',
+             '-sEXPORTED_FUNCTIONS=_web_step_mode,_malloc,_free','-Wl,--error-limit=0','-Wl,-Map=build/modes/link-map.txt',
              # Keep function names, so a failure names its native function.
              '--profiling-funcs','-sEXPORT_EXCEPTION_HANDLING_HELPERS=1']
+    print('[2/3] Plugins and preview scenes: compiling what changed',flush=True)
     build_plugins()
+    print('[3/3] Linking the client',flush=True)
     command+=(directory/'plugins/link.txt').read_text(encoding='utf-8').split()
     log=directory/'link.log'
-    import hashlib
     def fingerprint(path):
         return hashlib.sha256(path.read_bytes()).hexdigest()
     objects=[ROOT/path for path in command if path.endswith('.o')]

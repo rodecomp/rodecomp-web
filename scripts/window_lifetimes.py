@@ -47,7 +47,16 @@ ADAPTED_UNITS={
     'Utility/Cipher/Rijndael.cpp':('e5c968b973321c2a03f37357e160426847196977e2f93ebd281712948c839f71',()),
     'Utility/Math/ClientAngles.cpp':('2fa15020f6e8d4293dc9b674468bb2683e21951bd14e03f1695c5b93590a335c',()),
     'Contents/Skills/GraffiSkill.cpp':('629af3847fc44a6a32d4aa149887deda7e8695dd76843732396cc29cdb215e45',()),
-    'Resource/World/WorldResource.cpp':('5dd1389fe926790219bb8b135474449cf4d544d7ce518d629e8db828a664f524',()),
+    # In the native binary g_worldLighting is the middle of g_weatherEffect: the map's light also tints ground and models.
+    'Resource/World/WorldResource.cpp':('5dd1389fe926790219bb8b135474449cf4d544d7ce518d629e8db828a664f524',(
+        (b'#include "Client/Application/ErrorDialog.h"',b'#include "Client/Application/ErrorDialog.h"\n#include "Contents/Map/MapSkyMgr.h"'),
+        (b'  SetLightColor(g_worldLighting.secondaryDiffuse, this->diffuse);',
+         b'  SetLightColor(g_worldLighting.secondaryDiffuse, this->diffuse);\n'
+         b'  for (int i = 0; i < 3; ++i) {\n'
+         b'    g_weatherEffect.color[i] = g_worldLighting.diffuse[i];\n'
+         b'    g_weatherEffect.targetColor[i] = g_worldLighting.secondaryDiffuse[i];\n'
+         b'    g_weatherEffect.fog[i] = g_worldLighting.ambient[i];\n'
+         b'  }'))),
     'Contents/Effects/Particles/Particle.cpp':('2a144659f6f17248acab9acc3d62d7fa65bb2855111f089cc0114f031e87f661',(
         (b'_splitpath(name.c_str(), nullptr, directory, nullptr, nullptr)',b'web::copyDirectory(directory, name)'),)),
     'Contents/Schedule/EmotionSchedule.cpp':('6226ba30c24f575bc6220e661c7d3e776e9c84f20ee1b9cd919b3d913c7fe637',()),

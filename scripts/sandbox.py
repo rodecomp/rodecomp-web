@@ -13,7 +13,7 @@ IMAGE = 'emscripten/emsdk@sha256:90b757eb11fa9a0e3ce4d2d9f76d932a56018e4accc37b5
 def snapshot():
     pins = json.loads((ROOT / 'upstream.lock').read_text())
     result = {}
-    for key, name in [('game', 'rodecomp'), ('plugins', 'rodecomp-plugins')]:
+    for key, name in [('game', 'rodecomp'), ('plugins', 'rodecomp-plugins'), ('scenes', 'rodecomp-scenes')]:
         repo = ROOT / 'upstream' / name
 
         def git(*args):
@@ -24,7 +24,7 @@ def snapshot():
         if head != pins[key]['sha'] or status or git('rev-parse', '--abbrev-ref', 'HEAD') != 'HEAD':
             raise RuntimeError(f'{name}: expected clean detached {pins[key]["sha"]}, got {head}\n{status}')
         result[key] = dict(commit=head, tree=git('rev-parse', 'HEAD^{tree}'), status=status)
-    link = git('ls-tree', 'HEAD', 'rodecomp').split()[2]
+        if key == 'plugins': link = git('ls-tree', 'HEAD', 'rodecomp').split()[2]
     pairing = dict(game=result['game']['commit'], plugins=result['plugins']['commit'], game_gitlink=link)
     if link != pins['plugins']['game_gitlink']:
         raise RuntimeError('Plugin gitlink mismatch')
@@ -39,7 +39,7 @@ def source_mount(pins):
     """Copy the pinned sources once: reading them through a desktop bind mount dominates builds."""
     if sys.platform == 'linux':
         return []
-    volume = 'rodecomp-web-' + '-'.join(pins[key]['tree'][:16] for key in ('game', 'plugins'))
+    volume = 'rodecomp-web-' + '-'.join(pins[key]['tree'][:16] for key in ('game', 'plugins', 'scenes'))
     subprocess.run(['docker', 'run', '--rm', '--network=none', '-v', f'{ROOT / "upstream"}:/in:ro',
                     '-v', f'{volume}:/out', IMAGE, 'sh', '-ec', '''
         exec 9>/out/.lock

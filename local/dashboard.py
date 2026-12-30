@@ -13,6 +13,7 @@ With a command it changes the plugins without the page, for example:
 """
 import argparse
 from collections import deque
+from functools import lru_cache
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
@@ -26,10 +27,11 @@ ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
 import install
 from local import release
+from local.data import Changed, Data
 
 HOST='127.0.0.1'
 CONFIG=ROOT/'server.json'
-PAGE=ROOT/'local/dashboard.html'
+PAGE=(ROOT/'local/dashboard.html').read_bytes() # Once, so that the page always fits the server that runs.
 FONTS={f'/inter-{name.lower()}.ttf':ROOT/f'upstream/rodecomp-plugins/tools/plugin-manager/crates/ro-plugins/assets/Inter-{name}.ttf' for name in ('Regular','SemiBold')}
 LIMIT=1<<20
 NO_WINDOW=getattr(subprocess,'CREATE_NO_WINDOW',0)
@@ -71,6 +73,13 @@ started={} # The configuration the running game was started with.
 def manifests():
     path=release.files(ROOT)[release.PLUGINS]
     return json.loads(path.read_text(encoding='utf-8')) if path.is_file() else dict(plugins={},recommended=[],left={},texts={},window={})
+
+
+NO_PREVIEWS=dict(scenes={},plugins={},settings=[],camera=[],texts={},media=[]) # Versions from before the scenes have none.
+
+
+@lru_cache(1)
+def client_files(folder): return Data(Path(folder))
 
 
 def load():
@@ -132,7 +141,7 @@ def state():
     config,found=load(),manifests()
     game,page=config.get('game',{}),config.get('page',{})
     return dict(source=install.SOURCE,plugins=found['plugins'],recommended=found.get('recommended',[]),left=found['left'],
-        texts=found.get('texts',{}),window=found.get('window',{}),
+        texts=found.get('texts',{}),window=found.get('window',{}),previews=found.get('previews',NO_PREVIEWS),
         config=dict(game={'host':HOST,'login':6900,'character':6121,'map':5121,**game},
             page=dict(address=page.get('address',''),port=page.get('port',8443),certificate=page.get('certificate',''),key=page.get('key',''),
                       kind='proxy' if page.get('proxy') else 'files' if page.get('certificate') or not page.get('address') else 'none'),
@@ -281,16 +290,16 @@ def preview(name):
     return (files[name].read_bytes(),release.PAGES['/'+name][1]) if '/'+name in release.PAGES else None
 
 
-OWN="default-src 'none'; connect-src 'self'; font-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; frame-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+OWN="default-src 'none'; connect-src 'self'; img-src data: blob:; font-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; frame-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
 PLAYED="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' blob: data:; media-src blob:; frame-ancestors 'self'; base-uri 'none'; form-action 'none'"
 
 
 class Handler(BaseHTTPRequestHandler):
-    def answer(self,status,body,mime='application/json',policy=OWN):
+    def answer(self,status,body,mime='application/json',policy=OWN,packed=False):
         body=body if isinstance(body,bytes) else json.dumps(body).encode()
         self.send_response(status)
         for name,value in (('Content-Type',mime),('Content-Length',str(len(body))),('Cache-Control','no-store'),('X-Content-Type-Options','nosniff'),
-                           ('Content-Security-Policy',policy)):
+                           ('Content-Security-Policy',policy),*([('Content-Encoding','gzip')] if packed else [])):
             self.send_header(name,value)
         self.end_headers()
         self.wfile.write(body)
@@ -302,10 +311,18 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         if not self.allowed(): return self.answer(403,{})
-        if self.path=='/': return self.answer(200,PAGE.read_bytes(),'text/html; charset=utf-8')
+        if self.path=='/': return self.answer(200,PAGE,'text/html; charset=utf-8')
         if self.path in FONTS and FONTS[self.path].is_file(): return self.answer(200,FONTS[self.path].read_bytes(),'font/ttf')
         if self.path=='/api/state': return self.answer(200,state())
         if self.path=='/api/jobs': return self.answer(200,dict(game=GAME.state(),build=BUILD.state(),pending=pending()))
+        # The previews read the game data folder like players do.
+        if self.path.startswith('/data/'):
+            try:
+                files=client_files(load()['data']['folder'])
+                body,packed=(files.listing(),True) if self.path=='/data/index' else files.answer(self.path[6:])
+            except Changed: return self.answer(409,{})
+            except (ValueError,KeyError,OSError): return self.answer(404,{})
+            return self.answer(200,body,'application/octet-stream',packed=packed)
         # The client asks for its font at this address.
         name='font' if self.path=='/font' else self.path.removeprefix('/preview/') if self.path.startswith('/preview/') else None
         try: found=None if name is None else preview(name)

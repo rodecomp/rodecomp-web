@@ -8,5 +8,8 @@
     "url": "https://github.com/rodecomp/rodecomp-plugins.git",
     "sha": "0376c3f8f27234abaf88b6357e85e7d05ed02415",
     "game_gitlink": "625f1374b1e2a22a7460c8d001f51b193223918f"
+  },
+  "scenes": {
+    "sha": "9ad5b8e64cb797463291e76f74bf9457545e3503"
   }
 }

@@ -30,7 +30,7 @@ function settings(text) {
 export async function openFolder(files,replaced) {
     const module=await createArchive(), reader=new FileReaderSync();
     const all=new Map(files.map(([path,file]) => [path.toLowerCase(),file]));
-    const archive=new Map(), loose=new Map();
+    const archive=new Map(), loose=new Map(), listed=[];
     const bytes=(file,start=0,end=file.size) => file.read ? file.read(start,end) : new Uint8Array(reader.readAsArrayBuffer(file.slice(start,end)));
     const text=path => all.has(path) ? utf8.decode(bytes(all.get(path))) : null;
 
@@ -78,7 +78,28 @@ export async function openFolder(files,replaced) {
         let names;
         try { names=korean.decode(lines.subarray(0,length)).split('\n'); }
         catch { names=entries.map(({at,end}) => decode(table.subarray(at,end))); }
-        entries.forEach((entry,i) => archive.set(names[i].replaceAll('\\','/').toLowerCase(),entry));
+        names=names.map(name => name.replaceAll('\\','/').toLowerCase());
+        entries.forEach((entry,i) => archive.set(names[i],entry));
+        listed.push([lines.subarray(0,length),names]);
+    }
+
+    // The client asks Windows for files by CP949 bytes, which Windows reads in its own code page. Translations store
+    // their Korean folders under the names that gives. The archives hold the bytes: they tell which name is meant.
+    function restoreNames() {
+        const strange=part => /[^\0-\x7f]/.test(part) && !/[가-힣]/.test(part), wanted=new Set([...loose.keys()].flatMap(path => path.split('/').filter(strange)));
+        if (!wanted.size) return;
+        const meant=new Map();
+        for (const [bytes,names] of listed) for (const page of ['utf-8','windows-1252']) {
+            new TextDecoder(page).decode(bytes).split('\n').forEach((name,i) => {
+                if (!strange(name)) return;
+                const parts=names[i].split('/');
+                name.replaceAll('\\','/').toLowerCase().split('/').forEach((part,at) => { if (wanted.has(part)) meant.set(part,parts[at]); });
+            });
+        }
+        for (const [path,file] of [...loose]) {
+            const real=path.split('/').map(part => meant.get(part) ?? part).join('/');
+            if (real!==path) { loose.delete(path); loose.set(real,file); }
+        }
     }
 
     const list=text('data.ini');
@@ -92,6 +113,7 @@ export async function openFolder(files,replaced) {
     for (const [,path] of order) index(path);
 
     for (const [path,file] of all) if (path.includes('/') && FOLDERS.includes(path.split('/')[0])) loose.set(path,file);
+    restoreNames();
     const disabled=(text('plugins/disabled.txt') ?? '').split(/\s+/);
     const plugin=name => disabled.includes(name) ? null : text(`plugins/${name.toLowerCase()}.toml`);
     if (plugin('ReadDataFolderFirst')!==null) for (const path of loose.keys()) archive.delete(path);

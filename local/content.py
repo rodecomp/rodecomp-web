@@ -36,15 +36,16 @@ class Content:
     The client reads archives first. File choices the desktop plugins make are applied here.
     local/folder.js applies the same rules in the page."""
     def __init__(self,folder):
-        self.archive,self.loose={},{}
+        self.archive,self.loose,raws={},{},[]
         order=[]
         for line in (folder/'DATA.INI').read_text(encoding='latin-1').splitlines():
             number,_,name=line.partition('=')
             if name.strip() and number.strip().isdigit(): order.append((int(number),folder/name.strip()))
-        for _,path in sorted(order,reverse=True): self.index(path)
+        for _,path in sorted(order,reverse=True): raws+=self.index(path)
         for name in FOLDERS:
             for path in (folder/name).rglob('*'):
                 if path.is_file(): self.loose[path.relative_to(folder).as_posix().lower()]=path
+        self.restore_names(raws)
         if plugin(folder,'ReadDataFolderFirst') is not None:
             for name in self.loose: self.archive.pop(name,None)
         for setting,options in (plugin(folder,'CustomPaths') or {}).get('settings',{}).items():
@@ -57,7 +58,26 @@ class Content:
                 self.archive.pop(name,None)
                 self.loose[name]=source
 
+    def restore_names(self,raws):
+        """Give loose files the Korean names the client means.
+
+        It asks Windows for files by CP949 bytes, which Windows reads in its own code page. Translations store
+        their Korean folders under the names that gives. The archives hold the bytes: they tell which name is meant."""
+        strange=lambda part: not part.isascii() and not any('가'<=c<='힣' for c in part)
+        wanted={part for path in self.loose for part in path.split('/') if strange(part)}
+        if not wanted: return
+        western=lambda raw: ''.join(bytes([b]).decode('cp1252','ignore') or chr(b) for b in raw)
+        meant={}
+        for raw in raws:
+            if raw.isascii(): continue
+            parts=decode(raw).replace('\\','/').lower().split('/')
+            for name in (raw.decode('utf-8','replace'),western(raw)):
+                shown=name.replace('\\','/').lower().split('/')
+                if len(shown)==len(parts): meant.update((a,b) for a,b in zip(shown,parts) if a in wanted)
+        self.loose={'/'.join(meant.get(part,part) for part in path.split('/')):file for path,file in self.loose.items()}
+
     def index(self,path):
+        """Adds an archive's entries. Returns their names as stored."""
         with path.open('rb') as file:
             header=file.read(46)
             offset,count,version=struct.unpack('<QII',header[30:])
@@ -67,15 +87,17 @@ class Content:
             table=zlib.decompress(file.read(packed))
             keys=archive_keys(file.read(extra))
         if len(table)!=size: raise ValueError(f'{path.name}: damaged index')
-        at=0
+        at,raws=0,[]
         for _ in range(count):
             end=table.index(0,at)
             stored,aligned,decoded,flags,start=struct.unpack_from('<IIIBQ',table,end+1)
             # Folder records have neither flag and no data.
             if flags&(1|SEALED) or not flags and decoded:
                 raw=table[at:end]
+                raws.append(raw)
                 self.archive[decode(raw).replace('\\','/').lower()]=(path,46+start,stored,decoded,aligned,flags,raw,keys)
             at=end+22
+        return raws
 
     def listing(self):
         return json.dumps({'archive':[[name,entry[3]] for name,entry in self.archive.items()],

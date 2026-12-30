@@ -16,3 +16,9 @@ unsigned char g_multitexture = 1;
 CRenderSystemBase* web::makeRenderSystem() {
     return new PluginRenderSystem(RENDER_BACKEND_DX9,MakeWebGLRenderer().release());
 }
+
+// For the preview scenes that look at a window from close by: the canvas keeps its size and shows the picture larger.
+bool webResizePicture(CRenderSystemBase& system,int width,int height) {
+    auto& own=static_cast<PluginRenderSystem&>(system);
+    return own.Resize(width,height,own.IsWindowed())>=0;
+}

@@ -50,8 +50,9 @@ inline BOOL QueryPerformanceCounter(LARGE_INTEGER* output) {
     output->QuadPart=static_cast<LONGLONG>(emscripten_get_now()*1000); // In QueryPerformanceFrequency's microseconds.
     return TRUE;
 }
-// Every plugin is part of the client, so there is no other module to find, and no environment.
-inline HMODULE GetModuleHandleA(const char*) { return nullptr; }
+// Every plugin is part of the client, so there is no other module to find, and no environment. Only the renderer
+// answers, for the frame rate (GetProcAddress in mode_guards.cpp).
+inline HMODULE GetModuleHandleA(const char* name) { return name && !std::strcmp(name,"RendererCore.dll") ? LoadLibraryA(name) : nullptr; }
 inline HMODULE GetModuleHandleW(const wchar_t*) { return nullptr; }
 inline DWORD GetEnvironmentVariableA(const char*,char*,DWORD) { return 0; }
 // The native form follows each text buffer with its size, which the plugins' formats already limit.

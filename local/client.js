@@ -2,7 +2,7 @@
 importScripts('modes.js');
 
 const phases=[];
-let client, place=null, running=false, busy=false, stopped=false, leftButton=false, steps=0, stepTime=0;
+let client, scene=null, shown='', resting=false, waiting=false, picture=null, running=false, busy=false, stopped=false, leftButton=false, steps=0, stepTime=0;
 const post=(kind,fields={}) => postMessage({kind,...fields});
 const enter=phase => { phases.push(phase); post('phase',{phase}); };
 const stream=() => client.gameStream.state;
@@ -20,8 +20,10 @@ graphics.deleteTexture=function(texture) { if (texture) --textures; deleteTextur
 // the next visit. With neither, the files come from a test's content server.
 // ports: the phase behind each port the game server names, such as {6121:'character',5121:'map'}.
 // plugins: the plugins that are on, each with all its settings, such as {ActorLookup:{Verify:false}}.
-// scene: for a preview, one of the places in scene.js. No server is contacted.
-async function start({canvas,content,folder,stream:streamed,windowState,plugins,ports,scene}) {
+// preview: the scene of a preview, as the RO_PREVIEW_ values that platform/plugins/preview/scene.cpp reads.
+// No server is contacted.
+async function start({canvas,content,folder,stream:streamed,windowState,plugins,ports,preview}) {
+    scene=preview;
     enter('capabilities');
     const probe=new OffscreenCanvas(1,1).getContext('webgl2');
     if (!probe) throw new Error('WebGL 2 is not available in this browser');
@@ -29,20 +31,27 @@ async function start({canvas,content,folder,stream:streamed,windowState,plugins,
     enter('mount');
     const [{contentFs,fetchSync,openServer},{Stream},{createText},{createSound,encodeScreenshot},{windowSettings}]=
         await Promise.all(['files','stream','text','media','window-settings'].map(name => import(`./${name}.js`)));
-    let connection=new Stream();
-    if (scene) {
-        const {Scene,PLACES}=await import('./scene.js');
-        connection=new Scene(place=PLACES[scene]);
-    }
+    // A scene plays a recording, and its login screen has no server to reach.
+    const connection=scene ? {state:'closed',generation:0,pending:0,connect() { this.state='failed'; return ++this.generation; },
+        close() { this.state='closed'; },read() { return this.state; },write() { return this.state; }} : new Stream();
     const list=name => JSON.parse(new TextDecoder().decode(fetchSync(name)));
-    const remote=streamed ? await (await import('./remote.js')).openRemote(state => post('download',state)) : null;
+    const remote=streamed ? await (await import('./remote.js')).openRemote(state => post('download',state),!scene) : null;
     const files=folder || remote ? await (await import('./folder.js')).openFolder(folder ?? remote.files,list('replaced.json')) : openServer(content);
     if (remote) {
         post('saving',{saving:remote.saving});
         await remote.prepare(files,list('startup.json'));
     }
+    // The scenes' own maps, which no game client has.
+    if (scene) {
+        const bytes=fetchSync('rooms.bin'), length=new DataView(bytes.buffer).getUint32(0,true), rooms=new Map(), {read,find,place}=files;
+        let at=4+length;
+        for (const [path,size] of JSON.parse(new TextDecoder().decode(bytes.subarray(4,at)))) { rooms.set(path,bytes.subarray(at,at+size)); files.index.loose.push([path,size]); at+=size; }
+        files.read=(root,path) => (root==='loose' && rooms.get(path)) || read(root,path);
+        files.find=path => rooms.get(path) ?? find(path);
+        files.place=path => rooms.has(path) ? null : place(path); // Nothing to download.
+    }
     const fonts=await createText([fetchSync('/font')]);
-    const decoders=new Map([[949,'euc-kr'],[65001,'utf-8'],[1252,'windows-1252'],[0,'windows-1252']]
+    const decoders=new Map([[949,'euc-kr'],[129,'euc-kr'],[65001,'utf-8'],[1252,'windows-1252'],[0,'windows-1252']]
         .map(([page,name]) => [page,new TextDecoder(name)]));
     // The client draws and measures the same few texts again on most frames.
     const runs=new Map();
@@ -53,7 +62,7 @@ async function start({canvas,content,folder,stream:streamed,windowState,plugins,
         return encodeScreenshot(pixels,width,height,{bottomUp:false});
     };
     client=await Module({
-        canvas, sound, gameStream:connection, plugins,
+        canvas, sound, gameStream:connection, plugins, preview:scene,
         preRun:[module => {
             for (const root of ['archive','loose']) {
                 module.FS.mkdir('/'+root);
@@ -80,7 +89,7 @@ async function start({canvas,content,folder,stream:streamed,windowState,plugins,
         uiSettings:windowSettings(windowState,raw => post('windowState',{raw})),
         // The server knows the real addresses. The page only says which phase comes next.
         takeGameRoute(address,port,override) {
-            if (scene) return 'x'.repeat(32); // The scene takes any route.
+            if (scene) return '';
             // The account server's port field is unset; its built-in address text names port 6900.
             const wanted=Number(override.split(':')[1]) || port;
             const phase=wanted===6900 ? 'login' : ports[wanted];
@@ -98,28 +107,71 @@ async function start({canvas,content,folder,stream:streamed,windowState,plugins,
             blob:await jpeg(pixels,width,height)})
     });
     client._web_start_plugins();
+    if (scene && !client._web_start_preview()) throw new Error('The preview scene could not start');
     enter('renderer');
     const code=await client.ccall('web_start','number',[],[],{async:true});
     if (code) throw new Error(`Startup step ${code} failed`);
     if (scene) client._web_prepare_preview();
     if (client._web_begin_login()) throw new Error('Login mode refused');
     running=true;
+    if (scene) picture=() => canvas.convertToBlob({type:'image/webp'}).then(blob => post('picture',{blob}));
     post('started');
+    again();
+}
+
+function again() {
+    if (waiting || resting || !running) return;
+    waiting=true;
     requestAnimationFrame(frame);
 }
 
 // These calls only queue input. They must also run while a frame is suspended, because
 // a native message box waits for its answer inside one frame.
 function deliver(m) {
-    if (m.kind==='mouse') client._web_mouse(m.x,m.y,m.buttons,m.wheel);
-    else if (m.kind==='key') client._web_key(m.key,m.scan,m.down,m.repeat,m.alt);
+    if (m.kind==='mouse') {
+        if (scene) client._web_preview_mouse(m.across,m.down,m.buttons,m.wheel);
+        else client._web_mouse(m.x,m.y,m.buttons,m.wheel);
+    } else if (m.kind==='key') {
+        if (scene && client._web_preview_key(m.key,m.down)) return;
+        client._web_key(m.key,m.scan,m.down,m.repeat,m.alt);
+    }
     else if (m.kind==='text') client.ccall('web_text','number',['string'],[m.text]);
-    else if (m.kind==='cancel') { client._web_input_cancel(); client._web_mouse_cancel(); }
+    else if (m.kind==='cancel') { if (scene) client._web_preview_leave(1); client._web_input_cancel(); client._web_mouse_cancel(); }
+    else if (m.kind==='leave') client._web_preview_leave(0);
+    // Both sides of a comparison play from the same moment, and look the same way.
+    else if (m.kind==='pair') client._web_preview_pair(Math.max(0,Date.now()-m.from),Date.now()-m.start,m.control);
+    else if (m.kind==='mute') client._web_preview_mute(m.on);
+    else if (m.kind==='rest') { resting=m.on; again(); }
+    else if (m.kind==='picture') wanted=true;
+    else if (m.kind==='view') view(m.values);
+    else if (m.kind==='resetView') client._web_preview_reset_view();
+}
+
+// The camera of a scene as five numbers, or null when it has none. With values: look that way.
+function view(values) {
+    const at=client._malloc(20);
+    if (values) client.HEAPF32.set(values,at>>2);
+    const known=client._web_preview_view(at,values ? 1 : 0), now=known ? [...client.HEAPF32.subarray(at>>2,(at>>2)+5)] : null;
+    client._free(at);
+    return now;
+}
+
+// What the page around a preview shows beside it.
+function report() {
+    if (!client._web_preview_ready()) return;
+    const rows=client.UTF8ToString(client._web_preview_info()).split('\n').filter(Boolean).map(row => row.split('\t')), now={rows,view:view(),control:client._web_preview_control()}, text=JSON.stringify(now);
+    if (text!==shown) { shown=text; post('scene',{...now,start:Date.now()-client._web_preview_age()}); }
 }
 
 // The native frame may suspend, for example during a fade. Never enter it twice.
+let wanted=false, tick=0;
 async function frame() {
+    waiting=false;
     if (!running || busy) return;
+    // Scenes draw 30 pictures a second, on a common clock: both sides of a comparison show the same moments.
+    const now=Math.floor(Date.now()/33);
+    if (scene && now===tick && client._web_preview_ready() && !client._web_preview_smooth()) return again();
+    tick=now;
     busy=true;
     try {
         const started=performance.now();
@@ -127,11 +179,12 @@ async function frame() {
         ++steps; stepTime+=performance.now()-started;
         post('frame');
         if (result!==1) { running=false; post('stopped',{result}); }
-        else if (place && steps===1 && await client.ccall('web_enter_map','number',['string'],[place.map],{async:true}))
-            throw new Error('The preview could not enter its map');
+        else if (scene && steps%6===0) report();
+        // The canvas keeps its picture only until this frame ends.
+        if (wanted) { wanted=false; picture(); }
     } catch (error) { fail(error); }
     busy=false;
-    if (running) requestAnimationFrame(frame);
+    again();
 }
 
 function fail(error) {

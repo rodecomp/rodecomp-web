@@ -50,7 +50,8 @@ class Local(unittest.TestCase):
         history(plugins, [('rodecomp',self.old), ('rodecomp', self.new)])
         self.root = self.base/'port'
         self.lock = dict(schema=1, game=dict(url=str(game), sha=self.old),
-                         plugins=dict(url=str(plugins), sha=u.git(plugins,'rev-parse','HEAD^'), game_gitlink=self.old))
+                         plugins=dict(url=str(plugins), sha=u.git(plugins,'rev-parse','HEAD^'), game_gitlink=self.old),
+                         scenes=dict(sha=u.git(plugins,'rev-parse','HEAD')))
         history(self.root, [('upstream.lock',u.encode(self.lock)), ('.gitignore',b'/build/\n/upstream/\n')])
         self.temp = self.base/'fetch'
         self.temp.mkdir()

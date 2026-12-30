@@ -18,6 +18,7 @@ import re
 import subprocess
 import sys
 
+import preview_scenes
 from window_units import LINKED_SOURCES
 
 ROOT=Path(__file__).resolve().parents[1]
@@ -302,13 +303,18 @@ def shown(symbol):
     return subprocess.check_output(['/emsdk/upstream/bin/llvm-cxxfilt',symbol],text=True).strip()
 
 
-def compile_plugins(plugins):
-    """Compile each source that is not up to date. Returns {plugin: first error or None}."""
+def shared_inputs():
+    """Identifies what every plugin and scene is compiled with."""
     shared=sha256()
     for path in (Path(__file__),ROOT/'upstream.lock',ROOT/'scripts/sandbox.py',*sorted((ROOT/'platform').rglob('*.h')),
                  *sorted((ROOT/'platform/plugins/web').rglob('*.cpp')),*sorted(path for path in (ROOT/'compat').rglob('*') if path.is_file()),
                  *sorted((ROOT/'build/modes').glob('*.h'))):
         shared.update(path.as_posix().encode()+path.read_bytes())
+    return shared.hexdigest()
+
+
+def compile_plugins(plugins,shared):
+    """Compile each source that is not up to date. Returns {plugin: first error or None}."""
     def compile_source(job):
         name,source=job
         plugin,output=plugins[name],OUT/f'{name}-{Path(source).stem}.o'
@@ -316,7 +322,7 @@ def compile_plugins(plugins):
             '-include','atlconv.h','-include','platform/plugins/access.h',f"-I{plugin['folder']}",
             *(f"-I{plugins[other]['folder']}" for other in needed(plugins,name)),f'-D{name.upper()}_EXPORTS',
             *(f'-D{export}={export}_{name}' for export in ('RoPlugin_Init',*plugin['exports'])))
-        key=sha256(json.dumps([shared.hexdigest(),command]).encode()).hexdigest()
+        key=sha256(json.dumps([shared,command]).encode()).hexdigest()
         record=output.with_suffix('.json')
         if record.is_file():
             previous=json.loads(record.read_text(encoding='utf-8'))
@@ -335,12 +341,39 @@ def compile_plugins(plugins):
     return errors
 
 
+def compile_scenes(shared):
+    """The desktop manager's preview scenes, which are part of the client but start only in a preview. Returns their objects."""
+    headers=sha256(shared.encode())
+    for path in sorted(path for path in preview_scenes.OUT.rglob('*') if path.is_file() and path.suffix!='.cpp'):
+        headers.update(path.as_posix().encode()+path.read_bytes())
+    jobs=[*(preview_scenes.OUT/preview_scenes.FOLDER/f'{name}.cpp' for name in preview_scenes.SOURCES),preview_scenes.OUT/'BenchmarkScene.cpp',
+          ROOT/'platform/plugins/preview/scene.cpp']
+    def compile_source(path):
+        output=OUT/f'scene-{path.stem}.o'
+        command=compile_unit(path,output,'-w','-include','platform/mode_edit.h','-include','platform/mode_settings.h','-include','atlconv.h',
+            '-include','platform/plugins/access.h','-include','platform/plugins/preview/names.h','-Iupstream/rodecomp/ThirdParty/jsoncpp/include',
+            f"-I{(preview_scenes.OUT/preview_scenes.FOLDER).relative_to(ROOT).as_posix()}",f'-DRoPlugin_Init=RoPlugin_Init_{path.stem}',
+            f'-DRoPlugin_Shutdown=RoPlugin_Shutdown_{path.stem}')
+        key,record=sha256(json.dumps([headers.hexdigest(),command]).encode()+path.read_bytes()).hexdigest(),output.with_suffix('.key')
+        if output.is_file() and record.is_file() and record.read_text()==key: return output
+        record.unlink(missing_ok=True)
+        subprocess.run(command,cwd=ROOT,check=True)
+        record.write_text(key)
+        return output
+    with ThreadPoolExecutor(os.cpu_count()) as pool: return list(pool.map(compile_source,jobs))
+
+
 def build():
     """Run on the host: find the plugins, then compile in the container."""
     from sandbox import run
     OUT.mkdir(parents=True,exist_ok=True)
     plugins=discover()
-    page=dict(recommended=recommend(plugins),texts=translations(plugins),window=window_texts())
+    page=dict(recommended=recommend(plugins),texts=translations(plugins),window=window_texts(),previews=preview_scenes.catalog(plugins))
+    (OUT/'rooms.bin').write_bytes(preview_scenes.rooms())
+    media=preview_scenes.media(plugins)
+    page['previews']['media']=list(media)
+    (OUT/'media.json').write_text(json.dumps(media,ensure_ascii=False),encoding='utf-8')
+    preview_scenes.prepare()
     (OUT/'found.json').write_text(json.dumps(plugins),encoding='utf-8')
     (OUT/'page.json').write_text(json.dumps(page,ensure_ascii=False),encoding='utf-8')
     run('python3','-B','scripts/plugin_units.py','--inside')
@@ -350,10 +383,13 @@ def inside():
     adapt_sdk()
     plugins=json.loads((OUT/'found.json').read_text(encoding='utf-8'))
     subprocess.run(compile_unit(ROOT/'platform/plugins/host.cpp',OUT/'host.o'),cwd=ROOT,check=True)
-    errors=compile_plugins(plugins)
+    shared=shared_inputs()
+    errors=compile_plugins(plugins,shared)
+    scenes=compile_scenes(shared)
     # Compiled here only to know what they define.
     sources=[OUT/f'source-{Path(source).stem}.o' for source in LINKED_SOURCES]
-    for source,output in zip(LINKED_SOURCES,sources): subprocess.run(compile_unit(source,output,'-w'),cwd=ROOT,check=True)
+    with ThreadPoolExecutor(os.cpu_count()) as pool:
+        list(pool.map(lambda pair: subprocess.run(compile_unit(*pair,'-w'),cwd=ROOT,check=True),zip(LINKED_SOURCES,sources)))
     game=[*sorted((ROOT/'build/modes').glob('*.o')),*sources,OUT/'host.o']
     types={}
     for path in game: types.update((name,entry) for name,entry in read_object(path)[0].items() if entry[2])
@@ -368,9 +404,14 @@ def inside():
         for other in plugin['manifest'].get('dependencies',{}):
             if other not in linked and other not in PROVIDED: return f'it needs {other}'
         paths=[OUT/f'{name}-{Path(source).stem}.o' for source in plugin['sources']]
+        if why:=add(paths,plugin['named']): return why
+        linked[name]=plugin['manifest']
+        return None
+    def add(paths,decorations):
+        """Link objects and give the functions they hook a slot. Returns why that is impossible, or None."""
         defined,used=symbols(paths)
         hooks={function:None for path in paths for function in sorted(read_object(path)[1]) if function in types}
-        names={decorated:native_name(decorated) for decorated in plugin['named']}
+        names={decorated:native_name(decorated) for decorated in decorations}
         for decorated,function in names.items():
             if function not in types: return f'it needs {decorated}, which this client does not have'
             hooks.setdefault(function,None)
@@ -379,7 +420,7 @@ def inside():
             if found:=re.fullmatch(r'_ZN2ro13VirtualTargetIXadL(_Z\w+)EEE6targetE',symbol):
                 if found[1] not in types: return f'it hooks {shown(found[1])}, which this client does not have'
                 hooks[found[1]]=symbol
-            elif absent(symbol): return f'it needs {shown(symbol)}, which this client does not have'
+            elif absent(symbol) and f'__em_js__{symbol}' not in defined: return f'it needs {shown(symbol)}, which this client does not have'
         if wide:=[function for function in hooks if any('?' in part for part in types[function][:2])]: return f'it hooks {shown(wide[0])}, whose parameters are not supported'
         # A second copy of an inline function is normal. Of anything else it would stop the link.
         listing=subprocess.check_output([NM,'--extern-only','--defined-only','--format=posix',*paths],text=True)
@@ -389,10 +430,10 @@ def inside():
         for function,target in hooks.items(): points[function]=target or points.get(function)
         named.update(names)
         objects.extend(path.relative_to(ROOT).as_posix() for path in paths)
-        linked[name]=plugin['manifest']
         return None
     for name,plugin in plugins.items():
         if why:=link(name,plugin): left[name]=why
+    if why:=add(scenes,['?GetRenderSystemHolder@@YAPAURenderSystemHolder@@XZ']): raise ValueError(f'The preview scenes cannot be linked: {why}')
     (OUT/'table.cpp').write_text(table(linked,named),encoding='utf-8')
     subprocess.run(compile_unit(OUT/'table.cpp',OUT/'table.o'),cwd=ROOT,check=True)
     (OUT/'stubs.s').write_text(stubs(points,types),encoding='utf-8')
@@ -406,7 +447,7 @@ def inside():
     for name in reversed(linked):
         if name in recommended: recommended.update(linked[name].get('dependencies',{}))
     (OUT/'manifests.json').write_text(json.dumps(dict(plugins=linked,recommended=[name for name in linked if name in recommended],left=left,
-        texts=texts,window=page['window']),indent=1,ensure_ascii=False),encoding='utf-8')
+        texts=texts,window=page['window'],previews=page['previews']),indent=1,ensure_ascii=False),encoding='utf-8')
     print(f'{len(linked)} plugins linked, {len(points)} hook points, {len(left)} left out')
     for name,why in left.items(): print(f'  {name}: {why}')
 
