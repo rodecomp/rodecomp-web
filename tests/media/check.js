@@ -50,9 +50,11 @@ export async function videoPlayback() {
         };
         check(pixel()[0]>240 && pixel()[2]<10,'red first frame');
         const seek = new Promise(resolve=>video.onseeked=resolve);
-        video.currentTime=.75;
+        // Two red and two blue frames of a quarter second each. This is the middle of the first blue one,
+        // because a time on the edge between two frames may show either.
+        video.currentTime=.625;
         await seek;
-        check(pixel()[2]>240 && pixel()[0]<10,'blue final frame');
+        check(pixel()[2]>240 && pixel()[0]<10,'blue frame after seeking');
         video.muted=true;
         await video.play();
         check(!video.paused,'video playing');
