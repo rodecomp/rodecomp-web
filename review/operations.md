@@ -188,6 +188,8 @@ The page now follows the window of `ro-plugins`, and its recommended plugins are
 
 - **Checked in Chromium 153 and Firefox 155, on an installed copy:** typed numbers, a slider, choices, a list, reset, plugins that need each other, refused values, search, keyboard, export and import, Spanish, and a change that waits for a restart. Previews of `Zoom` and `NameColors` started, followed the selection and used an unsaved value.
 - **Logins:** with the 22 plugins on, both browsers logged in to the test server, entered the map and left cleanly. Neither the visible effect of each newly enabled plugin nor a folder with a `clientinfo.xml` was tried.
+- **Every plugin previewed:** each of the 95 was previewed alone with its first settings, in both browsers. All were loaded, entered the scene or the login screen and were still drawing 2.5 seconds later, without a page error. This does not show that their effects are right. In the Chromium pictures most looked the same with and without the plugin; `FreeIndoorCamera` clearly differed.
+- **Windows client capture:** `tests/client/native.py` logged in to the test server, reached the map and took its picture, and no sound was measured from the client. Its last check failed, because the picture must be 768 pixels high and this desktop is 576.
 
 ## Plugins in their own files (trial, 2026-12-30)
 
