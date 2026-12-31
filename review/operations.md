@@ -280,6 +280,13 @@ With game `d18968b6` and plugins `2d98615b`, 133 plugins are linked, with 848 ho
 
 Window text now takes its letter sizes from a table measured with Windows' own text drawing. In Chromium and Firefox the weight and zeny line of the basic information window fits with `1678 / 32400` and `1,587,901,269`.
 
+## Shared renderer (2026-12-31)
+
+The web client now compiles the shared files of RendererCore 5.0.0 unchanged. Before, `renderer/CoreBridge/generate.py` made patched copies of them; it is removed. The browser's own part is `renderer/CoreBridge/Device.cpp` and `Platform.cpp`.
+
+- **Picture on Windows:** the same before and after the change with DirectX 12, OpenGL and Vulkan at `prontera`. Only the cursor and moving pixels differed, 0.03 % of the picture or less.
+- **Speed on Windows:** the PC was busy, and frame rates varied too much between runs of the same build to show a difference.
+
 ## HTTPS and version selection
 
 Use `python scripts/https_viewer.py --cert <certificate-chain> --key <private-key>` on a trusted development machine. Supply a certificate valid for 127.0.0.1. Keep keys outside build output and source control. Open `https://127.0.0.1:9443/`. Only the public viewer directory is served. `python scripts/check_https.py` uses a temporary test certificate and OpenSSL CLI to verify the TLS endpoint, MIME types, CSP, cache and origin constraints. The controller checks the certificate separately; the isolated browser test accepts the temporary certificate. Do not disable browser validation for deployment.

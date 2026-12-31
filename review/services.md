@@ -1,6 +1,6 @@
 # P0.4 — Desktop imports and content gates
 
-Run `python -B scripts/services.py` from the web checkout. It checks clean detached inputs and the plugin gitlink before and after the offline scan. Baseline: game `d18968b6f67657a9639f35f12da5fd3b79d6d998`, plugins `2d98615b21b4e9714529373dde52c5ff6d0b4a49`. Paths below are game-relative; paths in the trace tables omit `Source/`. No provider, server or native runtime was exercised.
+Run `python -B scripts/services.py` from the web checkout. It checks clean detached inputs and the plugin gitlink before and after the offline scan. Baseline: game `d18968b6f67657a9639f35f12da5fd3b79d6d998`, plugins `54828b4449ae4cd1627fb45c815d753927f360d8`. Paths below are game-relative; paths in the trace tables omit `Source/`. No provider, server or native runtime was exercised.
 
 **Decision:** full startup is blocked, even before selecting a map. Sound manager creation, security initialization, process policy and (on Stove launches) both identity and commerce initialization affect launch. Bink sound setup and a Granny file load are called before gameplay. Their return values at those sites do not prove failure is fatal. A standalone viewer can scope an authorized fixture to static RSM/RSM2 without movie textures, GR2 actors or client services; this is not evidence that a shipped map meets that scope.
 
