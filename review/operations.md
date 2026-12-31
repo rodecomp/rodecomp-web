@@ -245,7 +245,15 @@ RenderLayer now runs on WebGL 2, and 112 plugins are linked instead of 95. New a
 - **Shaders:** all 136 translated effect programs compiled and linked in Chromium and Firefox.
 - **In game:** twelve effects together on `prt_fild08` in both browsers, without page errors.
 - **Previews:** the 14 of them with a live scene loaded and kept drawing in both browsers. In Chromium, the pictures of Grass, Critters, LitWindows and DayNightCycle showed no difference between the two sides. For LitWindows and DayNightCycle, the scenes set the time of day through a function that the pinned plugin versions do not have. The cause for Grass and Critters is not confirmed.
-- **Not done yet:** a comparison with the Windows client, and the cost of each effect. The game ran at about 180 frames per second with and without them, which looks like the limit of the display.
+- **Cost:** measured in Chromium 153 without its frame limit, at `izlude 135 100` with some water in view, 1280x800, on the owner's PC with its graphics card. Two rounds, while other builds ran on the same machine, so the numbers are rough:
+
+| Plugins on | Frames per second | Game work per frame |
+|---|---:|---:|
+| No effects | 378 to 536 | 1.5 ms |
+| EnhancedWater | 381 to 497 | 1.8 to 2.2 ms |
+| Eleven effects | 233 to 272 | 2.6 to 3.1 ms |
+
+- **Not done yet:** a comparison with the Windows client at the same plugin versions, and the cost on a slower computer or in Firefox.
 
 Later the same day 121 plugins were linked. New are IgnoreErrors, MessageBoxes, NetworkTweaks, ReadDataFolderFirst, ScreenFade, ScreenshotQuality, ShortcutWindow, ThirdPerson and FixSkillWindowFps. All nine loaded in one game session per browser, in Chromium and Firefox:
 
