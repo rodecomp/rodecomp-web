@@ -113,7 +113,7 @@ async function start({canvas,content,folder,stream:streamed,windowState,plugins,
         fadeMode:(logo,duration) => { post('fade',{duration}); return new Promise(resolve => setTimeout(resolve,duration)); },
         holdPointer:on => post('hold',{on}), beep:() => post('beep'),
         cancelEditorComposition() {}, modifierHeld:key => key===1 ? leftButton : !!self.held?.has(key),
-        clipboard:async () => false, saveChat:() => false,
+        clipboard:async (read,text) => { if (read) return pasted; post('copy',{text}); return true; }, saveChat:() => false,
         saveScreenshot:async (path,pixels,width,height,quality) => post('image',{name:decoders.get(949).decode(path).split(/[\\/]/).at(-1),
             blob:await jpeg(pixels,width,height,quality/100)})
     });
