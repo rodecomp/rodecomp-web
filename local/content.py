@@ -12,7 +12,7 @@ import zlib
 from gateway.stream import HOST
 from local.archive import SEALED, archive_keys, extract
 
-FOLDERS=('System','SystemEN','AI','data','BGM')
+FOLDERS=('System','SystemEN','AI','data','BGM','CustomUI')
 # The desktop CustomPaths plugin's settings, and the client files each one replaces.
 REPLACED=json.loads(Path(__file__).with_name('replaced.json').read_text(encoding='utf-8'))
 

@@ -1,6 +1,6 @@
 // Lets the player choose the client folder through a file field. Chromium's folder picker
 // (showDirectoryPicker) could remember the folder, but it hides .ini files such as DATA.INI.
-const FOLDERS=['system','systemen','ai','data','bgm'], PLUGINS=['readdatafolderfirst.toml','custompaths.toml','disabled.txt'];
+const FOLDERS=['system','systemen','ai','data','bgm','customui'], PLUGINS=['readdatafolderfirst.toml','custompaths.toml','disabled.txt'];
 
 // Only the files local/folder.js reads.
 function wanted(path) {

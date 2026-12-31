@@ -11,7 +11,10 @@ THIRD='upstream/rodecomp/ThirdParty'
 LIBRARIES={'Lua':(f'{THIRD}/lua/COPYRIGHT',False),'zlib':(f'{THIRD}/zlib/LICENSE',False),'libpng':(f'{THIRD}/libpng/LICENSE',False),
            'LZ4':(f'{THIRD}/lz4/lz4.h',True),'xxHash':(f'{THIRD}/xxhash/LICENSE',False),'jsoncpp':(f'{THIRD}/jsoncpp/LICENSE',False),
            'jsoncons':(f'{THIRD}/jsoncons/LICENSE',False),'fmt':(f'{THIRD}/fmt/include/fmt/format.h',True),
-           'granny-ro-js and blendergranny':('platform/granny/LICENSE.txt',False),'ReShade':('upstream/reshade/LICENSE.md',False)}
+           'granny-ro-js and blendergranny':('platform/granny/LICENSE.txt',False),'ReShade':('upstream/reshade/LICENSE.md',False),
+           'RmlUi':('upstream/rodecomp-plugins/ThirdParty/rmlui/LICENSE.txt',False),
+           'robin_hood and itlib, in RmlUi':('upstream/rodecomp-plugins/ThirdParty/rmlui/Include/RmlUi/Core/Containers/LICENSE.txt',False),
+           'Lucide icons':('upstream/rodecomp-plugins/Plugins/Interface/CustomUI/icons/LICENSE.txt',False)}
 # The compiler's own libraries, inside its image.
 TOOLCHAIN={'Emscripten':'LICENSE','musl':'system/lib/libc/musl/COPYRIGHT','libc++':'system/lib/libcxx/LICENSE.TXT',
            'libc++abi':'system/lib/libcxxabi/LICENSE.TXT','compiler-rt':'system/lib/compiler-rt/LICENSE.TXT'}

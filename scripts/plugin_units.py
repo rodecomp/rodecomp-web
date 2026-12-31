@@ -4,7 +4,8 @@ A plugin is a folder with a plugin.toml: the desktop ones in upstream/rodecomp-p
 written for this client in platform/plugins/web. Nothing else lists them. manifests.json in the
 output names the linked ones, in load order, and says why each of the others was left out.
 One written for this client takes the place of the desktop one of its name with `replaces`, the version
-it was written for. Its `sources` name the files it takes from that one's folder and from ThirdParty.
+it was written for. Its `sources` name the files it takes from that one's folder and from ThirdParty; a pattern such
+as *.cpp leaves out the ones it has itself. What its plugin.toml does not say is as in the desktop one.
 
 Needs the objects of scripts/contracts.py --gate modes. The linker's --wrap option
 sends all calls of a hooked function to a generated stub, which calls through the slot. The slot
@@ -74,11 +75,20 @@ EDITS.update({
         '      if (address > g_mouseStart && address < end) end = address;\n'
         '    }\n'
         '    if (end != ~std::uintptr_t(0)) g_mouseEnd = end;\n','')]})
+EDITS['Interface/CustomUI/Engine.cpp']=[
+    # The C++ library knows neither the client's folders nor what lasts until the next visit.
+    ('std::ifstream file(path, std::ios::binary);','std::ifstream file(web::readablePath(path), std::ios::binary);'),
+    ('return Folder() + "layout.ini";','return web::keptFile(Folder() + "layout.ini");'),
+    ("    file << \"menudock \" << (g_menuDocked ? 1 : 0) << '\\n';\n",
+     "    file << \"menudock \" << (g_menuDocked ? 1 : 0) << '\\n';\n    file.close();\n    web::keepFile(Folder() + \"layout.ini\");\n"),
+    # A character message holds a whole CP949 character here.
+    ('static_cast<char32_t>(wParam)','webCharacter(wParam)')]
 # The Windows functions that plugins can change here: each is one function of this client, in platform/.
 SYSTEM={'MessageBoxA','RegOpenKeyExA','RegCreateKeyExA','RegSetValueExA','RegQueryValueExA','ijlWrite'}
 # Globals that several plugins have under one name, which is no conflict between DLLs.
 PRIVATE=('g_host',)
-THIRD_PARTY={'ThirdParty/reshade/':'upstream/reshade/'} # What a plugin's manifest calls a library: where it is here.
+# What a plugin's manifest calls a library: where it is here. Only portable ones, which [vendor] can compile.
+THIRD_PARTY={'ThirdParty/reshade/':'upstream/reshade/','ThirdParty/rmlui/':'upstream/rodecomp-plugins/ThirdParty/rmlui/'}
 NM='/emsdk/upstream/bin/llvm-nm'
 LIBRARIES=Path('/emsdk/upstream/emscripten/cache/sysroot/lib/wasm32-emscripten')
 VALUES={0x7f:'i32',0x7e:'i64',0x7d:'f32',0x7c:'f64'}
@@ -215,13 +225,24 @@ def system_functions(text): return re.findall(r'\bHookSystem\(\s*host,\s*"[^"]+"
 def unsupported(manifest,text):
     """Why the browser cannot run a plugin, as far as its manifest and source tell, or None."""
     vendor=manifest.get('vendor',{})
-    if 'rust' in manifest or vendor.keys()-{'includes'} or not all(map(third_party,vendor.get('includes',[]))): return 'it brings a library built for Windows'
+    if 'rust' in manifest or vendor.keys()-{'includes','sources','defines','std'} or not all(map(third_party,[*vendor.get('includes',[]),*vendor.get('sources',[])])): return 'it brings a library built for Windows'
     system=system_functions(text)
     if missing:=sorted(set(system)-SYSTEM): return f'it changes {", ".join(missing)}, which Windows has and a browser does not'
     if len(system)!=len(re.findall(r'\bHookSystem\(',text)): return 'it changes a Windows function'
     for key,setting in manifest.get('settings',{}).items():
         if 'path' in (setting['type'],setting.get('of')) and setting.get('kind')=='directory': return f'its setting {key} names a folder on the PC'
     return None
+
+
+def taken(source,folder,own):
+    """The files that an entry of `sources` names, from a library or the desktop plugin's folder, without the names in own."""
+    if library:=third_party(source): return [ROOT/library]
+    files=sorted((ROOT/folder).glob(source))
+    if not files: raise ValueError(f'{folder}: there is no {source}')
+    return [file for file in files if file.name not in own]
+
+
+def resource_id(text): return int(text) if text.isdigit() else text.upper() # Windows ignores the case of names.
 
 
 def discover():
@@ -237,17 +258,24 @@ def discover():
         if name!=path.parent.name or name in found: raise ValueError(f'{path}: the name must be its folder and unique')
         if 'replaces' in manifest and (not replaced or replaced['manifest']['version']!=manifest['replaces']):
             raise ValueError(f'{path}: review the desktop plugin, which is not version {manifest["replaces"]}')
+        if replaced:
+            manifest={**replaced['manifest'],**manifest}
+            settings=manifest.get('settings',{})
         for key,setting in settings.items():
             if why:=plugin_toml.check_declaration(setting,False): raise ValueError(f'{name}.{key}: {why}')
         if why:=plugin_toml.check_conditions(settings): raise ValueError(f'{name}: {why}')
         folders=[path.parent.relative_to(ROOT).as_posix(),*(replaced['folders'] if replaced else [])]
-        sources=[*sorted(path.parent.glob('*.cpp')),*(ROOT/(third_party(source) or f'{folders[1]}/{source}') for source in manifest.get('sources',[]))]
+        own=sorted(path.parent.glob('*.cpp'))
+        sources=[*own,*(file for source in manifest.get('sources',[]) for file in taken(source,folders[1],{item.name for item in own}))]
+        vendor=manifest.get('vendor',{})
         text='\n'.join(source.read_text(encoding='utf-8') for source in sources)
-        resources={int(number):path.parent/file for script in path.parent.glob('*.rc')
-                   for number,file in re.findall(r'^(\d+) RCDATA "([^"]+)"',script.read_text(encoding='utf-8'),re.M)}
+        resources={resource_id(item):script.parent/file for folder in folders for script in (ROOT/folder).glob('*.rc')
+                   for item,file in re.findall(r'^(\w+) RCDATA "([^"]+)"',script.read_text(encoding='utf-8'),re.M)}
         found[name]=dict(manifest=manifest,folders=folders,sources=[source.relative_to(ROOT).as_posix() for source in sources],
-                         includes=[third_party(include) for include in manifest.get('vendor',{}).get('includes',[]) if third_party(include)],
-                         resources={number:file.relative_to(ROOT).as_posix() for number,file in sorted(resources.items()) if file.is_file()},
+                         includes=[third_party(include) for include in vendor.get('includes',[]) if third_party(include)],
+                         vendored=[third_party(source) for source in vendor.get('sources',[]) if third_party(source)],
+                         defines=vendor.get('defines',[]),std=vendor.get('std','c++20'),
+                         resources={item:file.relative_to(ROOT).as_posix() for item,file in sorted(resources.items(),key=str) if file.is_file()},
                          # What it asks other plugins' DLLs for.
                          asks=sorted(set(re.findall(r'\bGetProcAddress\([^;]*?"(\w+)"',text))),
                          named=sorted({*re.findall(r'(?:HookNamed\(\s*host,|->Resolve\()\s*"([^"]+)"',text),*system_functions(text)}),
@@ -439,12 +467,36 @@ def compile_native(command,source):
         return subprocess.run(command,cwd=ROOT,stderr=subprocess.PIPE,text=True,errors='replace')
 
 
+def vendor_inputs():
+    """Write what is included before every library source, and identify what they are compiled with.
+
+    Whether members are private can change the layout of a class, so a library and its plugin must see the same: the
+    C++ library as it is, and everything after it public. The rest of access.h is not for a library or an older C++.
+    """
+    text=(ROOT/'platform/plugins/access.h').read_text(encoding='utf-8')
+    end='#include <windows.h>\n'
+    if text.count(end)!=1: raise ValueError('access.h: review where its C++ headers end')
+    prelude=text[:text.index(end)]+'#define private public\n#define protected public\n'
+    path=OUT/'vendor.h'
+    if not path.is_file() or path.read_text(encoding='utf-8')!=prelude: path.write_text(prelude,encoding='utf-8')
+    inputs=sha256(prelude.encode())
+    for path in (ROOT/'upstream.lock',ROOT/'scripts/sandbox.py',ROOT/'compat/include/windows.h'): inputs.update(path.read_bytes())
+    return inputs.hexdigest()
+
+
+def objects_of(name,plugin):
+    """{source: its object}, the libraries' ones included. A library may have a file of the same name as the plugin."""
+    return {**{source:OUT/f'{name}-{Path(source).stem}.o' for source in plugin['sources']},
+            **{source:OUT/f"{name}-vendor-{'-'.join(Path(source).with_suffix('').parts[3:])}.o" for source in plugin['vendored']}}
+
+
 def compile_plugins(plugins,shared):
     """Compile each source that is not up to date. Returns {plugin: first error or None}."""
-    adapted=adapt_sources()
+    adapted,library=adapt_sources(),vendor_inputs()
+    outputs={name:objects_of(name,plugin) for name,plugin in plugins.items()}
     def compile_source(job):
         name,source=job
-        plugin,output=plugins[name],OUT/f'{name}-{Path(source).stem}.o'
+        plugin,output=plugins[name],outputs[name][source]
         used=[plugin,*(plugins[other] for other in needed(plugins,name))]
         command=compile_unit(adapted.get(source,source),output,'-w','-include','platform/mode_edit.h','-include','platform/mode_settings.h',
             '-include','atlconv.h','-include','platform/plugins/access.h',*(f'-I{folder}' for other in used for folder in other['folders']),
@@ -452,20 +504,26 @@ def compile_plugins(plugins,shared):
             '-Iupstream/rodecomp-plugins/Plugins/SDK', # After the adapted RoPlugin.h of compile_unit.
             f'-D{name.upper()}_EXPORTS',
             f'-D__ImageBase=web_module_{name}',*(f'-D{item}={item}_{name}' for item in PRIVATE),
-            *(f'-D{export}={export}_{name}' for export in ('RoPlugin_Init',*plugin['exports'])))
-        key=sha256(json.dumps([shared,command]).encode()).hexdigest()
+            *(f'-D{export}={export}_{name}' for export in ('RoPlugin_Init',*plugin['exports'])),*(f'-D{define}' for define in plugin['defines']))
+        vendored=source in plugin['vendored']
+        if vendored:
+            command=compile_unit(source,output,'-w','-include',(OUT/'vendor.h').relative_to(ROOT).as_posix(),
+                *(f'-I{folder}' for folder in (*plugin['folders'],*plugin['includes'])),*(f'-D{define}' for define in plugin['defines']))
+            command[command.index('-std=c++20')]=f"-std={plugin['std']}"
+        key=sha256(json.dumps([library if vendored else shared,command]).encode()).hexdigest()
         record=output.with_suffix('.json')
         if record.is_file():
             previous=json.loads(record.read_text(encoding='utf-8'))
             if previous['key']==key and (previous['error'] or output.is_file()): return name,previous['error']
-        done=compile_native(command,adapted.get(source,source))
+        # A library's text is UTF-8, as its authors wrote it.
+        done=subprocess.run(command,cwd=ROOT,stderr=subprocess.PIPE,text=True,errors='replace') if vendored else compile_native(command,adapted.get(source,source))
         error=None
         if done.returncode:
             found=re.search(r'([^/\s]+:\d+):\d+: (?:fatal )?error: (.+)',done.stderr)
             error=f'{found[1]}: {found[2]}' if found else done.stderr[-300:].strip() or f'compiler exit {done.returncode}'
         record.write_text(json.dumps(dict(key=key,error=error)),encoding='utf-8')
         return name,error
-    jobs=[(name,source) for name,plugin in plugins.items() if not plugin['reason'] for source in plugin['sources']]
+    jobs=[(name,source) for name,plugin in plugins.items() if not plugin['reason'] for source in outputs[name]]
     errors={}
     with ThreadPoolExecutor(os.cpu_count()) as pool:
         for name,error in pool.map(compile_source,jobs): errors[name]=errors.get(name) or error
@@ -546,7 +604,7 @@ def inside():
         if plugin['reason'] or errors.get(name): return plugin['reason'] or errors[name]
         for other in plugin['manifest'].get('dependencies',{}):
             if other not in linked and other not in PROVIDED: return f'it needs {other}'
-        paths=[OUT/f'{name}-{Path(source).stem}.o' for source in plugin['sources']]
+        paths=[*objects_of(name,plugin).values()]
         if why:=add(paths,plugin['named']): return why
         given[name]=symbols(paths)[0]
         linked[name]=plugin['manifest']

@@ -1,13 +1,14 @@
 const limit=2048;
 export const storageKey='rodecomp.windowSettings.v1';
 
-// Entries are byte-exact native DWORDs and 32-byte shortcut descriptions.
+// Entries are byte-exact native DWORDs, 32-byte shortcut descriptions and, under the key FILE, a plugin's small file.
+const largest=16384, fits=(key,size) => key==='FILE' ? size>0 && size<=largest : size===(key.startsWith('SITEM') ? 32 : 4);
 export function windowSettings(raw, persist) {
     const entries=new Map(), paths=new Set();
     let dirty=false;
     function write(path,key,bytes) {
         if (typeof path!=='string' || typeof key!=='string' || !/^[a-f0-9]{2,960}$/.test(path) ||
-            !/^[a-zA-Z0-9_.-]{1,256}$/.test(key) || bytes.length!==(key.startsWith('SITEM')?32:4)) return false;
+            !/^[a-zA-Z0-9_.-]{1,256}$/.test(key) || !fits(key,bytes.length)) return false;
         const id=path+':'+key;
         if (!entries.has(id) && entries.size>=limit) return false;
         const copy=Uint8Array.from(bytes);
@@ -20,7 +21,7 @@ export function windowSettings(raw, persist) {
             if (Array.isArray(rows) && rows.length<=limit) for (const row of rows) {
                 if (!Array.isArray(row) || row.length!==3) continue;
                 const [path,key,bytes]=row;
-                if (Array.isArray(bytes) && bytes.length<=32 && bytes.every(b=>Number.isInteger(b)&&b>=0&&b<=255)) write(path,key,bytes);
+                if (Array.isArray(bytes) && bytes.length<=largest && bytes.every(b=>Number.isInteger(b)&&b>=0&&b<=255)) write(path,key,bytes);
             }
         } catch { entries.clear(); paths.clear(); }
     }

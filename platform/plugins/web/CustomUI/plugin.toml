@@ -1,0 +1,4 @@
+name = "CustomUI"
+# Everything is as in the desktop plugin of this version, except Fonts.cpp, which draws text with GDI there.
+replaces = "0.10.5"
+sources = ["*.cpp"]

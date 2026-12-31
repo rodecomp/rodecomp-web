@@ -2,7 +2,9 @@ let serial = 0;
 
 // The host supplies approved font bytes in priority order, never CSS or URLs. A run may name one of the
 // system's fonts to try before them. Its characters then each take a whole number of pixels, as in Windows.
-const system = new Set(['Arial', 'Tahoma', 'Verdana']);
+// Segoe UI is only on Windows. The ones after it look most like it elsewhere, and the host's fonts have the Korean.
+const system = new Map([...['Arial', 'Tahoma', 'Verdana'].map(name => [name, name + ',']),
+    ['Segoe UI', '"Segoe UI",Selawik,"Noto Sans","Open Sans","Helvetica Neue",']]);
 // Browser shaping and platform sans-serif cover characters absent from the set.
 export async function createText(fonts) {
     if (!fonts.length) throw TypeError('Approved font required');
@@ -26,7 +28,7 @@ export async function createText(fonts) {
 
     function select(size, locale, bold, italic, face) {
         if (closed) throw Error('Text surface closed');
-        ctx.font = `${italic?'italic ':''}${bold?'bold ':''}${size}px ${system.has(face)?face+',':''}${family}`;
+        ctx.font = `${italic?'italic ':''}${bold?'bold ':''}${size}px ${system.get(face) ?? ''}${family}`;
         ctx.lang = locale;
         ctx.direction = 'ltr';
         ctx.textBaseline = 'alphabetic';

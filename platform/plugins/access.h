@@ -37,6 +37,7 @@
 #include <fmt/xchar.h>
 #include <jsoncons/json.hpp>
 #include <strings.h>
+#include <sys/stat.h>
 #include "mode_startup.h"
 #include "mode_files.h"
 #include "mode_images.h"
@@ -47,6 +48,9 @@ template<class... Args> int swprintf_s(wchar_t* out,size_t capacity,const wchar_
 template<class... Args> int _snwprintf_s(wchar_t* out,size_t capacity,size_t,const wchar_t* format,Args... args) { return swprintf(out,capacity,format,args...); }
 // Windows calls that only plugins make.
 constexpr DWORD STILL_ACTIVE=259;
+constexpr UINT WM_KEYUP=0x101;
+// Only for the client's Korean text, whose characters have up to two bytes.
+inline BOOL IsDBCSLeadByteEx(UINT page,BYTE value) { return page==949 && value>=0x81 && value<=0xfe; }
 constexpr int HANGUL_CHARSET=129;
 using ULONGLONG=std::uint64_t;
 inline ULONGLONG GetTickCount64() { return static_cast<ULONGLONG>(emscripten_get_now()); }
@@ -107,6 +111,30 @@ HRSRC FindResourceW(HMODULE module,const wchar_t* id,const wchar_t* type);
 DWORD SizeofResource(HMODULE module,HRSRC resource);
 inline HGLOBAL LoadResource(HMODULE,HRSRC resource) { return resource; }
 void* LockResource(HGLOBAL resource);
+#define MAKEINTRESOURCEA(id) (reinterpret_cast<const char*>(static_cast<std::uintptr_t>(id)))
+HRSRC FindResourceA(HMODULE module,const char* id,const char* type);
+// A small file that a plugin writes and that lasts until the next visit, with the game's own window positions (host.cpp).
+namespace web {
+std::string keptFile(const std::string& path); // Where it is, for the C++ library.
+void keepFile(const std::string& path); // After writing it.
+}
+// Text only. The page passes on what the player copies, and has the text of the last Ctrl+V.
+constexpr UINT CF_UNICODETEXT=13, GMEM_MOVEABLE=2;
+inline HGLOBAL GlobalAlloc(UINT,size_t size) { return std::malloc(size); }
+inline void* GlobalLock(HGLOBAL memory) { return memory; }
+inline BOOL GlobalUnlock(HGLOBAL) { return TRUE; }
+inline BOOL OpenClipboard(HWND) { return TRUE; }
+inline BOOL EmptyClipboard() { return TRUE; }
+inline BOOL CloseClipboard() { return TRUE; }
+HANDLE SetClipboardData(UINT format,HANDLE memory);
+HANDLE GetClipboardData(UINT format);
+// The character of a WM_CHAR message, which web_text in mode_pump.cpp makes.
+inline char32_t webCharacter(WPARAM value) {
+    const char bytes[]{static_cast<char>(value),static_cast<char>(value>>8)};
+    wchar_t character=0;
+    MultiByteToWideChar(949,0,bytes,bytes[1] ? 2 : 1,&character,1);
+    return character;
+}
 #ifndef _countof
 #define _countof(array) std::size(array)
 #endif
@@ -119,6 +147,19 @@ inline void GetSystemTimeAsFileTime(FILETIME* output) { // In 100 ns since 1601.
     using namespace std::chrono;
     const auto ticks=static_cast<std::uint64_t>(duration_cast<microseconds>(system_clock::now().time_since_epoch()).count())*10+116444736000000000u;
     *output={static_cast<DWORD>(ticks),static_cast<DWORD>(ticks>>32)};
+}
+inline LONG CompareFileTime(const FILETIME* left,const FILETIME* right) {
+    const auto ticks=[](const FILETIME& time) { return static_cast<std::uint64_t>(time.dwHighDateTime)<<32 | time.dwLowDateTime; };
+    return ticks(*left)<ticks(*right) ? -1 : ticks(*left)>ticks(*right);
+}
+struct WIN32_FILE_ATTRIBUTE_DATA { DWORD dwFileAttributes; FILETIME ftLastWriteTime; };
+constexpr int GetFileExInfoStandard=0;
+inline BOOL GetFileAttributesExA(const char* path,int,WIN32_FILE_ATTRIBUTE_DATA* output) {
+    struct stat status{};
+    if (::stat(web::readablePath(path).c_str(),&status)) return FALSE;
+    const auto ticks=static_cast<std::uint64_t>(status.st_mtim.tv_sec)*10000000+status.st_mtim.tv_nsec/100+116444736000000000u;
+    *output={S_ISDIR(status.st_mode) ? FILE_ATTRIBUTE_DIRECTORY : FILE_ATTRIBUTE_NORMAL,{static_cast<DWORD>(ticks),static_cast<DWORD>(ticks>>32)}};
+    return TRUE;
 }
 inline DWORD GetEnvironmentVariableW(const wchar_t*,wchar_t*,DWORD) { return 0; }
 template<size_t N> int _strlwr_s(char (&text)[N]) { for (char& c:text) { if (!c) return 0; if (c>='A' && c<='Z') c+=32; } return EINVAL; }
