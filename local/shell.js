@@ -42,7 +42,9 @@ worker.onmessage=({data:m}) => {
     if (m.kind==='saving') { state.saving=m.saving; notSaving=!m.saving; return; }
     if (m.kind==='sound') return sounds.receive(m.message);
     if (m.kind==='windowState') { if (!document.body.dataset.preview) localStorage.setItem(storageKey,m.raw); return; }
-    if (m.kind==='fade') { ++state.fades; canvas.animate([{filter:'brightness(1)'},{filter:'brightness(0)'}],{duration:255}); return; }
+    if (m.kind==='fade') { ++state.fades; canvas.animate([{filter:'brightness(1)'},{filter:'brightness(0)'}],{duration:m.duration}); return; }
+    if (m.kind==='hold') { hold=m.on; if (hold) holdPointer(); else if (document.pointerLockElement===canvas) document.exitPointerLock(); return; }
+    if (m.kind==='beep') { beep(); return; }
     if (m.kind==='image') {
         const link=document.createElement('a');
         link.href=URL.createObjectURL(m.blob);
@@ -107,16 +109,30 @@ canvas.addEventListener('mousedown',event => event.preventDefault());
 canvas.addEventListener('click',() => { if (document.activeElement!==editor) { editor.blur(); editor.focus({preventScroll:true}); } });
 editor.addEventListener('blur',() => { held.clear(); input({kind:'held',keys:[]}); input({kind:'cancel'}); });
 
+// Some plugins turn the view with the mouse and hold the pointer in the game. Browsers may want a click first.
+let hold=false;
+const holdPointer=() => { canvas.requestPointerLock()?.catch?.(() => {}); };
+let beeper=null;
+function beep() {
+    beeper??=new AudioContext();
+    const tone=beeper.createOscillator(), level=beeper.createGain(), now=beeper.currentTime;
+    tone.frequency.value=660; level.gain.setValueAtTime(.15,now); level.gain.exponentialRampToValueAtTime(.001,now+.25);
+    tone.connect(level).connect(beeper.destination);
+    tone.start(now); tone.stop(now+.25);
+}
+
 function mouse(event,wheel=0) {
     const box=canvas.getBoundingClientRect();
     input({kind:'mouse',x:Math.floor((event.clientX-box.left)*size.width/box.width),
         y:Math.floor((event.clientY-box.top)*size.height/box.height),buttons:event.buttons,wheel,
+        movedX:(wheel ? 0 : event.movementX)*size.width/box.width,movedY:(wheel ? 0 : event.movementY)*size.height/box.height,
         across:(event.clientX-box.left)/box.width,down:(event.clientY-box.top)/box.height});
 }
 if (previewing) canvas.addEventListener('pointerleave',() => input({kind:'leave'}));
 canvas.addEventListener('pointerdown',async event => {
     editor.focus({preventScroll:true});
-    canvas.setPointerCapture(event.pointerId);
+    if (!hold) canvas.setPointerCapture(event.pointerId);
+    else if (document.pointerLockElement!==canvas) holdPointer();
     mouse(event);
     if (!audio.running && await audio.command({op:'unlock'})) await sounds.enabled();
 });

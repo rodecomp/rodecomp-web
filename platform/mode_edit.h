@@ -15,5 +15,6 @@ inline short GetKeyState(int key) {
     if ((key<VK_SHIFT || key>VK_MENU) && key!=VK_CAPITAL && key!=VK_TAB && key!=1) throw std::invalid_argument("Unsupported key state");
     return workerModifier(key) ? -32768 : 0;
 }
-inline short GetAsyncKeyState(int key) {return GetKeyState(key);}
+// Plugins ask for any key.
+inline short GetAsyncKeyState(int key) {return workerModifier(key) ? -32768 : 0;}
 constexpr BYTE HIBYTE(unsigned value) {return static_cast<BYTE>(value>>8);}

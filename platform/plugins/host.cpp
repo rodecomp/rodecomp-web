@@ -1,9 +1,13 @@
 // Runs desktop plugins that are linked into the client. scripts/plugin_units.py gives every
 // function they hook a slot, and all calls of that function go through its slot.
 #include "RoPlugin.h"
+#include <list>
 #include "Render/DX7/DeviceOwnerDX7.h"
+#include "Render/Renderer.h"
 #include "atlconv.h"
 #include "mode_files.h"
+#include "mode_settings.h"
+#include <cmath>
 #include <cstdarg>
 #include <cstdio>
 #include <cstdlib>
@@ -120,7 +124,9 @@ bool replace(void* target,const void* replacement,const char* plugin) {
     void* original;
     return hook(target,replacement,&original,plugin);
 }
-bool hookSystem(const char*,const char* function,const void*,void**,const char* plugin) {
+// Only the functions in SYSTEM of scripts/plugin_units.py, which have a slot like the game's own.
+bool hookSystem(const char*,const char* function,const void* detour,void** original,const char* plugin) {
+    if (void* target=resolve(function)) return hook(target,detour,original,plugin);
     log("%s: there is no system function %s",plugin,function);
     return false;
 }
@@ -171,7 +177,7 @@ INT (*webPluginFunction(HMODULE module,const char* name))() {
     return nullptr;
 }
 
-BOOL GetModuleHandleExW(DWORD,const wchar_t*,HMODULE* module) {
+BOOL GetModuleHandleExW(DWORD,const void*,HMODULE* module) {
     *module=reinterpret_cast<HMODULE>(const_cast<PluginUnit*>(pluginUnits.data()));
     return TRUE;
 }
@@ -186,6 +192,50 @@ BOOL MoveFileExW(const wchar_t* from,const wchar_t* to,DWORD) {
     return std::rename(web::writablePath(source).c_str(),web::writablePath(target).c_str())==0;
 }
 BOOL DeleteFileW(const wchar_t* path) { return DeleteFileA(ATL::CW2AEX<>(path,CP_ACP)); }
+
+// A plugin's .ini file holds whole numbers, which the page keeps with the game's own window settings.
+static std::string profileKey(const wchar_t* section,const wchar_t* file) {
+    return settingsHex(std::string(ATL::CW2AEX<>(file,CP_UTF8))+'\\'+std::string(ATL::CW2AEX<>(section,CP_UTF8)));
+}
+UINT GetPrivateProfileIntW(const wchar_t* section,const wchar_t* key,INT otherwise,const wchar_t* file) {
+    INT value;
+    const int size=ui_read(profileKey(section,file).c_str(),ATL::CW2AEX<>(key,CP_UTF8),reinterpret_cast<BYTE*>(&value),sizeof(value));
+    return size==sizeof(value) ? value : otherwise;
+}
+BOOL WritePrivateProfileStringW(const wchar_t* section,const wchar_t* key,const wchar_t* text,const wchar_t* file) {
+    const auto value=static_cast<INT>(std::wcstol(text,nullptr,10));
+    if (!ui_write(profileKey(section,file).c_str(),ATL::CW2AEX<>(key,CP_UTF8),reinterpret_cast<const BYTE*>(&value),sizeof(value))) return FALSE;
+    ui_flush();
+    return TRUE;
+}
+
+EM_JS(void,pageBeep,(),{ Module['beep']?.(); });
+BOOL MessageBeep(UINT) { pageBeep(); return TRUE; }
+
+// The page names keys by their place on the keyboard, so a scan code always means the same key.
+UINT MapVirtualKeyA(UINT scan,UINT) {
+    switch (scan) {
+        case 0x11: return 'W';
+        case 0x1E: return 'A';
+        case 0x1F: return 'S';
+        case 0x20: return 'D';
+        default: return 0;
+    }
+}
+static double cursorX,cursorY;
+extern "C" EMSCRIPTEN_KEEPALIVE void web_mouse_move(double x,double y) { cursorX+=x; cursorY+=y; }
+BOOL GetClientRect(HWND,RECT* area) {
+    *area={0,0,g_renderer->viewport.width,g_renderer->viewport.height};
+    return TRUE;
+}
+BOOL GetCursorPos(POINT* place) { *place={static_cast<LONG>(std::lround(cursorX)),static_cast<LONG>(std::lround(cursorY))}; return TRUE; }
+BOOL SetCursorPos(int x,int y) { cursorX=x; cursorY=y; return TRUE; }
+EM_JS(void,holdPointer,(int on),{ Module['holdPointer']?.(!!on); });
+BOOL ClipCursor(const RECT* area) {
+    static bool held;
+    if (held!=!!area) holdPointer(held=!!area);
+    return TRUE;
+}
 
 struct Resource { DWORD size; void* bytes; };
 void* FindResourceW(HMODULE module,const wchar_t* id,const wchar_t*) {

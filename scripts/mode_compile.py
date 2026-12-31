@@ -48,6 +48,15 @@ def encode_preprocessed(text):
     return ''.join(chunks)
 
 
+def encoded_unit(command,source,folder):
+    """Preprocess a native source, convert its literals into a file in folder, and return the command that compiles that file."""
+    preprocessing=[arg for i,arg in enumerate(command) if arg not in ('-c','-o') and command[i-1]!='-o']
+    text=subprocess.run([*preprocessing,'-E'],stdout=subprocess.PIPE,stderr=subprocess.PIPE,check=True).stdout.decode('utf-8')
+    encoded=Path(folder)/(Path(source).stem+('.i' if source.endswith('.c') else '.ii'))
+    encoded.write_text(encode_preprocessed(text),encoding='utf-8')
+    return [str(encoded) if arg==source else arg for i,arg in enumerate(command) if arg!='-include' and command[i-1]!='-include']
+
+
 def compile_object(args):
     if args[-2]!='-o' or '-c' not in args:
         raise ValueError('Expected object compilation with an explicit destination')
@@ -83,11 +92,7 @@ def compile_object(args):
         # Included native files need the conversion too, so it runs on the preprocessed unit.
         if any(is_native(name) and native_literals(text)!=text for name in files
                if not (text:=Path(name).read_text(encoding='utf-8')).isascii()):
-            encoded=Path(temp)/(Path(source).stem+('.i' if source.endswith('.c') else '.ii'))
-            text=subprocess.check_output([*preprocessing,'-E']).decode('utf-8')
-            encoded.write_text(encode_preprocessed(text),encoding='utf-8')
-            building=[str(encoded) if arg==source else arg for i,arg in enumerate(command)
-                      if arg!='-include' and command[i-1]!='-include']
+            building=encoded_unit(command,source,temp)
         subprocess.run([*building,'-o',obj],check=True)
         record.update(key=key,sha256=digest(obj))
         manifest=Path(temp)/metadata.name

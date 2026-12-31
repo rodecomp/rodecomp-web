@@ -7,7 +7,7 @@
 // Layout only. Actual transport is an authorized browser stream, never a TCP syscall.
 using SOCKET = std::uintptr_t;
 inline constexpr SOCKET INVALID_SOCKET = ~SOCKET{0};
-struct in_addr { std::uint32_t s_addr; };
+struct in_addr { union { std::uint32_t s_addr; struct { std::uint32_t S_addr; } S_un; }; };
 inline std::uint32_t htonl(std::uint32_t value) { return __builtin_bswap32(value); }
 // The address is in network byte order. The result lasts until the next call.
 inline char* inet_ntoa(in_addr address) {
