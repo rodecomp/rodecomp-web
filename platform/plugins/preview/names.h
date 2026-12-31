@@ -9,10 +9,8 @@
 
 class CRenderSystemBase;
 
-using ULONGLONG=std::uint64_t;
 using ULONG64=std::uint64_t;
 using SHORT=short;
-inline ULONGLONG GetTickCount64() { return static_cast<ULONGLONG>(emscripten_get_now()); }
 inline int GdiFlush() { return 1; }
 extern "C" int web_text(const char* text);
 inline BOOL MessageBeep(UINT) { return TRUE; }

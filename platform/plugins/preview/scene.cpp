@@ -87,13 +87,13 @@ DWORD Variable(const char* name,char* value,DWORD size) {
     return length<size ? length : length+1;
 }
 
+static char benchmark; // Its scene is part of the client, not a plugin.
 HMODULE Module(const char* name) {
-    static std::set<std::string> modules;
     if (!name) return nullptr;
     std::string plugin(name);
     if (plugin.ends_with(".dll")) plugin.resize(plugin.size()-4);
-    if (plugin!="BenchmarkScene" && !webPluginLoaded(plugin.c_str())) return nullptr;
-    return const_cast<char*>(modules.insert(plugin).first->c_str());
+    if (plugin=="BenchmarkScene") return reinterpret_cast<HMODULE>(&benchmark);
+    return webPluginLoaded(plugin.c_str()) ? webPluginModule(plugin.c_str()) : nullptr;
 }
 HMODULE Module(const wchar_t* name) {
     std::string text;
@@ -102,10 +102,9 @@ HMODULE Module(const wchar_t* name) {
 }
 
 void* Function(HMODULE module,const char* name) {
-    const auto* plugin=static_cast<const char*>(module);
-    if (!plugin) return nullptr;
-    if (!std::strcmp(plugin,"TextDrawHooks") && std::strstr(name,"_AddRewriter")) return reinterpret_cast<void*>(&TextDrawHooks_AddRewriter);
-    if (std::strcmp(plugin,"BenchmarkScene")) return nullptr;
+    if (!module) return nullptr;
+    if (module==Module("TextDrawHooks") && std::strstr(name,"_AddRewriter")) return reinterpret_cast<void*>(&TextDrawHooks_AddRewriter);
+    if (module!=reinterpret_cast<HMODULE>(&benchmark)) return reinterpret_cast<void*>(webPluginFunction(module,name));
     if (!std::strcmp(name,"BenchmarkScene_ViewV1")) return reinterpret_cast<void*>(&BenchmarkScene_ViewV1);
     if (!std::strcmp(name,"BenchmarkScene_AimV1")) return reinterpret_cast<void*>(&BenchmarkScene_AimV1);
     return nullptr;

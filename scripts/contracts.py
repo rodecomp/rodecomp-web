@@ -83,7 +83,7 @@ GATES={
         mode_compile -Ibuild/platform -c compat/src/path_encoding.cpp -o build/modes/path_encoding.o
         mode_compile -c platform/mode_codepage.cpp -o build/modes/mode_codepage.o
         mode_compile -c platform/mode_images.cpp -o build/modes/mode_images.o
-        for unit in build/corebridge/RenderSystem build/corebridge/Surface build/corebridge/Texture build/corebridge/Renderer build/corebridge/Queues build/corebridge/RenderDevice renderer/CoreBridge/GameSystem renderer/RendererWebGL/WebGLDevice; do
+        for unit in build/corebridge/RenderSystem build/corebridge/Surface build/corebridge/Texture build/corebridge/Renderer build/corebridge/Queues build/corebridge/RenderDevice build/corebridge/NativeWorld renderer/CoreBridge/GameSystem renderer/RendererWebGL/WebGLDevice; do
             mode_compile -I. -Ibuild/corebridge -Irenderer -Irenderer/RendererWebGL/include -Iupstream/rodecomp-plugins/Plugins/Graphics -Iupstream/rodecomp-plugins/Plugins/Graphics/RendererCore -Iplatform -include platform/mode_edit.h -msimd128 -msse2 -c $unit.cpp -o build/modes/core_${unit##*/}.o
         done
         mode_compile tests/mode_codepage.cpp build/modes/mode_codepage.o build/modes/path_encoding.o -o build/modes/codepage.js

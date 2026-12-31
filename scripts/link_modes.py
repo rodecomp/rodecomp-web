@@ -86,7 +86,7 @@ def main():
              'build/modes/ClientXmlTables.o','build/modes/ShortcutFilename.o','build/modes/ResourcePreload.o',
              '-fdeclspec','-include','windows.h','-Ibuild/modes','-Iupstream/rodecomp/ThirdParty/fmt/include',
              '-Iupstream/rodecomp/ThirdParty/jsoncons/include','-sASYNCIFY=1',
-             *(f'build/modes/core_{name}.o' for name in ('RenderSystem','Surface','Texture','Renderer','Queues','RenderDevice','GameSystem','WebGLDevice')),
+             *(f'build/modes/core_{name}.o' for name in ('RenderSystem','Surface','Texture','Renderer','Queues','RenderDevice','NativeWorld','GameSystem','WebGLDevice')),
              '-sMIN_WEBGL_VERSION=2','-sMAX_WEBGL_VERSION=2',
              'build/modes/mode_connection.o','build/modes/mode_send.o','build/modes/mode_providers.o','build/modes/mode_granny.o','build/modes/granny_codec.o','build/modes/mode_guards.o','build/modes/mode_launch.o','build/modes/mode_pump.o','build/modes/mode_sound.o','build/modes/mode_fade.o','build/modes/mode_session.o',
              # Unoptimized Asyncify output exceeds the browsers' limit on locals per function.

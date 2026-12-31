@@ -21,8 +21,8 @@ def project(filename, digest, edits, drop=None):
     return ''.join(line for line in lines if not (drop and re.search(drop, line)))
 
 
-# The worker draws every frame synchronously. Render-thread packets, profiling, plugin
-# callbacks and optional sprite paths have no owner here; queue order and states are kept.
+# The worker draws every frame synchronously. Render-thread packets, profiling and optional
+# sprite paths have no owner here; queue order, states and the points where effect plugins draw are kept.
 def game_sources():
     yield 'Renderer.h', project('Renderer.h', '31e41c72e7f487c715e9d15ad725e12e5dc66dfcbe103bd75dc3a567265bbaa3', [
         (8, 8, ''),
@@ -37,7 +37,7 @@ def game_sources():
         (168, 168, ''),
         (174, 175, ''),
         (187, 208, ''),  # snapshots and thread tuning
-        (210, 214, '  PluginFrameQueues m_direct;\n'),
+        (210, 213, '  PluginFrameQueues m_direct;\n'),
         (220, 223, ''),
     ])
     yield 'Renderer.cpp', project('Renderer.cpp', 'a1b0a378ebd10871ace7b51e5592b205a2fea093d3e866aee2a033acc2095826', [
@@ -58,7 +58,7 @@ def game_sources():
         (143, 157, ''),
         (159, 159, ''),
         (162, 170, 'PluginRenderer::~PluginRenderer() = default;\n'),
-        (211, 218, '  if (primitive->vertexCount <= 0) {\n    return;\n  }\n'),
+        (211, 215, ''),
         (227, 230, ''),
         (276, 276, ''),
         (291, 293, ''),
@@ -67,8 +67,13 @@ def game_sources():
   this->CaptureState(q);
   SwapQueues(*this, q);
   this->lightmappedFirst.swap(q.lightmapped);
+  auto* ext = this->device->extensions;
+  const unsigned sequence = this->m_sequence++;
+  if (ext) ext->Publish(sequence);
   this->device->state.Begin();
+  if (ext) ext->drawing = {true, sequence, nullptr, nullptr, nullptr};
   this->DrawQueues(q);
+  if (ext) ext->drawing.active = false;
   this->m_queues = nullptr;
   SwapQueues(*this, q);
   this->lightmappedFirst.swap(q.lightmapped);
@@ -92,28 +97,17 @@ def game_sources():
         (68, 72, ''),
         (94, 94, ''),
         (108, 108, ''),
-        (339, 340, ''),
-        (344, 344, '      return queue[first]->texture == queue[k]->texture;\n'),
         (385, 385, ''),
-        (390, 398, ''),
-        (428, 428, ''),
-        (431, 432, ''),
+        (391, 398, ''),
         (450, 450, '    const bool skipInvisible = this->device->state.render[D3DRS_ZWRITEENABLE] == 0;\n'),
-        (454, 454, '          command.vertexCount <= 0 || !command.vertices)\n'),
-        (466, 466, '               a.destinationBlend == b.destinationBlend;\n'),
         (497, 497, ''),
         (502, 510, '''      this->DrawDepthQueue(false, this->m_queues->depthSortedAlpha);
       this->device->state.SetRenderState(D3DRS_ZWRITEENABLE, 0);
       this->device->state.SetRenderState(D3DRS_ALPHAFUNC, D3DCMP_LESS);
       this->DrawDepthQueue(false, this->m_queues->depthSortedAlpha);
 '''),
-        (528, 528, ''),
-        (558, 558, ''),
-        (600, 600, '               destination(first) == destination(k);\n'),
         (613, 664, ''),
-        (727, 728, ''),
         (737, 759, ''),
-        (764, 764, '        return entries[head].primitive->texture == b.texture && policy(b) == value;\n'),
     ], r'StageScope|\btiming\.|->Mark\(')
     yield 'RenderSystem.h', project('RenderSystem.h', '3b14f7ba64ae8c7202d38002562d362817049ee8f8119dfa21dac5a20c1c52a9', [])
     yield 'RenderSystem.cpp', project('RenderSystem.cpp', 'bf54d5c2fdaf618aaaa36769327af62411a4ea8f47b637501e1551e49ea3f990', [
@@ -190,31 +184,32 @@ def game_sources():
 
 def generate():
     header = project('RenderDevice.h', 'cfed824f011cb34e212812e694aad0f697aaee16e52a9391fae2bac2b7dd7c88', [
-        (2, 9, '#include "CoreBridge/States.h"\n#include <mutex>\n'),
+        (2, 9, '#include "CoreBridge/States.h"\n#include <functional>\n#include <mutex>\n\nstruct RenderCommand;\n'),
         (12, 48, 'using RenderLock = std::recursive_mutex;\n\n'),
         (51, 51, 'struct DeviceStateDX12 {\n'),
         (70, 70, 'class ScopedDeviceStateDX12 {\n'),
-        (84, 120, ''),  # asynchronous RenderExtensions
         (135, 135, '  void Draw(D3DPRIMITIVETYPE type, UINT primitiveCount, const void* vertices, UINT vertexCount, UINT stride,\n'),
-        (140, 142, ''),  # extension forwarding
-        (145, 145, ''),
         (147, 150, ''),  # FastDraw and sprite paths
     ])
     source = project('RenderDevice.cpp', '8e061eddfe1e8658592ffe368a23bd3115ef0bc6662e652dea5292e1af0713f8', [
-        (2, 6, ''),  # FrameStats and native world declarations
+        (2, 3, ''),  # FrameStats
         (205, 205, ''),  # CountDraw
         (209, 235, ''),  # AlphaSprites registration and both fast draws
-        (294, 297, ''),  # NativeWorld factories
-        (302, 305, ''),  # unique_ptr alone owns the driver
-        (311, 318, '      return native->Initialize(handle, w, h, display, uncapped);\n'),
+        (311, 318, '''      const HRESULT result = native->Initialize(handle, w, h, display, uncapped);
+      if (result >= 0) {
+        m_world.reset(MakeNativeWorldExtensions(*this, native));
+        extensions = m_world.get();
+      }
+      return result;
+'''),
         (324, 324, '      if (result >= 0) {\n'),
-        (345, 345, ''),  # NativeGameDraw
         (358, 358, ''), (365, 365, ''), (372, 372, ''),  # FrameStats counters
-        (385, 385, ''),  # native world owner
     ])
     batch = project('QueueBatch.h', '3312bce476ec01f551b736a3e4ec40f0a184a38a269707b8c915ad2f122b48bb', [])
+    world = project('NativeWorld.cpp', '76d324c982608027cd17c3d9d89111db8c93c9a51312e44c5b3c5affe3a4852b', [])
     OUT.mkdir(parents=True, exist_ok=True)
-    for name, text in [('RenderDevice.h', header), ('RenderDevice.cpp', source), ('QueueBatch.h', batch), *game_sources()]:
+    for name, text in [('RenderDevice.h', header), ('RenderDevice.cpp', source), ('QueueBatch.h', batch),
+                       ('NativeWorld.cpp', world), *game_sources()]:
         (OUT / name).write_text(text, encoding='utf8', newline='\n')
 
 
