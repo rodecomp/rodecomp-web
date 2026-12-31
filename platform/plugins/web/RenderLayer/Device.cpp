@@ -21,6 +21,8 @@ Format describe(format kind) {
     // RenderLayer_UpdateTexture takes RGBA bytes for every format with four 8-bit channels.
     case format::r8g8b8a8_typeless: case format::r8g8b8a8_unorm: case format::r8g8b8x8_unorm:
     case format::b8g8r8a8_typeless: case format::b8g8r8a8_unorm: case format::b8g8r8x8_unorm: return {GL_RGBA8,GL_RGBA,GL_UNSIGNED_BYTE,4};
+    // Browsers only have BC3 as an extension, so update_texture_region unpacks it.
+    case format::bc3_unorm: return {GL_RGBA8,GL_RGBA,GL_UNSIGNED_BYTE,4};
     case format::r16_float: return {GL_R16F,GL_RED,GL_HALF_FLOAT,2};
     case format::r16g16_float: return {GL_RG16F,GL_RG,GL_HALF_FLOAT,4};
     case format::r16g16b16a16_float: return {GL_RGBA16F,GL_RGBA,GL_HALF_FLOAT,8};
@@ -34,6 +36,38 @@ Format describe(format kind) {
 }
 // Textures that WebGL only filters with OES_texture_float_linear.
 bool wide(format kind) { return kind==format::r32_float || kind==format::r32g32_float || kind==format::r32g32b32a32_float; }
+
+// BC3 blocks of 4x4 texels, each 8 bytes of alpha and then 8 of colour, as RGBA rows without gaps.
+std::vector<unsigned char> unpackBc3(const subresource_data& data,unsigned width,unsigned height) {
+    std::vector<unsigned char> result(std::size_t(width)*height*4);
+    for (unsigned top=0;top<height;top+=4)
+        for (unsigned left=0;left<width;left+=4) {
+            const auto* block=static_cast<const unsigned char*>(data.data)+std::size_t(top/4)*data.row_pitch+left/4*16;
+            unsigned alpha[8]={block[0],block[1]}, colour[4][3];
+            const unsigned steps=alpha[0]>alpha[1] ? 7 : 5;
+            for (unsigned i=1;i<steps;++i) alpha[i+1]=((steps-i)*alpha[0]+i*alpha[1]+steps/2)/steps;
+            if (steps==5) { alpha[6]=0; alpha[7]=255; }
+            std::uint64_t alphas=0;
+            for (unsigned i=0;i<6;++i) alphas|=std::uint64_t(block[2+i])<<8*i;
+            for (unsigned i=0;i<2;++i) {
+                const unsigned packed=block[8+i*2]|block[9+i*2]<<8, red=packed>>11, green=packed>>5&63, blue=packed&31;
+                colour[i][0]=red<<3|red>>2; colour[i][1]=green<<2|green>>4; colour[i][2]=blue<<3|blue>>2;
+            }
+            for (unsigned i=0;i<3;++i) {
+                colour[2][i]=(2*colour[0][i]+colour[1][i]+1)/3;
+                colour[3][i]=(colour[0][i]+2*colour[1][i]+1)/3;
+            }
+            for (unsigned i=0;i<16;++i) {
+                const unsigned x=left+i%4, y=top+i/4;
+                if (x>=width || y>=height) continue;
+                const unsigned* chosen=colour[block[12+i/4]>>i%4*2&3];
+                auto* texel=&result[(std::size_t(y)*width+x)*4];
+                for (unsigned channel=0;channel<3;++channel) texel[channel]=static_cast<unsigned char>(chosen[channel]);
+                texel[3]=static_cast<unsigned char>(alpha[alphas>>i*3&7]);
+            }
+        }
+    return result;
+}
 
 struct Attribute { GLuint location; GLint size; GLenum type; GLboolean normalized; unsigned offset, step; };
 Attribute describe(const input_element& input) {
@@ -298,6 +332,7 @@ struct Device final : device {
         }
         const Format kind=describe(desc.texture.format);
         const bool solid=desc.type==resource_type::texture_3d;
+        if (!kind.internal) report("RenderLayer: texture format %u is not available",static_cast<unsigned>(desc.texture.format));
         if (!kind.internal || desc.texture.levels!=1 || desc.texture.samples!=1 || (!solid && desc.texture.depth_or_layers!=1)) return false;
         result->target=solid ? GL_TEXTURE_3D : GL_TEXTURE_2D;
         result->kind=desc.texture.format;
@@ -528,6 +563,12 @@ void Commands::update_texture_region(const subresource_data& data,resource dest,
     const subresource_box area=box ? *box : subresource_box{0,0,0,output.width,output.height,output.depth};
     glBindTexture(output.target,output.name);
     glPixelStorei(GL_UNPACK_ALIGNMENT,1);
+    if (output.kind==format::bc3_unorm) {
+        const auto texels=unpackBc3(data,area.width(),area.height());
+        glTexSubImage2D(GL_TEXTURE_2D,0,area.left,area.top,area.width(),area.height(),kind.layout,kind.type,texels.data());
+        glPixelStorei(GL_UNPACK_ALIGNMENT,4);
+        return;
+    }
     glPixelStorei(GL_UNPACK_ROW_LENGTH,static_cast<GLint>(data.row_pitch/kind.size));
     if (output.target==GL_TEXTURE_3D) {
         glPixelStorei(GL_UNPACK_IMAGE_HEIGHT,static_cast<GLint>(data.slice_pitch/data.row_pitch));
