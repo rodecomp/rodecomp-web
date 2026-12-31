@@ -289,6 +289,19 @@ The web client now compiles the shared files of RendererCore 5.0.0 unchanged. Be
 - **In the browser:** in Chromium at `izlude 135 100` with 17 plugins on, the new build ran at 159 to 169 frames per second and the one before at 167 to 169, two runs each in turns. The tests of the renderer and of the WebGL driver pass.
 - **ThirdPerson is slow with effects:** with it on, the same place ran at 36 to 46 frames per second. It shows the map to the horizon, so far more is drawn. The next section has what was done about it.
 
+## Upscaler on every renderer (2026-12-31)
+
+Upscaler 1 only worked with DirectX 12. RendererCore 6.0.0 now has its settings, the choice of what is filtered and the cache of enlarged sprites. A renderer only runs shader passes. DirectX 12, OpenGL, Vulkan and WebGL do. The filters exist twice, in GLSL (`RendererCore/ScaleShaders.h`) and in HLSL for DirectX 12.
+
+- **Picture on Windows:** at `prontera 156 180`, zoomed in, xBRZ with DirectX 12 is the same before and after the change. Vulkan differs from it in less than 0.01 % of the picture and OpenGL in 0.23 %. With ScaleFX the differences are 0.01 % for DirectX 12, less than 0.01 % for Vulkan and 0.31 % for OpenGL.
+- **Speed on Windows:** the PC was busy. With DirectX 12, its render thread and xBRZ, three runs each gave 416 to 510 frames per second with the new version, 347 to 578 with the version just before it and 281 to 436 with an older one. These runs show no slowdown, but they vary too much to exclude a small one.
+
+- **In the browser:** 134 plugins are linked now and 30 are left out, with plugins `773eba5b`. The previews of xBRZ, ScaleFX and the scenery filter change the picture in Chromium and Firefox. The scenery filter changes little at the preview's distance. Its cost in the browser was not measured, and it was not tried in the game itself.
+
+## Black pictures in Firefox tests (2026-12-31)
+
+Screenshots of a preview in Firefox were sometimes black, and the page stood still for 10 seconds. This only happens while Playwright takes a screenshot. In five complete runs of 30 seconds without screenshots, with and without a window, no frame took longer than 0.4 seconds.
+
 ## Speed of ThirdPerson (2026-12-31)
 
 Measured once each in Chromium without its frame limit, at `izlude 135 100`, 1280x800, on the owner's PC:

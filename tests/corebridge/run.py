@@ -18,7 +18,7 @@ def main():
         subprocess.run([sys.executable, 'scripts/sandbox.py', 'em++', '-std=c++20', '-O1', '-fdeclspec',
                         '-msimd128', '-msse2', '-DRENDERERCORE_EXPORTS', '-Iplatform/plugins',
                         '-I.', '-Irenderer', '-Icompat/include',
-                        '-I'+GRAPHICS, '-I'+GRAPHICS+'/RendererCore', GRAPHICS+'/RendererCore/RenderDevice.cpp',
+                        '-I'+GRAPHICS, '-I'+GRAPHICS+'/RendererCore', GRAPHICS+'/RendererCore/RenderDevice.cpp', GRAPHICS+'/RendererCore/Upscaling.cpp',
                         '-Iupstream/rodecomp/Source', '-Iplatform', '-include', 'renderer/CoreBridge/Windows.h',
                         GRAPHICS+'/RendererCore/NativeWorld.cpp', 'renderer/CoreBridge/Device.cpp',
                         'renderer/RendererWebGL/WebGLDevice.cpp', 'tests/corebridge/render.cpp',

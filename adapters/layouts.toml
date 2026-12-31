@@ -1,6 +1,6 @@
 # All other sites (including STL objects) remain enforced and blocked for adaptation.
 unknown = "block"
-assertions_sha256 = "91da4f52f93c97b93b7d79fb64897c24afd0aef5de51d6949891b3218d738a4a"
+assertions_sha256 = "5f17cb309100edaaf648283235e6709430f4b1e924dd8e2415ec041d6639435a"
 test = "tests/layouts/replay.cpp"
 
 [[layout]]

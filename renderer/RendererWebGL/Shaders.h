@@ -13,11 +13,11 @@ vec4 unpackColor(uint word) {
     return vec4((uvec4(word) >> uvec4(0,8,16,24)) & 255u) / 255.0;
 }
 vec4 sampleStage(highp sampler2D s, vec2 uv, uint mode) {
-    vec4 c = texture(s, uv);
+    vec4 c = textureLod(s, uv, 0.0); // Every texture has one level.
     if ((mode & 255u) != 4u) return c;
     vec2 size = vec2(textureSize(s, 0));
     vec2 p = uv * size;
-    vec2 coverage = (mode & 256u) != 0u
+    vec2 coverage = (mode >> 8) != 0u // Magnification filters, from bit 16 on, read linearly too.
         ? clamp(min(p, size-p) + 0.5, 0.0, 1.0)
         : step(vec2(0), p) - step(size, p);
     return mix(vec4(0,0,0,1), c, coverage.x * coverage.y);
@@ -43,8 +43,8 @@ GLuint compile(GLenum type, const char* desktop) {
     replace("layout(binding = 0) ", "");
     replace("layout(binding = 1) ", "");
     replace("unpackUnorm4x8(", "unpackColor(");
-    replace("texture(texture0, coordinate.x == 1u ? uv1 : uv0)",
-            "sampleStage(texture0, coordinate.x == 1u ? uv1 : uv0, address.x)");
+    replace("textureLod(texture0, uv, 0.0)", "sampleStage(texture0, uv, address.x)");
+    replace("textureLod(texture1, uv, 0.0)", "sampleStage(texture1, uv, address.x)");
     replace("texture(texture1, coordinate.y == 1u ? uv1 : uv0)",
             "sampleStage(texture1, coordinate.y == 1u ? uv1 : uv0, address.y)");
     GLuint shader = glCreateShader(type);
@@ -105,9 +105,9 @@ bool bindings(GLuint program) {
     return true;
 }
 
-GLuint makeProgram() {
-    GLuint vs = compile(GL_VERTEX_SHADER, NativeVertexShader);
-    GLuint fs = compile(GL_FRAGMENT_SHADER, NativeFragmentShader);
+GLuint linkProgram(const char* vertex, const char* fragment) {
+    GLuint vs = compile(GL_VERTEX_SHADER, vertex);
+    GLuint fs = compile(GL_FRAGMENT_SHADER, fragment);
     GLuint program = glCreateProgram();
     if (vs) glAttachShader(program, vs);
     if (fs) glAttachShader(program, fs);
@@ -120,7 +120,14 @@ GLuint makeProgram() {
     std::string log(length, '\0');
     if (length) glGetProgramInfoLog(program, length, nullptr, log.data());
     std::printf("WebGL link status %d: %s\n", ok, log.c_str());
-    if (ok && bindings(program)) return program;
+    if (ok) return program;
+    glDeleteProgram(program);
+    return 0;
+}
+
+GLuint makeProgram() {
+    GLuint program = linkProgram(NativeVertexShader, NativeFragmentShader);
+    if (program && bindings(program)) return program;
     std::fprintf(stderr, "WebGL program link or binding validation failed\n");
     glDeleteProgram(program);
     return 0;

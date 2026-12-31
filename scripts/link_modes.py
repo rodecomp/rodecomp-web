@@ -86,7 +86,7 @@ def main():
              '-Iupstream/rodecomp/ThirdParty/jsoncons/include','-sASYNCIFY=1',
              # Drawing loops that never wait for the page. Without the code for that they run faster.
              '-sASYNCIFY_REMOVE=@scripts/never_suspend.txt',
-             *(f'build/modes/core_{name}.o' for name in ('RenderSystem','Surface','Texture','Renderer','Queues','RenderDevice','NativeWorld','Device','Platform','GameSystem','WebGLDevice')),
+             *(f'build/modes/core_{name}.o' for name in ('RenderSystem','Surface','Texture','Renderer','Queues','RenderDevice','Upscaling','NativeWorld','Device','Platform','GameSystem','WebGLDevice')),
              '-sMIN_WEBGL_VERSION=2','-sMAX_WEBGL_VERSION=2',
              'build/modes/mode_connection.o','build/modes/mode_send.o','build/modes/mode_providers.o','build/modes/mode_granny.o','build/modes/granny_codec.o','build/modes/mode_guards.o','build/modes/mode_launch.o','build/modes/mode_pump.o','build/modes/mode_sound.o','build/modes/mode_fade.o','build/modes/mode_session.o',
              # Unoptimized Asyncify output exceeds the browsers' limit on locals per function.

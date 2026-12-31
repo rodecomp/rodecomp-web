@@ -34,7 +34,7 @@ OUT=ROOT/'build/modes/plugins'
 PROVIDED={'RendererCore':'the client already draws with it, on WebGL','SleepDelays':'the browser paces the frames','BenchmarkScene':'the previews already have it','PreviewScene':'the previews already have it','GrfsEmbedded':'the page already opens the archives that DATA.INI lists'}
 # Reviewed plugins that have no use or no way to work in a browser. The dashboard shows these reasons.
 OUTSIDE={**dict.fromkeys(('RendererDX12','RendererOpenGL','RendererVulkan'),'the browser client draws with WebGL'),
-         **dict.fromkeys(('DX12Diagnostics','RenderDocCapture','Upscaler'),'it only works with DirectX 12'),
+         **dict.fromkeys(('DX12Diagnostics','RenderDocCapture'),'it only works with DirectX 12'),
          'VSync':'the browser shows each frame when the screen is ready','LiveResolution':'the page sets the size of the game itself',
          'WindowFrame':'the game has no window of its own in a browser','WindowIcon':'the game has no window of its own in a browser',
          'AllowMultipleInstances':'every tab can already run its own game','RelaunchOnRestart':'reloading the page starts the game again',

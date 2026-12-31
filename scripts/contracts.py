@@ -81,7 +81,7 @@ GATES={
         mode_compile -c platform/mode_images.cpp -o build/modes/mode_images.o
         # RendererCore's shared files, as the desktop client has them: plugins see every member there. renderer/CoreBridge has the browser's part.
         core=upstream/rodecomp-plugins/Plugins/Graphics/RendererCore
-        for unit in $core/RenderSystem $core/Surface $core/Texture $core/Renderer $core/Queues $core/RenderDevice $core/NativeWorld renderer/CoreBridge/Device renderer/CoreBridge/Platform renderer/CoreBridge/GameSystem renderer/RendererWebGL/WebGLDevice; do
+        for unit in $core/RenderSystem $core/Surface $core/Texture $core/Renderer $core/Queues $core/RenderDevice $core/Upscaling $core/NativeWorld renderer/CoreBridge/Device renderer/CoreBridge/Platform renderer/CoreBridge/GameSystem renderer/RendererWebGL/WebGLDevice; do
             mode_compile -DRENDERERCORE_EXPORTS -fno-access-control -include renderer/CoreBridge/Windows.h -I. -Irenderer -Iupstream/rodecomp-plugins/Plugins/Graphics -I$core -Iplatform -Iplatform/plugins -msimd128 -msse2 -c $unit.cpp -o build/modes/core_${unit##*/}.o
         done
         mode_compile tests/mode_codepage.cpp build/modes/mode_codepage.o build/modes/path_encoding.o -o build/modes/codepage.js

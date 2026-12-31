@@ -1,6 +1,8 @@
 #include "WebGLDevice.h"
 #include "Shaders.h"
 #include <RendererCore/NativeWorld.h>
+#include <RendererCore/ScaleShaders.h>
+#include <RendererCore/Upscaling.h>
 #include <emscripten/html5_webgl.h>
 #include <algorithm>
 #include <climits>
@@ -90,7 +92,9 @@ GLenum blend(UINT value, bool source, bool target) {
     return factors[value];
 }
 
-struct Device final : NativeDevice, NativeWorldDevice {
+struct Device final : NativeDevice, NativeWorldDevice, ScalePasses {
+    struct { GLuint program = 0; GLint extent = -1; } scalers[unsigned(ScalePass::Count)];
+    GLuint emptyVao = 0; // The scaling passes make their triangle in the shader.
     EMSCRIPTEN_WEBGL_CONTEXT_HANDLE context = 0;
     Image scene{}, white{1,1};
     GLint limit = 0;
@@ -137,10 +141,17 @@ struct Device final : NativeDevice, NativeWorldDevice {
             white = {1,1};
             std::fill_n(samplers,8,0);
             std::fill_n(buffers,3,0);
-            program = vao = context = 0;
+            for (auto& scaler : scalers) scaler = {};
+            program = vao = emptyVao = context = 0;
             return;
         }
         glUseProgram(0);
+        for (auto& scaler : scalers) {
+            glDeleteProgram(scaler.program);
+            scaler = {};
+        }
+        glDeleteVertexArrays(1, &emptyVao);
+        emptyVao = 0;
         for (auto& [id,t] : textures) t.image.destroy();
         scene.destroy();
         white.destroy();
@@ -419,6 +430,61 @@ struct Device final : NativeDevice, NativeWorldDevice {
             glCullFace(cull == 2 ? GL_FRONT : GL_BACK);
         } else glDisable(GL_CULL_FACE);
     }
+    bool PrepareScaler(SpriteScaler scaler) override {
+        const bool xbr = scaler == SpriteScaler::Xbrz;
+        const auto first = unsigned(xbr ? ScalePass::XbrCorners : ScalePass::Metric);
+        const auto last = unsigned(xbr ? ScalePass::XbrOutput : ScalePass::ScaleOutput);
+        if (scalers[last].program) return true;
+        if (!active()) return false;
+        own();
+        for (unsigned i=first; i<=last; ++i) {
+            if (scalers[i].program) continue;
+            const std::string pass = std::string("#define PASS ") + ScalePassNames[i] + "\n" + ScaleFragmentCommon +
+                                     (xbr ? XbrzFragment : ScaleFXFragment) + ScaleFragmentMain;
+            const GLuint made = linkProgram(ScaleVertexShader,pass.c_str());
+            if (!made) return false;
+            glUseProgram(made);
+            glUniform1i(glGetUniformLocation(made,"source"),0);
+            glUniform1i(glGetUniformLocation(made,"second"),1);
+            glUseProgram(program);
+            scalers[i] = {made,glGetUniformLocation(made,"extent")};
+        }
+        if (!emptyVao) glGenVertexArrays(1,&emptyVao);
+        return true;
+    }
+    GpuResource* CreateScaleTarget(UINT w, UINT h) override {
+        auto texture = std::make_unique<GpuResource>();
+        texture->width = w;
+        texture->height = h;
+        texture->renderTarget = true;
+        return CreateTexture(*texture,true) ? texture.release() : nullptr;
+    }
+    void ReleaseScaleTarget(GpuResource* texture) override {
+        ReleaseTexture(*texture);
+        delete texture;
+    }
+    void RunScalePass(ScalePass pass, GpuResource& input, GpuResource& second, GpuResource& output,
+                      UINT w, UINT h, UINT sourceWidth, UINT sourceHeight) override {
+        auto *a = lookup(input), *b = lookup(second), *to = lookup(output);
+        if (!active() || !a || !b || !to) return;
+        own();
+        to->image.bind();
+        glViewport(0,0,w,h);
+        pipeline(keyTextureTarget | (UINT(CULL_NONE)<<keyCullShift),true);
+        for (int i=0; i<2; ++i) {
+            glActiveTexture(GL_TEXTURE0+i);
+            glBindTexture(GL_TEXTURE_2D,(i ? b : a)->image.color);
+            glBindSampler(i,samplers[ADDRESS_CLAMP-1]);
+        }
+        const auto& scaler = scalers[unsigned(pass)];
+        glUseProgram(scaler.program);
+        glUniform2i(scaler.extent,sourceWidth,sourceHeight);
+        glBindVertexArray(emptyVao);
+        glDrawArrays(GL_TRIANGLES,0,3);
+        glBindVertexArray(vao);
+        glUseProgram(program);
+        scene.bind();
+    }
     void Draw(GpuResource* target, DrawTopology topology, UINT count, const void* vertices,
               UINT vertexCount, UINT stride, const uint16_t* indices, UINT key, const DrawConstants& c,
               GpuResource* first, GpuResource* second) override {
@@ -442,9 +508,10 @@ struct Device final : NativeDevice, NativeWorldDevice {
             if (resource && (!t || &t->image == im)) return;
             glActiveTexture(GL_TEXTURE0+i);
             glBindTexture(GL_TEXTURE_2D,t ? t->image.color : white.color);
-            UINT address = c.address[i]&255;
-            UINT mode = address >= 1 && address <= 4 ? address-1 : 0;
-            glBindSampler(i,samplers[mode + ((c.address[i]&256) ? 4 : 0)]);
+            // An enlarged page is addressed like the texture it replaces. Magnification filters read linearly.
+            const UINT word = c.address[i && c.address[0]>>MagnifyShift != MagnifyScaled ? 1 : 0];
+            const UINT address = word&255, mode = address >= 1 && address <= 4 ? address-1 : 0;
+            glBindSampler(i,samplers[mode + (word>>8 ? 4 : 0)]);
         }
         im->bind();
         pipeline(key,target != nullptr);

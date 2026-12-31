@@ -39,7 +39,7 @@ def bundle():
         out.mkdir()
         run('em++','-std=c++20','-O2','-fexceptions','-fdeclspec','-msimd128','-msse2',
             '-DRENDERERCORE_EXPORTS','-I.','-Ibuild/codec','-Irenderer','-Icompat/include','-Iplatform/plugins',
-            GRAPHICS+'/RendererCore/RenderDevice.cpp',GRAPHICS+'/RendererCore/NativeWorld.cpp','renderer/CoreBridge/Device.cpp',
+            GRAPHICS+'/RendererCore/RenderDevice.cpp',GRAPHICS+'/RendererCore/Upscaling.cpp',GRAPHICS+'/RendererCore/NativeWorld.cpp','renderer/CoreBridge/Device.cpp',
             '-include','renderer/CoreBridge/Windows.h',
             '-I'+GRAPHICS,'-I'+GRAPHICS+'/RendererCore','-Ibuild/viewer-text','-Iupstream/rodecomp/Source',
             '-Ibuild/projection','web/scene.cpp','platform/ground/Ground.cpp','platform/world/World.cpp',
