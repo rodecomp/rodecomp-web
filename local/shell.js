@@ -44,7 +44,8 @@ worker.onmessage=({data:m}) => {
     if (m.kind==='sound') return sounds.receive(m.message);
     if (m.kind==='windowState') { if (!document.body.dataset.preview) localStorage.setItem(storageKey,m.raw); return; }
     if (m.kind==='fade') { ++state.fades; canvas.animate([{filter:'brightness(1)'},{filter:'brightness(0)'}],{duration:m.duration}); return; }
-    if (m.kind==='hold') { hold=m.on; if (hold) holdPointer(); else if (document.pointerLockElement===canvas) document.exitPointerLock(); return; }
+    // A preview shares the page with the plugin list, so it only takes the pointer after a click on it.
+    if (m.kind==='hold') { hold=m.on; if (hold) { if (!previewing) holdPointer(); } else if (document.pointerLockElement===canvas) document.exitPointerLock(); return; }
     if (m.kind==='beep') { beep(); return; }
     if (m.kind==='copy') { navigator.clipboard?.writeText(m.text).catch(() => {}); return; }
     if (m.kind==='image') {
