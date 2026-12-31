@@ -10,8 +10,8 @@
 #include "replay_layouts.inc"
 
 static_assert(std::endian::native == std::endian::little);
-static_assert(alignof(ReplayMetadataTag) == 1 && offsetof(ReplayMetadataTag, id) == 0 &&
-              offsetof(ReplayMetadataTag, bytes) == 2);
+static_assert(alignof(ReplayTaggedRecordHeader) == 1 && offsetof(ReplayTaggedRecordHeader, id) == 0 &&
+              offsetof(ReplayTaggedRecordHeader, bytes) == 2);
 static_assert(alignof(ReplayRecordHeader) == 1 && offsetof(ReplayRecordHeader, frame) == 0 &&
               offsetof(ReplayRecordHeader, tick) == 4 && offsetof(ReplayRecordHeader, bytes) == 8);
 static_assert(alignof(ReplayStatusPacket) == 1 && offsetof(ReplayStatusPacket, id) == 0 &&
@@ -23,7 +23,7 @@ using Byte = unsigned char;
 using Input = std::span<const Byte>;
 
 // Read fields individually: the two headers have nontrivial destructors.
-void fields(ReplayMetadataTag& h, Input src) {
+void fields(ReplayTaggedRecordHeader& h, Input src) {
     std::memcpy(&h.id, src.data(), 2);
     std::memcpy(&h.bytes, src.data() + 2, 4);
 }
@@ -44,7 +44,10 @@ bool decode(Input section, size_t offset, T& result, Input& payload) {
     fields(value, section.subspan(offset, sizeof(T)));
     offset += sizeof(T);
     size_t length = 0;
-    if constexpr (requires { value.bytes; }) length = value.bytes;
+    if constexpr (requires { value.bytes; }) {
+        if (value.bytes < 0) return false; // The tag's length is signed.
+        length = value.bytes;
+    }
     if constexpr (std::is_same_v<T, ReplayRecordHeader>) {
         if (length < 2) return false; // packet ID
     }
@@ -71,7 +74,7 @@ void fixture(const Byte (&golden)[N], const T& expected) {
 }
 
 int main() {
-    ReplayMetadataTag tag;
+    ReplayTaggedRecordHeader tag;
     tag.id = -2;
     tag.bytes = 3;
     fixture({0xfe,0xff, 3,0,0,0, 0xab,0xcd,0xef}, tag);

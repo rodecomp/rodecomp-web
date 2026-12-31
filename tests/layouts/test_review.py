@@ -11,7 +11,7 @@ class ReviewTests(unittest.TestCase):
     def setUp(self):
         self.db = tomllib.loads((layouts.ROOT / 'adapters/layouts.toml').read_text(encoding='utf-8'))
         self.report = layouts.load(layouts.OUT / 'abi.json')
-        self.lines = (layouts.GAME / self.db['source']).read_text(encoding='utf-8').splitlines()
+        self.lines = layouts.sources()
 
     def reject(self, reason):
         with self.assertRaisesRegex(ValueError, reason):
@@ -38,8 +38,8 @@ class ReviewTests(unittest.TestCase):
         self.reject('blocked')
 
     def test_changed_offset(self):
-        self.lines[101] = 'static_assert(offsetof(ReplayStatusPacket, mode) == 18);'
-        self.reject('Replay.cpp:102: expected .*mode.*17')
+        self.lines[layouts.STATE][88] = 'static_assert(offsetof(ReplayStatusPacket, mode) == 18);'
+        self.reject('ClientState.cpp:89: expected .*mode.*17')
 
 
 if __name__ == '__main__':
