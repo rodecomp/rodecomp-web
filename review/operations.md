@@ -240,11 +240,17 @@ Times are medians of five alternating runs with the speed plugins off. Runs of t
 
 ## Graphics effects on WebGL (2026-12-31)
 
-RenderLayer now runs on WebGL 2, and 112 plugins are linked instead of 95. New are RenderLayer, GraphicsCore, EnhancedWater, Grass, Foliage, Trees, Critters, LitWindows, TorchFire, RealTimeShadows, Antialiasing, PostProcessing, DayNightCycle, DeathGrayscale, SmoothSprites, SmoothMapAnimations and DamageDigits.
+RenderLayer now runs on WebGL 2. This first linked 112 plugins instead of 95; the current numbers are further down. New were RenderLayer, GraphicsCore, EnhancedWater, Grass, Foliage, Trees, Critters, LitWindows, TorchFire, RealTimeShadows, Antialiasing, PostProcessing, DayNightCycle, DeathGrayscale, SmoothSprites, SmoothMapAnimations and DamageDigits.
 
 - **Shaders:** all 136 translated effect programs compiled and linked in Chromium and Firefox.
 - **In game:** twelve effects together on `prt_fild08` in both browsers, without page errors.
-- **Previews:** the 14 of them with a live scene loaded and kept drawing in both browsers. In Chromium, the pictures of Grass, Critters, LitWindows and DayNightCycle showed no difference between the two sides. For LitWindows and DayNightCycle, the scenes set the time of day through a function that the pinned plugin versions do not have. The cause for Grass and Critters is not confirmed.
+- **Previews:** the 14 of them with a live scene loaded and kept drawing in both browsers. At first the pictures of Grass, Critters, LitWindows and DayNightCycle showed no difference between the two sides in Chromium. All four now change the picture in both browsers:
+  - **Grass:** WebGL gives points no default size, so the pass that prepares the grass wrote nothing. The translated shaders now set a point size of 1.
+  - **LitWindows:** it read an environment variable that the web client did not answer. It now gets the preview's value.
+  - **Small changes:** Critters changes the picture by 0.2 %, and AmbientParticles, linked later, by under 0.1 %.
+- **Companion plugins:** the preview now runs them as the desktop manager does: Foliage with Grass, and DayNightCycle with LitWindows, TorchFire and RealTimeShadows. LitWindows, TorchFire and AmbientParticles are shown at night.
+- **Torch flame:** the new flame of TorchFire did not draw, because its pictures are BC3 textures, which WebGL 2 only has through an extension. They are now unpacked when they are loaded. The flame looks as in the Windows manager's preview.
+- **Water:** EnhancedWater 1.12.6 was compared by eye with the same version in the Windows manager's preview, in the same scene. No difference was seen. An older comparison that looked darker had used an older plugin version.
 - **Cost:** measured in Chromium 153 without its frame limit, at `izlude 135 100` with some water in view, 1280x800, on the owner's PC with its graphics card. Two rounds, while other builds ran on the same machine, so the numbers are rough:
 
 | Plugins on | Frames per second | Game work per frame |
@@ -253,13 +259,24 @@ RenderLayer now runs on WebGL 2, and 112 plugins are linked instead of 95. New a
 | EnhancedWater | 381 to 497 | 1.8 to 2.2 ms |
 | Eleven effects | 233 to 272 | 2.6 to 3.1 ms |
 
-- **Not done yet:** a comparison with the Windows client at the same plugin versions, and the cost on a slower computer or in Firefox.
+The table was measured with the earlier plugin versions. Grass probably drew nothing in them; this is inferred from the fault above, not measured. The cost with visible grass is therefore not known.
+
+- **Not done yet:** a comparison of the other effects with the Windows version, and the cost on a slower computer or in Firefox.
 
 Later the same day 121 plugins were linked. New are IgnoreErrors, MessageBoxes, NetworkTweaks, ReadDataFolderFirst, ScreenFade, ScreenshotQuality, ShortcutWindow, ThirdPerson and FixSkillWindowFps. All nine loaded in one game session per browser, in Chromium and Firefox:
 
 - **Seen to work:** ThirdPerson turned the view with the mouse held in the game and let go of it with Ctrl+Shift+V. ScreenFade shortened the fade to 60 ms. ScreenshotQuality at 10 wrote a coarser JPEG. The skill window of FixSkillWindowFps was drawn completely.
 - **Only loaded, effect not checked:** IgnoreErrors, MessageBoxes, NetworkTweaks, ReadDataFolderFirst and ShortcutWindow. In NetworkTweaks only the packet keys can be set, because the page's server makes the connections.
 - **Korean text in plugins** was compiled as UTF-8, so the names of the game's Korean files were wrong. It is now converted to the game's code page. This concerned 13 of the linked plugins.
+
+With game `d18968b6` and plugins `2d98615b`, 133 plugins are linked, with 848 hook points, and 31 are left out. Compared with the 121:
+
+- **Ported with web versions of their text drawing:** CustomUI and Fonts.
+- **New in the desktop version:** AmbientOcclusion, AmbientParticles, Atmosphere, CombatImpact, DynamicLights, InterfaceFixes, SmartEffects, SpriteDepth and WeaponTrails.
+- **Already there, but linked only now:** ParticleRenderer and WeatherEffects.
+- **Gone:** SmoothMapAnimations, which the desktop version no longer has.
+- **In game:** 21 plugins at once at Izlude, in both browsers. All loaded without page errors, at 164 frames per second in Chromium and 140 in Firefox. The separate effects of InterfaceFixes, ParticleRenderer, SmartEffects, CombatImpact, WeaponTrails and DynamicLights were not checked in the game.
+- **Found, not fixed:** the client starts only with the Korean service type. With `langtype` 1 or 12 in `clientinfo.xml` it stops with "Startup step -11 failed".
 
 Window text now takes its letter sizes from a table measured with Windows' own text drawing. In Chromium and Firefox the weight and zeny line of the basic information window fits with `1678 / 32400` and `1,587,901,269`.
 
