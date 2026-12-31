@@ -11,7 +11,7 @@ from pathlib import Path
 import threading
 import time
 
-FOLDERS=('system','systemen','ai','data','bgm')
+FOLDERS=('system','systemen','ai','data','bgm','customui')
 PLUGINS=('readdatafolderfirst.toml','custompaths.toml','disabled.txt')
 # Archives and music are compressed already.
 TEXT=('.lub','.lua','.txt','.xml','.csv','.json','.ini','.toml')

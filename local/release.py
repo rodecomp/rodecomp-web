@@ -17,7 +17,7 @@ PAGES={'/shell.js':('local/shell.js','text/javascript'),
        '/choose.js':('local/choose.js','text/javascript'),
        '/rooms.bin':('build/modes/plugins/rooms.bin','application/octet-stream'),
        # The files inside plugins, which client.js loads for the plugins that are on.
-       **{f'/{name}.bin':(f'build/modes/plugins/{name}.bin','application/octet-stream') for name in ('DamageDigits','EnhancedWater','TorchFire')},
+       **{f'/{name}.bin':(f'build/modes/plugins/{name}.bin','application/octet-stream') for name in ('CustomUI','DamageDigits','EnhancedWater','TorchFire')},
        '/media.json':('build/modes/plugins/media.json','application/json'),
        '/folder.js':('local/folder.js','text/javascript'),
        '/landing.js':('local/landing.js','text/javascript'),

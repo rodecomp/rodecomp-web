@@ -14,6 +14,8 @@ std::optional<std::string> nativePath(std::string_view path);
 std::FILE* openFile(const char* path,const char* mode);
 // The memory file behind a native path opened for writing, or an empty string.
 std::string writablePath(std::string_view path);
+// The file behind a native path that exists, or an empty string.
+std::string readablePath(const std::string& path);
 }
 
 void splitNativePath(const char* path,char* directory,size_t directorySize,char* name,size_t nameSize,char* extension,size_t extensionSize);

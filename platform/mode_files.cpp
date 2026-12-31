@@ -83,6 +83,7 @@ std::FILE* web::openFile(const char* path,const char* mode) {
     const auto file=writablePath(path ? path : "");
     return file.empty() ? nullptr : std::fopen(file.c_str(),mode);
 }
+std::string web::readablePath(const std::string& path) { return locate(path.c_str()).value_or(""); }
 std::string web::writablePath(std::string_view path) {
     const auto name=nativePath(path);
     if (!name || name->empty()) return {};

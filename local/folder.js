@@ -3,7 +3,7 @@
 // file choices apply.
 import createArchive from './archive.mjs';
 
-export const FOLDERS=['system','systemen','ai','data','bgm'];
+export const FOLDERS=['system','systemen','ai','data','bgm','customui'];
 const SEALED=0x80;
 const korean=new TextDecoder('euc-kr',{fatal:true}), utf8=new TextDecoder();
 

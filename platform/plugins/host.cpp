@@ -19,6 +19,7 @@
 #include <string_view>
 #include <tuple>
 #include <emscripten.h>
+#include <unistd.h>
 
 struct HookPoint {
     const void* function; // What &Class::Function gives.
@@ -51,8 +52,8 @@ EM_JS(char*,pluginManifest,(const char* plugin),{
     return stringToNewUTF8(settings.map(([key,value]) => `[settings.${key}]\ndefault = ${JSON.stringify(value)}\n`).join('\n'));
 });
 // A file inside a plugin's DLL, copied once into the client's memory. Null when there is none.
-EM_JS(void*,pluginResource,(const char* plugin,int id,DWORD* size),{
-    const file=Module['resources']?.[UTF8ToString(plugin)]?.[id];
+EM_JS(void*,pluginResource,(const char* plugin,const char* id,DWORD* size),{
+    const file=Module['resources']?.[UTF8ToString(plugin)]?.[UTF8ToString(id)];
     if (!file) return 0;
     const memory=_malloc(file.length);
     HEAPU8.set(file,memory);
@@ -238,19 +239,68 @@ BOOL ClipCursor(const RECT* area) {
 }
 
 struct Resource { DWORD size; void* bytes; };
-void* FindResourceW(HMODULE module,const wchar_t* id,const wchar_t*) {
-    static std::map<std::pair<const char*,int>,Resource> resources;
+static void* findResource(HMODULE module,const std::string& id) {
+    static std::map<std::pair<const char*,std::string>,Resource> resources;
     for (const auto& item:pluginModules) {
         if (item.handle!=reinterpret_cast<void*>(module)) continue;
-        const int number=static_cast<int>(reinterpret_cast<std::uintptr_t>(id));
-        const auto [found,added]=resources.try_emplace({item.plugin,number});
-        if (added) found->second.bytes=pluginResource(item.plugin,number,&found->second.size);
+        const auto [found,added]=resources.try_emplace({item.plugin,id});
+        if (added) found->second.bytes=pluginResource(item.plugin,id.c_str(),&found->second.size);
         return found->second.bytes ? &found->second : nullptr;
     }
     return nullptr;
 }
+// An id below 65536 is a number, any other the address of a name, whose case does not matter.
+void* FindResourceA(HMODULE module,const char* id,const char*) {
+    const auto number=reinterpret_cast<std::uintptr_t>(id);
+    if (number<65536) return findResource(module,std::to_string(number));
+    std::string name(id);
+    for (char& c:name) if (c>='a' && c<='z') c-=32;
+    return findResource(module,name);
+}
+void* FindResourceW(HMODULE module,const wchar_t* id,const wchar_t*) {
+    const auto number=reinterpret_cast<std::uintptr_t>(id);
+    if (number<65536) return findResource(module,std::to_string(number));
+    return FindResourceA(module,ATL::CW2AEX<>(id,CP_UTF8),nullptr);
+}
 DWORD SizeofResource(HMODULE,void* resource) { return static_cast<const Resource*>(resource)->size; }
 void* LockResource(void* resource) { return static_cast<const Resource*>(resource)->bytes; }
+
+namespace web {
+std::string keptFile(const std::string& path) {
+    const auto file=writablePath(path), name=settingsHex(path);
+    if (file.empty() || ::access(file.c_str(),F_OK)==0) return file;
+    std::string text(ui_read(name.c_str(),"FILE",nullptr,0),0);
+    if (text.empty()) return file;
+    ui_read(name.c_str(),"FILE",reinterpret_cast<BYTE*>(text.data()),text.size());
+    if (std::FILE* output=std::fopen(file.c_str(),"wb")) { std::fwrite(text.data(),1,text.size(),output); std::fclose(output); }
+    return file;
+}
+void keepFile(const std::string& path) {
+    std::FILE* input=openFile(path.c_str(),"rb");
+    if (!input) return;
+    std::string text;
+    char part[4096];
+    while (const auto size=std::fread(part,1,sizeof(part),input)) text.append(part,size);
+    std::fclose(input);
+    if (ui_write(settingsHex(path).c_str(),"FILE",reinterpret_cast<const BYTE*>(text.data()),text.size())) ui_flush();
+    else log("%s: too large to keep",path.c_str());
+}
+}
+
+EM_JS(void,copyText,(const char* text),{ Module['copyText']?.(UTF8ToString(text)); });
+EM_JS(char*,pastedText,(),{ return stringToNewUTF8(Module['pastedText']?.() ?? ""); });
+void* SetClipboardData(UINT,void* memory) {
+    copyText(ATL::CW2AEX<>(static_cast<const wchar_t*>(memory),CP_UTF8));
+    std::free(memory); // Windows owns it from here on.
+    return memory;
+}
+void* GetClipboardData(UINT) {
+    static std::wstring text;
+    char* pasted=pastedText();
+    text=ATL::CA2WEX<>(pasted,CP_UTF8);
+    std::free(pasted);
+    return text.empty() ? nullptr : text.data();
+}
 
 int DeviceOwnerDX7::RestoreLostSurfaces() { return 0; }
 

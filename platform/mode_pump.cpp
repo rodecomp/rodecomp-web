@@ -1,5 +1,6 @@
 #include "mode_edit.h"
 #include "Client/Application/ApplicationMessages.h"
+#include "Client/Application/ApplicationWindow.h"
 #include "Client/Input/InputCharset.h"
 #include "Client/Session/Session.h"
 #include "Contents/Configuration/ServiceConfiguration.h"
@@ -53,12 +54,15 @@ extern "C" EMSCRIPTEN_KEEPALIVE int web_text(const char* text) {
     return 0;
 }
 
+// The part of the native window procedure that keys and characters reach. Plugins hook it to take them first.
+LRESULT CALLBACK WindowProc(HWND,UINT message,WPARAM key,LPARAM data) { return dispatchKey(message,key,data); }
+
 // The page moves its own window, so the native drag has no counterpart.
 void PumpApplicationMessages() {
     web::stepFade();
     while (count) {
         const auto message=messages[head];
         head=(head+1)%capacity; --count;
-        dispatchKey(message.kind,message.key,message.data);
+        WindowProc(hWnd,message.kind,message.key,message.data);
     }
 }

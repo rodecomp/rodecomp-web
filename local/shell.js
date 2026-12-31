@@ -45,6 +45,7 @@ worker.onmessage=({data:m}) => {
     if (m.kind==='fade') { ++state.fades; canvas.animate([{filter:'brightness(1)'},{filter:'brightness(0)'}],{duration:m.duration}); return; }
     if (m.kind==='hold') { hold=m.on; if (hold) holdPointer(); else if (document.pointerLockElement===canvas) document.exitPointerLock(); return; }
     if (m.kind==='beep') { beep(); return; }
+    if (m.kind==='copy') { navigator.clipboard?.writeText(m.text).catch(() => {}); return; }
     if (m.kind==='image') {
         const link=document.createElement('a');
         link.href=URL.createObjectURL(m.blob);
@@ -80,9 +81,17 @@ for (let i=1;i<=12;++i) keys['F'+i]=111+i;
 const held=new Set();
 const controls={Backspace:'\b',Tab:'\t',Enter:'\r',Escape:'\x1b'};
 
+let paste=null;
 function key(event,down) {
     const code=keys[event.code];
     if (!code || (down && (event.isComposing || event.key==='Process'))) return;
+    // The browser only gives the clipboard to its own paste, right after this. The game gets the key once it has the text.
+    if (down && code===86 && event.ctrlKey && !event.altKey && !paste) {
+        const timer=setTimeout(() => { input({kind:'pasted',text:''}); paste(); },50);
+        paste=() => { clearTimeout(timer); key(event,true); paste=null; };
+        return;
+    }
+    if (!down && code===86) paste?.();
     event.preventDefault();
     if (down) held.add(code); else held.delete(code);
     input({kind:'held',keys:[...held]});
@@ -93,6 +102,11 @@ function key(event,down) {
 }
 editor.addEventListener('keydown',event => key(event,true));
 editor.addEventListener('keyup',event => key(event,false));
+editor.addEventListener('paste',event => {
+    event.preventDefault();
+    input({kind:'pasted',text:event.clipboardData.getData('text/plain').slice(0,16384)});
+    paste?.();
+});
 // Composed or inserted text that no key press reported.
 function commit(text) {
     editor.value='';

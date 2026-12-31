@@ -2,7 +2,7 @@
 importScripts('modes.js');
 
 const phases=[];
-let client, scene=null, shown='', resting=false, waiting=false, picture=null, running=false, busy=false, stopped=false, leftButton=false, steps=0, stepTime=0;
+let client, scene=null, shown='', resting=false, waiting=false, picture=null, running=false, busy=false, stopped=false, leftButton=false, steps=0, stepTime=0, pasted='';
 const post=(kind,fields={}) => postMessage({kind,...fields});
 const enter=phase => { phases.push(phase); post('phase',{phase}); };
 const stream=() => client.gameStream.state;
@@ -52,7 +52,7 @@ async function start({canvas,content,folder,stream:streamed,windowState,plugins,
     }
     // Files that plugins have inside their DLL on the desktop: {plugin: {id: bytes}}.
     const resources={};
-    await Promise.all(['DamageDigits','EnhancedWater','TorchFire'].filter(name => name in (plugins ?? {})).map(async name => {
+    await Promise.all(['CustomUI','DamageDigits','EnhancedWater','TorchFire'].filter(name => name in (plugins ?? {})).map(async name => {
         const response=await fetch(name+'.bin');
         if (!response.ok) throw new Error(`${name}.bin: HTTP ${response.status}`);
         const bytes=new Uint8Array(await response.arrayBuffer()), length=new DataView(bytes.buffer).getUint32(0,true), files=resources[name]={};
@@ -96,6 +96,7 @@ async function start({canvas,content,folder,stream:streamed,windowState,plugins,
             return run;
         },
         uiSettings:windowSettings(windowState,raw => post('windowState',{raw})),
+        copyText:text => post('copy',{text}), pastedText:() => pasted,
         // The server knows the real addresses. The page only says which phase comes next.
         takeGameRoute(address,port,override) {
             if (scene) return '';
@@ -216,6 +217,7 @@ self.onmessage=({data:m}) => {
     if (m.kind==='start') return void start(m).catch(fail);
     if (m.kind==='soundEnded') return self.soundEnded?.(m.channel);
     if (m.kind==='held') { self.held=new Set(m.keys); return; }
+    if (m.kind==='pasted') { pasted=m.text; return; }
     if (m.kind==='stats') return post('stats',{heap:client.HEAPU8.length,textures,steps,stepTime});
     if (m.kind==='mouse') leftButton=!!(m.buttons&1);
     if (m.kind==='cancel') leftButton=false;
