@@ -1,7 +1,7 @@
 let serial = 0;
 
 // The host supplies approved font bytes in priority order, never CSS or URLs. A run may name one of the
-// system's fonts to try before them.
+// system's fonts to try before them. Its characters then each take a whole number of pixels, as in Windows.
 const system = new Set(['Arial', 'Tahoma', 'Verdana']);
 // Browser shaping and platform sans-serif cover characters absent from the set.
 export async function createText(fonts) {
@@ -41,17 +41,21 @@ export async function createText(fonts) {
         const ascent = sample.fontBoundingBoxAscent, descent = sample.fontBoundingBoxDescent;
         lineHeight ??= Math.ceil(ascent + descent);
         if (!(Number.isFinite(lineHeight) && lineHeight > 0)) throw RangeError('Invalid line height');
+        const whole = system.has(face);
+        const characters = value => Array.from(segmenter(locale, 'grapheme').segment(value), part => part.segment);
+        const measure = value => whole
+            ? characters(value).reduce((sum, part) => sum + Math.round(ctx.measureText(part).width), 0) : ctx.measureText(value).width;
         const lines = [];
         let width = 0, left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
         function emit(start, end) {
             const value = text.slice(start, end), metrics = ctx.measureText(value);
-            const y = lines.length * lineHeight, baseline = y + ascent;
-            width = Math.max(width, metrics.width);
+            const y = lines.length * lineHeight, baseline = y + ascent, advance = measure(value);
+            width = Math.max(width, advance);
             left = Math.min(left, -metrics.actualBoundingBoxLeft);
             top = Math.min(top, baseline - metrics.actualBoundingBoxAscent);
-            right = Math.max(right, metrics.actualBoundingBoxRight);
+            right = Math.max(right, metrics.actualBoundingBoxRight + (whole ? Math.max(0, advance - metrics.width) + 1 : 0));
             bottom = Math.max(bottom, baseline + metrics.actualBoundingBoxDescent);
-            lines.push({start, end, value, y, baseline, width: metrics.width});
+            lines.push({start, end, value, y, baseline, width: advance});
         }
         function paragraph(start, end) {
             if (maxWidth !== Infinity && start < end) {
@@ -62,11 +66,11 @@ export async function createText(fonts) {
                     const index = end - value.length + part.index;
                     if (breaks.has(index)) preferred = index;
                     const after = index + part.segment.length;
-                    if (index === start || ctx.measureText(text.slice(start, after)).width <= maxWidth) continue;
+                    if (index === start || measure(text.slice(start, after)) <= maxWidth) continue;
                     const split = preferred > start ? preferred : index;
                     emit(start, split);
                     start = split;
-                    if (start < index && ctx.measureText(text.slice(start, after)).width > maxWidth) {
+                    if (start < index && measure(text.slice(start, after)) > maxWidth) {
                         emit(start, index);
                         start = index;
                     }
@@ -87,7 +91,7 @@ export async function createText(fonts) {
             const positions = [{index: line.start, x: 0}];
             for (const part of segmenter(locale, 'grapheme').segment(line.value)) {
                 const end = part.index + part.segment.length;
-                const x = end === line.value.length ? line.width : ctx.measureText(line.value.slice(0, end)).width;
+                const x = end === line.value.length ? line.width : measure(line.value.slice(0, end));
                 positions.push({index: line.start + end, x});
             }
             return line.stops = positions;
@@ -116,7 +120,11 @@ export async function createText(fonts) {
             ctx.resetTransform();
             ctx.clearRect(0, 0, dw, dh);
             ctx.setTransform(scale, 0, 0, scale, x, y);
-            for (const line of lines) ctx.fillText(line.value, 0, line.baseline);
+            for (const line of lines) {
+                if (!whole) { ctx.fillText(line.value, 0, line.baseline); continue; }
+                let at = 0;
+                for (const part of characters(line.value)) { ctx.fillText(part, at, line.baseline); at += Math.round(ctx.measureText(part).width); }
+            }
             return ctx.getImageData(0, 0, dw, dh).data;
         }
 

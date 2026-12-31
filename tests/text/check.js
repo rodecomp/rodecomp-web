@@ -56,6 +56,10 @@ export async function check() {
             assert(run.draw(surface, {scale: 1.25, x: -3}), `ink ${locale}`);
             assert(run.hit(run.width * 2, 1, 2).index === value.length, 'end caret');
         }
+        const label = 'Weight : 1678 / 32400', spaced = text.layout(label, {face: 'Arial', size: 11});
+        const letters = [...label].map(letter => text.layout(letter, {face: 'Arial', size: 11}).width);
+        assert(letters.every(Number.isInteger) && spaced.width === letters.reduce((sum, width) => sum + width), 'whole pixels');
+        assert(spaced.caret(3).x === letters[0] + letters[1] + letters[2], 'whole pixel caret');
         for (const cluster of ['é', '한']) {
             const run = text.layout(cluster, {maxWidth: 1});
             assert(run.caret(1).index === 0 && run.lines.length === 1, 'cluster split');
