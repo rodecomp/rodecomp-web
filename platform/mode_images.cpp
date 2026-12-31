@@ -37,23 +37,20 @@ EM_ASYNC_JS(unsigned char*,decodeJpegPixels,(const unsigned char* data,int size,
     }
 });
 
-EM_ASYNC_JS(int,encodeScreen,(const char* path,int length,unsigned* pixels,int width,int height),{
+EM_ASYNC_JS(int,encodeScreen,(const char* path,int length,unsigned char* pixels,int width,int height,int quality),{
     try {
         await Module['saveScreenshot'](HEAPU8.slice(path,path+length),
-            HEAPU8.subarray(pixels,pixels+width*height*4),width,height);
+            HEAPU8.subarray(pixels,pixels+width*height*4),width,height,quality);
         return 1;
     } catch (error) {
         console.error(error);
         return 0;
     }
 });
-bool web::saveScreenshot(const char* path,std::uint32_t* pixels,int width,int height) {
-    return encodeScreen(path,std::strlen(path),pixels,width,height);
-}
 
 namespace {
 constexpr int IJL_OK=0, IJL_FAILED=-1;
-constexpr int readHeader=1, readPixels=3;
+constexpr int readHeader=1, readPixels=3, writeImage=8;
 
 unsigned char* pixels(const IJL15Properties* properties) {
     unsigned char* value;
@@ -87,6 +84,20 @@ int ijlRead(IJL15Properties* properties,int operation) {
         return IJL_FAILED;
     std::memcpy(properties->dibBytes,pixels(properties),std::size_t(properties->dibWidth)*properties->dibHeight*3);
     return IJL_OK;
+}
+// Plugins hook it to change the quality.
+int ijlWrite(IJL15Properties* properties,int operation) {
+    if (operation!=writeImage || properties->dibChannels!=4) return IJL_FAILED;
+    return encodeScreen(properties->jpegFile,std::strlen(properties->jpegFile),properties->dibBytes,properties->dibWidth,properties->dibHeight,
+                        properties->quality) ? IJL_OK : IJL_FAILED;
+}
+bool web::saveScreenshot(const char* path,std::uint32_t* pixels,int width,int height) {
+    static IJL15Properties properties;
+    properties.jpegFile=path;
+    properties.dibBytes=reinterpret_cast<unsigned char*>(pixels);
+    properties.dibWidth=width; properties.dibHeight=height; properties.dibChannels=4;
+    properties.quality=92;
+    return ijlWrite(&properties,writeImage)==IJL_OK;
 }
 int ijlFree(IJL15Properties* properties) {
     std::free(pixels(properties));

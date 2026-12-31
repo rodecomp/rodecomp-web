@@ -13,25 +13,7 @@ using ULONG64=std::uint64_t;
 using SHORT=short;
 inline int GdiFlush() { return 1; }
 extern "C" int web_text(const char* text);
-inline BOOL MessageBeep(UINT) { return TRUE; }
-#ifndef MB_ICONWARNING
-#define MB_ICONWARNING 0x30u
-#endif
-#ifndef MB_ICONERROR
-#define MB_ICONERROR 0x10u
-#endif
-#ifndef MB_ICONQUESTION
-#define MB_ICONQUESTION 0x20u
-#endif
-#ifndef MB_ICONINFORMATION
-#define MB_ICONINFORMATION 0x40u
-#endif
-#define MB_ICONHAND MB_ICONERROR
-#define MB_ICONEXCLAMATION MB_ICONWARNING
-#define MB_ICONASTERISK MB_ICONINFORMATION
-#ifndef MB_ICONMASK
-#define MB_ICONMASK 0xF0u
-#endif
+#define MessageBeep(type) TRUE
 
 namespace preview {
 DWORD Variable(const char* name,char* value,DWORD size);
@@ -78,7 +60,4 @@ template<class Detour,class Original> bool SystemHook(const RoHostApi*,const cha
 #endif
 #ifndef WM_MOUSELEAVE
 #define WM_MOUSELEAVE 0x02A3
-#endif
-#ifndef IDOK
-#define IDOK 1
 #endif
