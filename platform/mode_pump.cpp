@@ -35,7 +35,7 @@ bool post(Message message) {
 // Drop queued input when the page loses focus, so no stale key reaches a new screen.
 extern "C" EMSCRIPTEN_KEEPALIVE void web_input_cancel() { head=count=0; }
 
-// The key is a Windows virtual key and the scan code is its hardware position.
+// The key is the virtual key of the player's layout and the scan code is its hardware position, or 0.
 extern "C" EMSCRIPTEN_KEEPALIVE int web_key(unsigned key,unsigned scan,int down,int repeat,int alt) {
     if (!key || key>255 || scan>511) return -1;
     const auto data=static_cast<LPARAM>(1u | (scan<<16) | (alt ? 1u<<29 : 0) | (repeat || !down ? 1u<<30 : 0) | (down ? 0 : 1u<<31));

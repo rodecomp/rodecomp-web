@@ -113,7 +113,7 @@ async function start({canvas,content,folder,stream:streamed,windowState,plugins,
         },
         fadeMode:(logo,duration) => { post('fade',{duration}); return new Promise(resolve => setTimeout(resolve,duration)); },
         holdPointer:on => post('hold',{on}), beep:() => post('beep'),
-        cancelEditorComposition() {}, modifierHeld:key => key===1 ? leftButton : !!self.held?.has(key),
+        cancelEditorComposition() {}, modifierHeld:key => key===1 ? leftButton : !!self.held?.has(key), keyAt:scan => self.codes?.[scan] ?? 0,
         clipboard:async (read,text) => { if (read) return pasted; post('copy',{text}); return true; }, saveChat:() => false,
         saveScreenshot:async (path,pixels,width,height,quality) => post('image',{name:decoders.get(949).decode(path).split(/[\\/]/).at(-1),
             blob:await jpeg(pixels,width,height,quality/100)})
@@ -217,7 +217,7 @@ self.onmessage=({data:m}) => {
     if (stopped) return;
     if (m.kind==='start') return void start(m).catch(fail);
     if (m.kind==='soundEnded') return self.soundEnded?.(m.channel);
-    if (m.kind==='held') { self.held=new Set(m.keys); return; }
+    if (m.kind==='held') { self.held=new Set(m.keys); self.codes=m.codes; return; }
     if (m.kind==='pasted') { pasted=m.text; return; }
     if (m.kind==='stats') return post('stats',{heap:client.HEAPU8.length,textures,steps,stepTime});
     if (m.kind==='mouse') leftButton=!!(m.buttons&1);

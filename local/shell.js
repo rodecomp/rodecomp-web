@@ -1,5 +1,6 @@
 import {createAudio,connectSound} from './media.js';
 import {storageKey} from './window-settings.js';
+import {createKeyboard} from './keyboard.js';
 import {choose,progress,end,megabytes} from './landing.js';
 
 // The hidden field holds the keyboard focus, so input methods can compose text.
@@ -70,31 +71,32 @@ worker.onmessage=({data:m}) => {
     if (m.kind==='error') { state.error=m.message; close('The game stopped',m.message); console.error(m.message); }
 };
 
-// Windows virtual keys by hardware position.
-const keys={Backspace:8,Tab:9,Enter:13,NumpadEnter:13,ShiftLeft:16,ShiftRight:16,ControlLeft:17,ControlRight:17,AltLeft:18,AltRight:18,
-    PrintScreen:44,Pause:19,CapsLock:20,Escape:27,Space:32,PageUp:33,PageDown:34,End:35,Home:36,ArrowLeft:37,ArrowUp:38,ArrowRight:39,ArrowDown:40,
-    Insert:45,Delete:46,Semicolon:186,Equal:187,Comma:188,Minus:189,Period:190,Slash:191,Backquote:192,BracketLeft:219,Backslash:220,
-    BracketRight:221,Quote:222,NumpadMultiply:106,NumpadAdd:107,NumpadSubtract:109,NumpadDecimal:110,NumpadDivide:111};
-for (let i=0;i<26;++i) keys['Key'+String.fromCharCode(65+i)]=65+i;
-for (let i=0;i<10;++i) { keys['Digit'+i]=48+i; keys['Numpad'+i]=96+i; }
-for (let i=1;i<=12;++i) keys['F'+i]=111+i;
-const held=new Set();
+const keyboard=createKeyboard(/^Mac/.test(navigator.platform));
+// The keys that are down, and the virtual key at each place for plugins that go by the place.
+const heldKeys=() => ({kind:'held',keys:keyboard.held,codes:keyboard.codes});
+worker.postMessage(heldKeys());
+navigator.keyboard?.getLayoutMap?.().then(map => { keyboard.know(map); worker.postMessage(heldKeys()); },() => {});
 const controls={Backspace:'\b',Tab:'\t',Enter:'\r',Escape:'\x1b'};
 
 let paste=null;
 function key(event,down) {
-    const code=keys[event.code];
-    if (!code || (down && (event.isComposing || event.key==='Process'))) return;
+    if (down && (event.isComposing || event.key==='Process')) return;
+    if (!down && paste?.place===event.code) paste();
+    const code=keyboard.key(event);
+    if (!code) return;
     // The browser only gives the clipboard to its own paste, right after this. The game gets the key once it has the text.
     if (down && code===86 && event.ctrlKey && !event.altKey && !paste) {
         const timer=setTimeout(() => { input({kind:'pasted',text:''}); paste(); },50);
-        paste=() => { clearTimeout(timer); key(event,true); paste=null; };
+        paste=() => { clearTimeout(timer); send(event,code,true); paste=null; };
+        paste.place=event.code;
         return;
     }
-    if (!down && code===86) paste?.();
     event.preventDefault();
-    if (down) held.add(code); else held.delete(code);
-    input({kind:'held',keys:[...held]});
+    send(event,code,down);
+}
+function send(event,code,down) {
+    input(heldKeys());
+    // Nothing reads the scan code of a key that has its own virtual key, so it stays 0.
     input({kind:'key',key:code,scan:0,down:+down,repeat:+event.repeat,alt:+event.altKey});
     // Windows follows a key press with its character.
     const text=controls[event.key] ?? (event.key.length===1 && !event.ctrlKey && !event.altKey ? event.key : '');
@@ -121,7 +123,7 @@ editor.addEventListener('input',event => { if (!event.isComposing) commit(editor
 canvas.addEventListener('mousedown',event => event.preventDefault());
 // Firefox ignores the focus call of the press that brings the keyboard into a preview's frame.
 canvas.addEventListener('click',() => { if (document.activeElement!==editor) { editor.blur(); editor.focus({preventScroll:true}); } });
-editor.addEventListener('blur',() => { held.clear(); input({kind:'held',keys:[]}); input({kind:'cancel'}); });
+editor.addEventListener('blur',() => { keyboard.release(); input(heldKeys()); input({kind:'cancel'}); });
 
 // Some plugins turn the view with the mouse and hold the pointer in the game. Browsers may want a click first.
 let hold=false;
