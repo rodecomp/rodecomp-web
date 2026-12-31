@@ -1,6 +1,8 @@
 let serial = 0;
 
-// The host supplies approved font bytes in priority order, never CSS or URLs.
+// The host supplies approved font bytes in priority order, never CSS or URLs. A run may name one of the
+// system's fonts to try before them.
+const system = new Set(['Arial', 'Tahoma', 'Verdana']);
 // Browser shaping and platform sans-serif cover characters absent from the set.
 export async function createText(fonts) {
     if (!fonts.length) throw TypeError('Approved font required');
@@ -22,19 +24,19 @@ export async function createText(fonts) {
         return segmenters.get(key);
     }
 
-    function select(size, locale, bold, italic) {
+    function select(size, locale, bold, italic, face) {
         if (closed) throw Error('Text surface closed');
-        ctx.font = `${italic?'italic ':''}${bold?'bold ':''}${size}px ${family}`;
+        ctx.font = `${italic?'italic ':''}${bold?'bold ':''}${size}px ${system.has(face)?face+',':''}${family}`;
         ctx.lang = locale;
         ctx.direction = 'ltr';
         ctx.textBaseline = 'alphabetic';
     }
 
     // Positions are logical pixels; indices are UTF-16 offsets in the original LTR string.
-    function layout(text, {size = 16, locale = 'en_US', maxWidth = Infinity, lineHeight, bold = false, italic = false} = {}) {
+    function layout(text, {size = 16, locale = 'en_US', maxWidth = Infinity, lineHeight, bold = false, italic = false, face = ''} = {}) {
         if (!(Number.isFinite(size) && size > 0 && maxWidth > 0)) throw RangeError('Invalid text bounds');
         locale = locale.replaceAll('_', '-');
-        select(size, locale, bold, italic);
+        select(size, locale, bold, italic, face);
         const sample = ctx.measureText('T');
         const ascent = sample.fontBoundingBoxAscent, descent = sample.fontBoundingBoxDescent;
         lineHeight ??= Math.ceil(ascent + descent);
@@ -81,7 +83,7 @@ export async function createText(fonts) {
 
         function stops(line) {
             if (line.stops) return line.stops;
-            select(size, locale, bold, italic);
+            select(size, locale, bold, italic, face);
             const positions = [{index: line.start, x: 0}];
             for (const part of segmenter(locale, 'grapheme').segment(line.value)) {
                 const end = part.index + part.segment.length;
@@ -110,7 +112,7 @@ export async function createText(fonts) {
         function rasterize(x, y, scale, dw, dh) {
             if (canvas.width < dw) canvas.width = dw;
             if (canvas.height < dh) canvas.height = dh;
-            select(size, locale, bold, italic);
+            select(size, locale, bold, italic, face);
             ctx.resetTransform();
             ctx.clearRect(0, 0, dw, dh);
             ctx.setTransform(scale, 0, 0, scale, x, y);

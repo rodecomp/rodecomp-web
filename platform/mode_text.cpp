@@ -6,10 +6,23 @@
 #include <stdexcept>
 
 namespace {
+// The client's font families (FontCache.cpp) that are not Korean. GDI heights cover the whole line, so the
+// letters are smaller by the font's own ascent and descent. Gulim, family 0, has a line as high as its letters.
+struct Face { const char* name; double letters; };
+constexpr Face arial{"Arial",2048./2288},tahoma{"Tahoma",2048./2472},verdana{"Verdana",2048./2489};
+Face face(int family) {
+    switch (family) {
+    case 1: case 6: case 9: case 10: return arial;
+    case 5: case 11: return tahoma;
+    case 7: case 8: return verdana;
+    default: return {"",1};
+    }
+}
+
 // Worker DC handles are borrowed BitmapPixels, never native GDI objects.
-EM_JS(int, layoutText, (const char* text,int length,int size,int bold,int italic,unsigned page,
+EM_JS(int, layoutText, (const char* text,int length,double size,const char* face,int bold,int italic,unsigned page,
                          int x,int y,unsigned color,unsigned* dst,unsigned width,unsigned height,LONG* result), {
-    const value=Module['textRun'](HEAPU8.subarray(text,text+length),page,{size,bold:!!bold,italic:!!italic});
+    const value=Module['textRun'](HEAPU8.subarray(text,text+length),page,{size,face:UTF8ToString(face),bold:!!bold,italic:!!italic});
     if (result) {
         HEAP32[result>>2]=Math.ceil(value.width);
         HEAP32[(result>>2)+1]=Math.ceil(value.height);
@@ -34,7 +47,8 @@ void TextContext::SetBackgroundColor(COLORREF color) {m_background=color&0xfffff
 void TextContext::SetBackgroundMode(int mode) {m_opaque=mode==2;}
 void TextContext::Measure(const char* text,int bytes,SIZE* size) {
     if (!text || bytes<0 || !size) throw std::invalid_argument("Invalid text measurement");
-    layoutText(text,bytes,m_height,m_bold,m_italic,m_charset,0,0,0,nullptr,0,0,&size->cx);
+    const auto [name,letters]=face(m_family);
+    layoutText(text,bytes,m_height*letters,name,m_bold,m_italic,m_charset,0,0,0,nullptr,0,0,&size->cx);
 }
 void TextContext::Draw(int x,int y,const char* text,int bytes) {
     if (!text || bytes<0) throw std::invalid_argument("Invalid text draw");
@@ -46,11 +60,12 @@ void TextContext::Draw(int x,int y,const char* text,int bytes) {
         RECT bounds{x,y,x+extent.cx,y+extent.cy};
         m_surface->Fill(&bounds,m_background);
     }
-    if (layoutText(text,bytes,m_height,m_bold,m_italic,m_charset,x,y,m_color,bitmap.pixels,bitmap.width,bitmap.height,nullptr)) bitmap.dirty=true;
+    const auto [name,letters]=face(m_family);
+    if (layoutText(text,bytes,m_height*letters,name,m_bold,m_italic,m_charset,x,y,m_color,bitmap.pixels,bitmap.width,bitmap.height,nullptr)) bitmap.dirty=true;
 }
 
 extern "C" EMSCRIPTEN_KEEPALIVE int web_map_label(unsigned* pixels) {
     if (!pixels) return -1;
     std::memset(pixels,0,128*32*4);
-    return layoutText("Test map",8,16,0,0,65001,8,4,0xffffff,pixels,128,32,nullptr)?0:-1;
+    return layoutText("Test map",8,16,"",0,0,65001,8,4,0xffffff,pixels,128,32,nullptr)?0:-1;
 }

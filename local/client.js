@@ -76,7 +76,7 @@ async function start({canvas,content,folder,stream:streamed,windowState,plugins,
         textRun(bytes,page,style) {
             const decoder=decoders.get(page);
             if (!decoder) throw new Error(`Unsupported code page ${page}`);
-            const text=decoder.decode(bytes), key=`${style.size} ${style.bold} ${style.italic} ${text}`;
+            const text=decoder.decode(bytes), key=`${style.size} ${style.face} ${style.bold} ${style.italic} ${text}`;
             let run=runs.get(key);
             if (run) runs.delete(key);
             else {
