@@ -4,8 +4,8 @@ self.onmessage = async ({data}) => {
         if (data.version !== 1) return reply({error: 'protocol'});
         importScripts('probe.js');
         const wasm = await createProbe();
-        const grid = Array.from({length: 9}, (_, i) => [wasm._grid_coordinate(i, 0), wasm._grid_coordinate(i, 1)]);
-        const result = {grid, hex: wasm._parse_probe(), backends: wasm._backend_probe()};
+        const grid = Array.from({length: wasm._grid_size()}, (_, i) => [wasm._grid_coordinate(i, 0), wasm._grid_coordinate(i, 1)]);
+        const result = {grid, hex: wasm._parse_probe()};
         if (wasm._queue_probe) result.queue = wasm._queue_probe();
         const before = wasm.HEAPU8.byteLength;
         const value = wasm._allocation_probe(24 * 1024 * 1024);

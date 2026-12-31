@@ -53,7 +53,8 @@ def compile_slice(profile, config, destination, cache_path='build/objects'):
     units[Path('web/contracts.cpp')] = ['-std=c++20','-fexceptions'] + (['-DCLIENT_PROBE'] if profile == 'client' else [])
     objects, records = [], []
     for unit, flags in units.items():
-        command = ['em++', *flags, *compile_options, '-fno-fast-math', '-I'+str(overlay / 'Source'), str(unit)]
+        # The native build includes the C headers before every unit.
+        command = ['em++', *flags, *compile_options, '-include','cstring','-include','cstdint', '-fno-fast-math', '-I'+str(overlay / 'Source'), str(unit)]
         deps = subprocess.check_output([*command, '-MM','-MT','unit'], text=True)
         files = [Path(p) for p in shlex.split(deps.replace('\\\n',' '))[1:]]
         hashes = {}
@@ -74,7 +75,7 @@ def compile_slice(profile, config, destination, cache_path='build/objects'):
             partial.replace(obj)
         objects.append(obj)
         records.append(dict(unit=str(unit), key=key, dependencies=hashes, arguments=command, cached=hit))
-    exports = '_grid_coordinate,_backend_probe,_parse_probe,_allocation_probe'
+    exports = '_grid_size,_grid_coordinate,_parse_probe,_allocation_probe'
     if profile == 'client':
         exports += ',_queue_probe'
     link = ['em++', *map(str,objects), *options, '-fexceptions','--no-entry','-sMODULARIZE=1',

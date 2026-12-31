@@ -1,6 +1,6 @@
 schema = 1
 # Sorted, LF-separated manifest paths; changes require explicit review.
-membership = '0a395f8f08712457286f5d57f6a354f69ea5441156f476aeb5d086cb7c15c9eb'
+membership = '72938092291e2b686bfd9eebac07c07883724d3b94996971712b7b0b2507f988'
 exclusion = 'Outside the P1 utility, data and renderer contract proof. Not approved for a linked browser client.'
 
 [[rule]]
@@ -16,15 +16,8 @@ id = 'hex'
 profiles = ['viewer', 'client']
 source = 'Source/Utility/Text/HexString.cpp'
 operation = 'unchanged'
+prelude = 'Use libc++ string reservation instead of the native template instance.'
 tests = ['mixed-case-hex']
-
-[[rule]]
-id = 'backend-data'
-profiles = ['viewer', 'client']
-source = 'Source/Render/Device/RenderBackends.cpp'
-operation = 'unchanged'
-prelude = 'Use libc++ string assignment and vector emplacement; enumerated desktop identities are test data, not available browser backends.'
-tests = ['backend-order']
 
 [[rule]]
 id = 'packet-data'

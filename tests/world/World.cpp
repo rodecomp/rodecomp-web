@@ -37,8 +37,8 @@ int main() {
     };
     animated[6]=100;
     append(2);
-    append(web::ModelRotationKey{0,{0,0,0,1}});
-    append(web::ModelRotationKey{100,{0,0,1,0}});
+    append(web::ModelRotationKey{0,0,0,0,1});
+    append(web::ModelRotationKey{100,0,0,1,0});
     append(0);
     auto rotating=web::DecodeWorld(w,animated);
     rotating.sample(50,pose);

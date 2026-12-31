@@ -269,7 +269,7 @@ Later the same day 121 plugins were linked. New are IgnoreErrors, MessageBoxes, 
 - **Only loaded, effect not checked:** IgnoreErrors, MessageBoxes, NetworkTweaks, ReadDataFolderFirst and ShortcutWindow. In NetworkTweaks only the packet keys can be set, because the page's server makes the connections.
 - **Korean text in plugins** was compiled as UTF-8, so the names of the game's Korean files were wrong. It is now converted to the game's code page. This concerned 13 of the linked plugins.
 
-With game `d18968b6` and plugins `2d98615b`, 133 plugins are linked, with 848 hook points, and 31 are left out. Compared with the 121:
+With game `d18968b6` and plugins `54828b44`, 133 plugins are linked, with 848 hook points, and 31 are left out. Compared with the 121:
 
 - **Ported with web versions of their text drawing:** CustomUI and Fonts.
 - **New in the desktop version:** AmbientOcclusion, AmbientParticles, Atmosphere, CombatImpact, DynamicLights, InterfaceFixes, SmartEffects, SpriteDepth and WeaponTrails.
@@ -286,6 +286,16 @@ The web client now compiles the shared files of RendererCore 5.0.0 unchanged. Be
 
 - **Picture on Windows:** the same before and after the change with DirectX 12, OpenGL and Vulkan at `prontera`. Only the cursor and moving pixels differed, 0.03 % of the picture or less.
 - **Speed on Windows:** the PC was busy, and frame rates varied too much between runs of the same build to show a difference.
+- **In the browser:** in Chromium at `izlude 135 100` with 17 plugins on, the new build ran at 159 to 169 frames per second and the one before at 167 to 169, two runs each in turns. The tests of the renderer and of the WebGL driver pass.
+- **ThirdPerson is slow with effects:** with it on, the same place runs at 36 to 46 frames per second. It shows the map to the horizon, so far more is drawn. It was not measured before the change.
+
+## Keyboard layouts (2026-12-31)
+
+The page sent every key by its place on the keyboard, so letter shortcuts were wrong on layouts such as AZERTY. It now sends the key of the player's layout, as Windows does. It learns the layout from what the keys type, because Firefox cannot be asked for it.
+
+- **Test:** `tests/input/keyboard.py` checks QWERTY, AZERTY, QWERTZ, Dvorak and Russian in Chromium and Firefox with simulated keys. No real AZERTY keyboard was tried.
+- **In game, simulated AZERTY keys:** in Chromium, Alt+Q opened the equipment and Alt+A the status window. In both browsers the chat got `azqwm`, and ThirdPerson walked forward with Z and stopped after its release.
+- **Can still be wrong:** without help from the browser, the first key pressed may be taken for another layout's, mostly punctuation. Typing other keys usually settles it.
 
 ## HTTPS and version selection
 

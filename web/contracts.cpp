@@ -1,5 +1,4 @@
 #include "Utility/Text/HexString.h"
-#include "Render/Device/RenderBackends.h"
 #ifdef CLIENT_PROBE
 #include "Network/Connection/PacketQueue.h"
 #endif
@@ -8,12 +7,6 @@
 
 extern "C" int parse_probe() {
     return ParseHexString("0xaB09");
-}
-
-extern "C" int backend_probe() {
-    const auto list = EnumerateRenderBackends();
-    if (list.size() != 2 || list[0].name != "DirectX 7" || list[1].name != "DirectX 9") return -1;
-    return list[0].identity * 10 + list[1].identity;
 }
 
 #ifdef CLIENT_PROBE

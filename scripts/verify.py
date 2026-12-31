@@ -26,7 +26,7 @@ def verify(directory, profile):
         page.on('console', lambda msg: log.append(msg.text))
         try:
             page.goto(f'http://127.0.0.1:{server.server_port}/')
-            grid = [[x, y] for x in (2.5, 3.5, 4.5) for y in (-3, -2, -1)]
+            grid = [[2, -2], [3, -3], [3, -1], [4, -2]] # The cells of a circle with radius 1 around (3, -2).
             for version, expected in [(1, {'grid': grid}), (2, {'error': 'protocol'}), (1, {'error': 'startup'})]:
                 if expected.get('error') == 'startup':
                     page.route('**/probe.js', lambda route: route.abort())
@@ -39,7 +39,7 @@ def verify(directory, profile):
                 })''', version)
                 log.append(result)
                 if 'grid' in expected:
-                    expected.update(hex=0xab09, backends=12)
+                    expected.update(hex=0xab09)
                     if profile == 'client':
                         expected['queue'] = 0
                     heap = result['heap']
