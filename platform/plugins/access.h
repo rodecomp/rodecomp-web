@@ -122,7 +122,9 @@ inline void GetSystemTimeAsFileTime(FILETIME* output) { // In 100 ns since 1601.
 }
 inline DWORD GetEnvironmentVariableW(const wchar_t*,wchar_t*,DWORD) { return 0; }
 template<size_t N> int _strlwr_s(char (&text)[N]) { for (char& c:text) { if (!c) return 0; if (c>='A' && c<='Z') c+=32; } return EINVAL; }
-inline DWORD GetEnvironmentVariableA(const char*,char*,DWORD) { return 0; }
+// Only a preview has any: what the page chose for its scene (host.cpp).
+namespace preview { DWORD Variable(const char* name,char* value,DWORD size); }
+inline DWORD GetEnvironmentVariableA(const char* name,char* value,DWORD size) { return preview::Variable(name,value,size); }
 // The native form follows each text buffer with its size, which the plugins' formats already limit.
 template<class... Args> int sscanf_s(const char* text,const char* format,Args... args) {
     const auto pointer=[](auto value) {

@@ -209,6 +209,23 @@ BOOL WritePrivateProfileStringW(const wchar_t* section,const wchar_t* key,const 
     return TRUE;
 }
 
+// Module.preview holds a preview scene's choices, under the names the desktop scenes and plugins read from their environment.
+EM_JS(char*,previewVariable,(const char* name),{
+    const value=Module['preview']?.[UTF8ToString(name)];
+    return value===undefined || value===null || value==="" ? 0 : stringToNewUTF8(String(value));
+});
+namespace preview {
+DWORD Variable(const char* name,char* value,DWORD size) {
+    char* text=previewVariable(name);
+    if (!text) return 0;
+    const auto length=static_cast<DWORD>(std::strlen(text));
+    // As on Windows: the size it needs when the text does not fit.
+    if (length<size && value) std::memcpy(value,text,length+1);
+    std::free(text);
+    return length<size ? length : length+1;
+}
+}
+
 EM_JS(void,pageBeep,(),{ Module['beep']?.(); });
 BOOL MessageBeep(UINT) { pageBeep(); return TRUE; }
 

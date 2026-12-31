@@ -114,7 +114,8 @@ Translated translate(const std::string& source,bool vertex) {
         } else {
             out+=line.find(".xx")==line.npos ? std::string(line) : repeat(std::string(line));
             // Effects write Direct3D's depth from 0 to 1. WebGL clips from -1 to 1.
-            if (vertex && line=="\tgl_Position.y = -gl_Position.y;") out+="\n\tgl_Position.z = 2.0 * gl_Position.z - gl_Position.w;";
+            // It also has no size for points of its own, where desktop OpenGL has 1.
+            if (vertex && line=="\tgl_Position.y = -gl_Position.y;") out+="\n\tgl_Position.z = 2.0 * gl_Position.z - gl_Position.w;\n\tgl_PointSize = 1.0;";
         }
         out+='\n';
     }
