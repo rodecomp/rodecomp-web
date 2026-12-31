@@ -66,9 +66,9 @@ async function start({canvas,content,folder,stream:streamed,windowState,plugins,
     const runs=new Map();
     const sound=createSound(message => post('sound',{message}));
     self.soundEnded=sound.ended;
-    const jpeg=(pixels,width,height) => {
+    const jpeg=(pixels,width,height,quality) => {
         for (let i=0;i<pixels.length;i+=4) { [pixels[i],pixels[i+2]]=[pixels[i+2],pixels[i]]; pixels[i+3]=255; }
-        return encodeScreenshot(pixels,width,height,{bottomUp:false});
+        return encodeScreenshot(pixels,width,height,{bottomUp:false,quality});
     };
     client=await Module({
         canvas, sound, gameStream:connection, plugins, resources, preview:scene,
@@ -109,11 +109,12 @@ async function start({canvas,content,folder,stream:streamed,windowState,plugins,
             try { return new TextDecoder().decode(fetchSync('/route/'+phase)); }
             catch { return ''; }
         },
-        fadeMode:() => { post('fade'); return new Promise(resolve => setTimeout(resolve,255)); },
+        fadeMode:(logo,duration) => { post('fade',{duration}); return new Promise(resolve => setTimeout(resolve,duration)); },
+        holdPointer:on => post('hold',{on}), beep:() => post('beep'),
         cancelEditorComposition() {}, modifierHeld:key => key===1 ? leftButton : !!self.held?.has(key),
         clipboard:async () => false, saveChat:() => false,
-        saveScreenshot:async (path,pixels,width,height) => post('image',{name:decoders.get(949).decode(path).split(/[\\/]/).at(-1),
-            blob:await jpeg(pixels,width,height)})
+        saveScreenshot:async (path,pixels,width,height,quality) => post('image',{name:decoders.get(949).decode(path).split(/[\\/]/).at(-1),
+            blob:await jpeg(pixels,width,height,quality/100)})
     });
     client._web_start_plugins();
     if (scene && !client._web_start_preview()) throw new Error('The preview scene could not start');
@@ -144,6 +145,7 @@ function deliver(m) {
     if (m.kind==='mouse') {
         if (scene) client._web_preview_mouse(m.across,m.down,m.buttons,m.wheel);
         else client._web_mouse(m.x,m.y,m.buttons,m.wheel);
+        client._web_mouse_move(m.movedX,m.movedY);
     } else if (m.kind==='key') {
         if (scene && client._web_preview_key(m.key,m.down)) return;
         client._web_key(m.key,m.scan,m.down,m.repeat,m.alt);

@@ -31,6 +31,7 @@
 #include <unordered_set>
 #include <vector>
 #include <windows.h>
+#include <winsock2.h>
 #include <timeapi.h>
 #include <fmt/format.h>
 #include <fmt/xchar.h>
@@ -62,7 +63,42 @@ inline HMODULE GetModuleHandleW(const wchar_t* name) { return name ? GetModuleHa
 #define GetProcAddress webPluginFunction
 // A plugin's settings file, beside its DLL: host.cpp writes it from the page's choices, and changes last until the page closes.
 constexpr DWORD GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS=4, GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT=2, MOVEFILE_REPLACE_EXISTING=1;
-BOOL GetModuleHandleExW(DWORD flags,const wchar_t* address,HMODULE* module);
+BOOL GetModuleHandleExW(DWORD flags,const void* address,HMODULE* module);
+// The game and its plugins are one module, so every call counts as the game's.
+inline BOOL GetModuleHandleExA(DWORD,const void*,HMODULE* module) { *module=nullptr; return TRUE; }
+UINT GetPrivateProfileIntW(const wchar_t* section,const wchar_t* key,INT otherwise,const wchar_t* file);
+BOOL WritePrivateProfileStringW(const wchar_t* section,const wchar_t* key,const wchar_t* text,const wchar_t* file);
+constexpr int IDOK=1;
+#define MB_ICONERROR 0x10u
+#define MB_ICONHAND MB_ICONERROR
+#define MB_ICONQUESTION 0x20u
+#define MB_ICONWARNING 0x30u
+#define MB_ICONEXCLAMATION MB_ICONWARNING
+#define MB_ICONINFORMATION 0x40u
+#define MB_ICONASTERISK MB_ICONINFORMATION
+#define MB_ICONMASK 0xF0u
+BOOL MessageBeep(UINT type);
+// The pointer of the page, for a plugin that turns the view with it. The pointer only has moves, which GetCursorPos adds
+// to the last SetCursorPos. ClipCursor holds it in the game, which the browser allows from the next click on.
+extern HWND hWnd;
+constexpr UINT MAPVK_VSC_TO_VK_EX=3;
+UINT MapVirtualKeyA(UINT scan,UINT type);
+inline HWND GetForegroundWindow() { return hWnd; }
+inline BOOL IsIconic(HWND) { return FALSE; }
+BOOL GetClientRect(HWND window,RECT* area);
+inline BOOL ClientToScreen(HWND,POINT*) { return TRUE; }
+BOOL GetCursorPos(POINT* place);
+BOOL SetCursorPos(int x,int y);
+BOOL ClipCursor(const RECT* area);
+// The page's server connects to the game server, so these change nothing.
+constexpr int IPPROTO_TCP=6, TCP_NODELAY=1;
+inline int setsockopt(SOCKET,int,int,const char*,int) { return 0; }
+inline DWORD GetModuleFileNameA(HMODULE,char* path,DWORD) { *path=0; return 0; }
+template<size_t N> int strncpy_s(char (&out)[N],const char* text,size_t count) { return strncpy_s(out,N,text,count); }
+using LPDWORD=DWORD*;
+using LPBYTE=BYTE*;
+// Fades the page's picture to black, and returns the milliseconds it took (mode_fade.cpp).
+unsigned fadePicture(int logo,unsigned duration);
 DWORD GetModuleFileNameW(HMODULE module,wchar_t* path,DWORD capacity);
 BOOL MoveFileExW(const wchar_t* from,const wchar_t* to,DWORD flags);
 BOOL DeleteFileW(const wchar_t* path);

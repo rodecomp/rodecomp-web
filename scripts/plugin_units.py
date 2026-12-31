@@ -19,8 +19,10 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+import tempfile
 
 import preview_scenes
+from mode_compile import encoded_unit
 from window_units import LINKED_SOURCES
 
 ROOT=Path(__file__).resolve().parents[1]
@@ -35,7 +37,12 @@ FASTER=('ActorInstances','FastItemTable','ResourceNameCache','UiDrawCache')
 # Also recommended here: the game has Korean window titles built in, which the page's players cannot be expected to read.
 READABLE=('TranslateText',)
 # Settings that only work with one value here. The page's own server picks the game server, and asks for the login one on 6900.
-FIXED={('ClientInfo','FixedServer'):'127.0.0.1:6900'}
+FIXED={('ClientInfo','FixedServer'):'127.0.0.1:6900',
+       # That server connects to the game server, always to the address in server.json. There is no exe to take a hash of.
+       ('NetworkTweaks','NoNagle'):False,('NetworkTweaks','Proxy'):False,('NetworkTweaks','SendMD5Hash'):False,
+       ('MessageBoxes','Sound'):'OK_DEFAULT'}
+# Choices that change nothing here, with the settings that only they need: the page shows a message without an icon.
+WITHOUT={('MessageBoxes','Mode','Icon'):('Icon',)}
 # The parts of the manager's window texts that the dashboard shows.
 WINDOW=('category','common','dep','details','list','listedit','menu','overview','preview','recommended','run','setting','status','top')
 # Changes to desktop sources that nothing around them can provide: {file: [(old, new)]}. Each old text must be there exactly once.
@@ -50,6 +57,25 @@ EDITS={'Graphics/Grass/GrassMap.cpp':[
      '          if (c.stop || c.collecting || c.queue.empty()) return;\n'),
     ('        if (disk && !loaded) Store(path, job.key, chunk.get());\n      }\n','        if (disk && !loaded) Store(path, job.key, chunk.get());\n      } while (false);\n'),
     ('    if (!c.worker.joinable()) c.worker = std::thread(Work);\n    c.wake.notify_one();\n','    Work();\n')]}
+EDITS.update({
+    # The page fades its own picture. The loop drew the fade while the game stood still, which a browser never shows.
+    'Interface/ScreenFade/Plugin.cpp':[('      g_renderer->CaptureBackBuffer();\n','      return fadePicture(showLogo, g_delay);\n')],
+    # There is no table of the client's functions, which only the chat window's part needs.
+    'Performance/FixSkillWindowFps/Plugin.cpp':[(
+        '    const auto dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(base);\n'
+        '    const auto nt = reinterpret_cast<const IMAGE_NT_HEADERS*>(base + dos->e_lfanew);\n'
+        '    const IMAGE_DATA_DIRECTORY& entry = nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_EXPORT];\n'
+        '    if (!entry.VirtualAddress) return;\n'
+        '    const auto exports = reinterpret_cast<const IMAGE_EXPORT_DIRECTORY*>(base + entry.VirtualAddress);\n'
+        '    const auto functions = reinterpret_cast<const DWORD*>(base + exports->AddressOfFunctions);\n'
+        '    std::uintptr_t end = ~std::uintptr_t(0);\n'
+        '    for (DWORD i = 0; i < exports->NumberOfFunctions; ++i) {\n'
+        '      const std::uintptr_t address = reinterpret_cast<std::uintptr_t>(base) + functions[i];\n'
+        '      if (address > g_mouseStart && address < end) end = address;\n'
+        '    }\n'
+        '    if (end != ~std::uintptr_t(0)) g_mouseEnd = end;\n','')]})
+# The Windows functions that plugins can change here: each is one function of this client, in platform/.
+SYSTEM={'MessageBoxA','RegOpenKeyExA','RegCreateKeyExA','RegSetValueExA','RegQueryValueExA','ijlWrite'}
 # Globals that several plugins have under one name, which is no conflict between DLLs.
 PRIVATE=('g_host',)
 THIRD_PARTY={'ThirdParty/reshade/':'upstream/reshade/'} # What a plugin's manifest calls a library: where it is here.
@@ -178,11 +204,16 @@ def third_party(path):
     return next((here+path[len(name):] for name,here in THIRD_PARTY.items() if path.startswith(name)),None)
 
 
+def system_functions(text): return re.findall(r'\bHookSystem\(\s*host,\s*"[^"]+",\s*"([^"]+)"',text)
+
+
 def unsupported(manifest,text):
     """Why the browser cannot run a plugin, as far as its manifest and source tell, or None."""
     vendor=manifest.get('vendor',{})
     if 'rust' in manifest or vendor.keys()-{'includes'} or not all(map(third_party,vendor.get('includes',[]))): return 'it brings a library built for Windows'
-    if re.search(r'\bHookSystem\(',text): return 'it changes a Windows function'
+    system=system_functions(text)
+    if missing:=sorted(set(system)-SYSTEM): return f'it changes {", ".join(missing)}, which Windows has and a browser does not'
+    if len(system)!=len(re.findall(r'\bHookSystem\(',text)): return 'it changes a Windows function'
     for key,setting in manifest.get('settings',{}).items():
         if 'path' in (setting['type'],setting.get('of')) and setting.get('kind')=='directory': return f'its setting {key} names a folder on the PC'
     return None
@@ -214,7 +245,7 @@ def discover():
                          resources={number:file.relative_to(ROOT).as_posix() for number,file in sorted(resources.items()) if file.is_file()},
                          # What it asks other plugins' DLLs for.
                          asks=sorted(set(re.findall(r'\bGetProcAddress\([^;]*?"(\w+)"',text))),
-                         named=sorted(set(re.findall(r'(?:HookNamed\(\s*host,|->Resolve\()\s*"([^"]+)"',text))),
+                         named=sorted({*re.findall(r'(?:HookNamed\(\s*host,|->Resolve\()\s*"([^"]+)"',text),*system_functions(text)}),
                          # Others look these up in the DLL, so several plugins use the same names.
                          exports=sorted(set(re.findall(r'^RO_PLUGIN_EXPORT\b[^(\n]*?(\w+)\(',text,re.M))-{'RoPlugin_Init'}),
                          reason=PROVIDED.get(name) or unsupported(manifest,text))
@@ -245,6 +276,10 @@ def recommend(plugins):
     for (name,key),value in (*first.items(),*FIXED.items()):
         if name in plugins: plugins[name]['manifest']['settings'][key]['default']=value
     for name,key in FIXED: plugins[name]['manifest']['settings'][key]['fixed']=True
+    for (name,key,choice),others in WITHOUT.items():
+        settings=plugins[name]['manifest']['settings']
+        settings[key]['values'].remove(choice); settings[key]['choices'].pop(choice)
+        for other in others: del settings[other]
     return [*re.findall(r'"(\w+)"',names[1]),*FASTER,*READABLE]
 
 
@@ -361,7 +396,7 @@ def shown(symbol):
 def shared_inputs():
     """Identifies what every plugin and scene is compiled with."""
     shared=sha256()
-    for path in (Path(__file__),ROOT/'upstream.lock',ROOT/'scripts/sandbox.py',*sorted((ROOT/'platform').rglob('*.h')),
+    for path in (Path(__file__),ROOT/'scripts/mode_compile.py',ROOT/'upstream.lock',ROOT/'scripts/sandbox.py',*sorted((ROOT/'platform').rglob('*.h')),
                  *sorted((ROOT/'platform/plugins/web').rglob('*.cpp')),*sorted(path for path in (ROOT/'compat').rglob('*') if path.is_file()),
                  *sorted((ROOT/'build/modes').glob('*.h'))):
         shared.update(path.as_posix().encode()+path.read_bytes())
@@ -384,6 +419,14 @@ def adapt_sources():
     return copies
 
 
+def compile_native(command,source):
+    """Compile a desktop source, whose text is CP949 as in the game: names of files, for example."""
+    with tempfile.TemporaryDirectory() as temp:
+        try: command=encoded_unit(command,str(source),temp)
+        except subprocess.CalledProcessError as error: return subprocess.CompletedProcess(command,error.returncode,stderr=error.stderr.decode(errors='replace'))
+        return subprocess.run(command,cwd=ROOT,stderr=subprocess.PIPE,text=True,errors='replace')
+
+
 def compile_plugins(plugins,shared):
     """Compile each source that is not up to date. Returns {plugin: first error or None}."""
     adapted=adapt_sources()
@@ -403,7 +446,7 @@ def compile_plugins(plugins,shared):
         if record.is_file():
             previous=json.loads(record.read_text(encoding='utf-8'))
             if previous['key']==key and (previous['error'] or output.is_file()): return name,previous['error']
-        done=subprocess.run(command,cwd=ROOT,stderr=subprocess.PIPE,text=True,errors='replace')
+        done=compile_native(command,adapted.get(source,source))
         error=None
         if done.returncode:
             found=re.search(r'([^/\s]+:\d+):\d+: (?:fatal )?error: (.+)',done.stderr)
@@ -433,7 +476,8 @@ def compile_scenes(shared):
         key,record=sha256(json.dumps([headers.hexdigest(),command]).encode()+path.read_bytes()).hexdigest(),output.with_suffix('.key')
         if output.is_file() and record.is_file() and record.read_text()==key: return output
         record.unlink(missing_ok=True)
-        subprocess.run(command,cwd=ROOT,check=True)
+        done=compile_native(command,path)
+        if done.returncode: raise RuntimeError(done.stderr)
         record.write_text(key)
         return output
     with ThreadPoolExecutor(os.cpu_count()) as pool: return list(pool.map(compile_source,jobs))
@@ -482,6 +526,8 @@ def inside():
     # The linker, the table and the JavaScript side provide the rest of what a C name may mean here.
     def absent(name): return name not in known and not name.startswith('web_module_') and f'__em_js__{name}' not in known and not re.match(r'__|_?emscripten_|invoke_',name)
 
+    def system_name(name): return next((function for function in types if function==name or function.startswith(f'_Z{len(name)}{name}')),None)
+
     linked,left,points,named,objects,given={},{},{},{},[],{}
     def link(name,plugin):
         """Add a plugin to the build. Returns why that is impossible, or None."""
@@ -497,7 +543,7 @@ def inside():
         """Link objects and give the functions they hook a slot. Returns why that is impossible, or None."""
         defined,used=symbols(paths)
         hooks={function:None for path in paths for function in sorted(read_object(path)[1]) if function in types}
-        names={decorated:native_name(decorated) for decorated in decorations}
+        names={decorated:system_name(decorated) if decorated in SYSTEM else native_name(decorated) for decorated in decorations}
         for decorated,function in names.items():
             if function not in types: return f'it needs {decorated}, which this client does not have'
             hooks.setdefault(function,None)

@@ -52,9 +52,7 @@ bool PakRegistry::Exists(const char* filename,bool looseOnly) const {
     return valid;
 }
 
-void* PakRegistry::Read(const char* filename,std::uint32_t* size,bool looseOnly) {
-    const auto path=web::nativePath(filename);
-    auto* f=path ? readReady(*path,looseOnly) : nullptr;
+static void* readAll(std::FILE* f,std::uint32_t* size) {
     if (!f) return nullptr;
     LARGE_INTEGER bytes{};
     void* data=GetFileSizeEx(f,&bytes) ? std::malloc(bytes.LowPart+8) : nullptr;
@@ -63,6 +61,11 @@ void* PakRegistry::Read(const char* filename,std::uint32_t* size,bool looseOnly)
     if (data && size) *size=bytes.LowPart;
     return data;
 }
+void* PakRegistry::Read(const char* filename,std::uint32_t* size,bool looseOnly) {
+    const auto path=web::nativePath(filename);
+    return path ? readAll(readReady(*path,looseOnly),size) : nullptr;
+}
+void* PakRegistry::ReadLooseResource(const char* filename,std::uint32_t* size) { return Read(filename,size,true); }
 BOOL PakRegistry::Free(void* data) { std::free(data); return TRUE; }
 
 HANDLE CreateFileA(const char* path,DWORD access,DWORD,void*,DWORD disposition,DWORD,HANDLE) {

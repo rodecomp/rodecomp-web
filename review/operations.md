@@ -247,7 +247,13 @@ RenderLayer now runs on WebGL 2, and 112 plugins are linked instead of 95. New a
 - **Previews:** the 14 of them with a live scene loaded and kept drawing in both browsers. In Chromium, the pictures of Grass, Critters, LitWindows and DayNightCycle showed no difference between the two sides. For LitWindows and DayNightCycle, the scenes set the time of day through a function that the pinned plugin versions do not have. The cause for Grass and Critters is not confirmed.
 - **Not done yet:** a comparison with the Windows client, and the cost of each effect. The game ran at about 180 frames per second with and without them, which looks like the limit of the display.
 
-Window text now takes its letter sizes from a table measured with Windows' own text drawing. In Firefox the weight and zeny line of the basic information window fits with `1678 / 32400` and `1,587,901,269`.
+Later the same day 121 plugins were linked. New are IgnoreErrors, MessageBoxes, NetworkTweaks, ReadDataFolderFirst, ScreenFade, ScreenshotQuality, ShortcutWindow, ThirdPerson and FixSkillWindowFps. All nine loaded in one game session per browser, in Chromium and Firefox:
+
+- **Seen to work:** ThirdPerson turned the view with the mouse held in the game and let go of it with Ctrl+Shift+V. ScreenFade shortened the fade to 60 ms. ScreenshotQuality at 10 wrote a coarser JPEG. The skill window of FixSkillWindowFps was drawn completely.
+- **Only loaded, effect not checked:** IgnoreErrors, MessageBoxes, NetworkTweaks, ReadDataFolderFirst and ShortcutWindow. In NetworkTweaks only the packet keys can be set, because the page's server makes the connections.
+- **Korean text in plugins** was compiled as UTF-8, so the names of the game's Korean files were wrong. It is now converted to the game's code page. This concerned 13 of the linked plugins.
+
+Window text now takes its letter sizes from a table measured with Windows' own text drawing. In Chromium and Firefox the weight and zeny line of the basic information window fits with `1678 / 32400` and `1,587,901,269`.
 
 ## HTTPS and version selection
 
