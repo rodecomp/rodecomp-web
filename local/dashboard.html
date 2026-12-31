@@ -360,8 +360,14 @@ const example=() => focus || Object.keys(config.settings[plugin] ?? {}).length |
 function game(lacking) {
     const s=data.previews.scenes[scene] ?? {}, shown=liveOf(plugin), on=[], add=name => { if (!on.includes(name)) { on.push(name); needs(name).forEach(add); } }, values=example();
     add(plugin);
-    const plugins=Object.fromEntries(Object.keys(data.plugins).filter(name => on.includes(name) && !(lacking && name===plugin))
-        .map(name => [name,Object.fromEntries(Object.keys(data.plugins[name].settings ?? {}).map(key => [key,name===plugin && key in values ? values[key] : value(name,key)]))]));
+    // As in the manager: some plugins only show beside others, and lights only at night. Without the plugin, those that need it are off too.
+    const meant=([name,keys]) => name===plugin && (!keys || keys.includes(focus)), {companions,night}=data.previews, dark=night.plugins.some(meant);
+    companions.filter(meant).forEach(([,,names]) => names.forEach(add));
+    if (dark && 'DayNightCycle' in data.plugins) add('DayNightCycle');
+    const uses=name => name===plugin || needs(name).some(uses);
+    const plugins=Object.fromEntries(Object.keys(data.plugins).filter(name => on.includes(name) && !(lacking && uses(name)))
+        .map(name => [name,{...Object.fromEntries(Object.keys(data.plugins[name].settings ?? {}).map(key => [key,name===plugin && key in values ? values[key] : value(name,key)])),
+            ...(dark && name==='DayNightCycle' ? night.settings : {})}]));
     const given={PARENT:1,STATE:'Replay',PROVIDER:plugin,CATEGORY:shown.category,SETTING:focus,WITHOUT:lacking ? 1 : '',FREE_CAMERA:ownsCamera() ? 1 : '',
         ...(scene==='login' ? {} : {REPLAY:`${scene}.rrf`,MAP:s.map,X:s.x,Y:s.y,ROTATION:s.rotation,DISTANCE:s.distance,TILT:s.tilt,HUD:s.hud ? 1 : '',STEPS:s.steps,REPEAT:s.steps && s.playback==='loop' ? 1 : ''})};
     const size=surface();

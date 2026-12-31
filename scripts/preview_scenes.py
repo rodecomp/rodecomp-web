@@ -123,9 +123,19 @@ def catalog(plugins):
     for patterns,scene in re.findall(r'^\s*(\(.*?) => "(\w+)",',body[1],re.M):
         if start:=re.search(r'\("(\w+)", key\) if key\.starts_with\("(\w+)"\)',patterns): other.append([start[1],[start[2]],True,scene]); continue
         for plugin,keys in re.findall(r'\("(\w+)", (_|"[^)]*")\)',patterns): other.append([plugin,None if keys=='_' else re.findall(r'"(\w+)"',keys),False,scene])
+    # The plugins that run beside one, and which are shown at night: [plugin, its settings or null for any, ...].
+    beside=re.search(r'let companions: &\[&str\] = match requested\.as_str\(\) \{(.*?)\n        \};',source,re.S)
+    dark=re.search(r'let night = matches!\(requested\.as_str\(\), (.*?)\)\s*\|\| \(requested == "(\w+)" && matches!\(preview\.focus_setting\.as_deref\(\), Some\((.*?)\)\)\);',source,re.S)
+    hour=re.search(r'\("TimeOfDay", toml_edit::value\("(\w+)"\)\), \("FixedTime", toml_edit::value\((\d+)\)\)',source)
+    if not beside or not dark or not hour: raise ValueError('preview.rs: its companion plugins are written differently now')
+    words=lambda text: re.findall(r'"(\w+)"',text)
+    arms=re.findall(r'^\s*"(\w+)"(?: if preview\.focus_setting\.as_deref\(\) == Some\("(\w+)"\))? => &\[(.*?)\],$',beside[1],re.M)
+    if len(arms)!=len(re.findall(r'^\s*"\w+"',beside[1],re.M)): raise ValueError('preview.rs: a companion plugin is written differently now')
+    companions=[[name,[key] if key else None,[other for other in words(others) if other in plugins]] for name,key,others in arms if name in plugins]
+    night=dict(plugins=[*([name,None] for name in words(dark[1])),[dark[2],words(dark[3])]],settings=dict(TimeOfDay=hour[1],FixedTime=int(hour[2])))
     texts={path.stem:{key:text.replace('\\n','\n') for key,found,text in (line.partition('=') for line in path.read_text(encoding='utf-8').splitlines())
                       if found and key.split('.')[0] in ('preview','live')} for path in sorted((SCENES/'tools/plugin-manager/crates/ro-plugins/lang').glob('*.lang'))}
-    return dict(scenes=scenes,plugins=shown,settings=[row for row in other if row[0] in plugins],camera=re.findall(r'"(\w+)"',camera[1]),texts=texts)
+    return dict(scenes=scenes,plugins=shown,companions=companions,night=night,settings=[row for row in other if row[0] in plugins],camera=re.findall(r'"(\w+)"',camera[1]),texts=texts)
 
 
 def prepare():
