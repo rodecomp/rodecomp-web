@@ -1,9 +1,9 @@
 name = "RenderLayer"
 category = "Graphics"
-version = "0.8.4"
+version = "0.8.15"
 description = "Base plugin: lets graphics effect plugins work the same way on every renderer. It draws nothing itself."
 # Takes the place of the desktop plugin of this name and version, and uses these of its sources and ReShade's.
-replaces = "0.8.4"
+replaces = "0.8.15"
 sources = [
   "Program.cpp",
   "RenderLayerApi.cpp",

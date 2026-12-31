@@ -31,7 +31,7 @@ PLUGINS=ROOT/'upstream/rodecomp-plugins/Plugins'
 WEB=ROOT/'platform/plugins/web' # Plugins written for this client only.
 OUT=ROOT/'build/modes/plugins'
 # platform/plugins/host.cpp provides the functions of these, so others may depend on them.
-PROVIDED={'SleepDelays':'the browser paces the frames','BenchmarkScene':'the previews already have it','GrfsEmbedded':'the page already opens the archives that DATA.INI lists'}
+PROVIDED={'SleepDelays':'the browser paces the frames','BenchmarkScene':'the previews already have it','PreviewScene':'the previews already have it','GrfsEmbedded':'the page already opens the archives that DATA.INI lists'}
 MANAGER=PLUGINS.parent/'tools/plugin-manager/crates' # The desktop plugin manager, whose list and words the dashboard uses.
 # Recommended here besides the manager's own list: they make the game faster in a browser as well.
 FASTER=('ActorInstances','FastItemTable','ResourceNameCache','UiDrawCache')

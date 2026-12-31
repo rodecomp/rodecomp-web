@@ -7,8 +7,8 @@ def generate():
     out = BUILD / 'projection'
     out.mkdir(exist_ok=True)
     files = {
-        'Render/Projection/RenderProjection.cpp':'a2daf36bda4722762605e882a1612468d694d94e947f77c19c57ca6e4dbfd16a',
-        'Contents/Ground/GroundRendering.h':'ec0df01c8e8724821d9482222ba63b9696224dabdad7bded92117b65d95db46d',
+        'Render/Projection/RenderProjection.cpp':'2037f6b0ac6cde9d738a1891ddc0b23cf8e062f901a906afe96bf539b3556a7e',
+        'Contents/Ground/GroundRendering.h':'371ea3c2625331e82c92096a629a3fe7e23413260f924c5047515fe634825228',
     }
     selection = []
     for name,expected in files.items():
@@ -24,7 +24,7 @@ def generate():
     _parse(data.replace(b'__forceinline', b'inline'))
     (out/'Project.inc').write_bytes(data)
     source=(ROOT/'upstream/rodecomp/Source/Contents/Ground/GroundLighting.cpp').read_bytes()
-    if sha256(source).hexdigest()!='f58a3cf149af235f24000d24bc8cc3874bbd912dc5154fe355e9851e11b3aba6':
+    if sha256(source).hexdigest()!='400597b6b29e0512fa10e18696fbe2c1db9671a89bf5f80055d79098210dfe3a':
         raise ValueError('Review native ground traversal and draw contracts')
     root=_parse(source)
     def one(node, kind, prefix):

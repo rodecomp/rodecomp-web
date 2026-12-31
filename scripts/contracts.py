@@ -48,7 +48,7 @@ GATES={
         for unit in Contents/ClientState Contents/Jobs/JobInheritance Contents/Items/ItemInfo Contents/InstantVar Contents/Schedule/Schedule Contents/Schedule/TimeScheduler Client/Mode/GameModeMiniMap Contents/Actors/PlayerNameDictionary Contents/Items/BarterMarketItemMgr Network/Packets/PacketLengths; do
             mode_compile -include platform/mode_platform.h -c upstream/rodecomp/Source/$unit.cpp -o build/modes/${unit##*/}.o
         done
-        for unit in UI/Layout/SnapObject UI/Layout/SnapRectangle UI/Layout/WindowSnapping UI/Window/WindowPolicy Contents/Actors/ActorNameCard Contents/Actors/ActorNameRequests; do
+        for unit in UI/Layout/SnapObject UI/Layout/WindowSnapping UI/Window/WindowPolicy Contents/Actors/ActorNameCard Contents/Actors/ActorNameRequests; do
             mode_compile -include platform/mode_platform.h -c upstream/rodecomp/Source/$unit.cpp -o build/modes/${unit##*/}.o
         done
         for unit in Resource/Resource Resource/ResourceAliases Resource/ResourceTransient Contents/Skills/PlayerSkillBundle Contents/Skills/SkillInfo; do
@@ -103,7 +103,7 @@ GATES={
         node build/modes/file.js
         em++ -std=c++20 -fexceptions -Ibuild/serial-world tests/world/ownership.cpp -o build/serial-world/test.js
         node build/serial-world/test.js
-        for unit in UI/Edit/UIEditCtrl UI/Edit/UIEditVariants UI/Edit/EditTextState UI/Edit/UIEditLinks Client/Mode/GameModeNames Client/Mode/ModeDragState Contents/Effects/Core/Effect Contents/Effects/Skills/PartyMemberEffects Contents/Movement/TerrainPathSearch File/CommonObject; do
+        for unit in UI/Edit/UIEditVariants UI/Edit/EditTextState UI/Edit/UIEditLinks Client/Mode/GameModeNames Client/Mode/ModeDragState Contents/Effects/Core/Effect Contents/Effects/Skills/PartyMemberEffects Contents/Movement/TerrainPathSearch File/CommonObject; do
             mode_compile -Iplatform -include platform/mode_edit.h -Iupstream/rodecomp/ThirdParty/lua/src -c upstream/rodecomp/Source/$unit.cpp -o build/modes/${unit##*/}.o
         done
         mode_compile -Iplatform -include platform/window_crt.h -c build/modes/UIScrollBar.cpp -o build/modes/UIScrollBar.o
@@ -132,7 +132,7 @@ GATES={
             esac
             mode_compile -Iplatform -include "$header" -Iupstream/rodecomp/ThirdParty/lua/src -DJSON_NO_AUTOLINK -Iupstream/rodecomp/ThirdParty/jsoncpp/include -Iupstream/rodecomp/ThirdParty/zlib -Iupstream/rodecomp/ThirdParty/libpng -include platform/mode_settings.h -include atlconv.h -c $source -o build/modes/${unit##*/}.o
         done
-        mode_compile -include platform/mode_platform.h tests/mode_windows/lifetime.cpp build/modes/WindowState.cpp build/modes/SnapObject.o build/modes/WindowOrdering.cpp.o build/modes/SnapRectangle.o build/modes/WindowSnapping.o build/modes/mode_windows.o -o build/modes/windows.js
+        mode_compile -include platform/mode_platform.h tests/mode_windows/lifetime.cpp build/modes/WindowState.cpp build/modes/SnapObject.o build/modes/WindowOrdering.cpp.o build/modes/SnapRectangle.cpp.o build/modes/WindowSnapping.o build/modes/mode_windows.o -o build/modes/windows.js
         node build/modes/windows.js
         mode_compile tests/mode_angles.cpp build/modes/ClientAngles.cpp.o compat/angles/ClientAngles.cpp -o build/modes/angle_tables.js
         node build/modes/angle_tables.js'''],['tests/images/check.py']],

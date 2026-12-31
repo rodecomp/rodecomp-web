@@ -12,7 +12,7 @@ def build():
         for unit in $t/zlib/*.c $t/lz4/lz4.c $t/xxhash/xxhash.c; do
             emcc -O2 -fdeclspec -Wno-deprecated-non-prototype -I$t/zlib -c $unit -o $objects/$(basename $unit).o
         done
-        em++ -std=c++20 -O2 -fexceptions -fdeclspec -include windows.h -Ibuild/modes -Icompat/include \\
+        em++ -std=c++20 -O2 -fexceptions -fdeclspec -include windows.h -include list -Ibuild/modes -Icompat/include \\
             -Iupstream/rodecomp/Source -I$t/zlib -I$t/lz4 -I$t/xxhash platform/content/archive.cpp build/modes/AES.cpp.o \\
             upstream/rodecomp/Source/Archive/PakCipher.cpp $objects/*.o -sENVIRONMENT=worker -sMODULARIZE=1 -sEXPORT_ES6=1 \\
             -sSINGLE_FILE=1 -sALLOW_MEMORY_GROWTH=1 -sFILESYSTEM=0 -sEXPORTED_FUNCTIONS=_malloc,_free \\

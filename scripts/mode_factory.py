@@ -1,19 +1,20 @@
 """Keep every native factory case and close path in the strict client link."""
 from hashlib import sha256
 from sandbox import ROOT, BUILD
+from session_headers import native_includes
 
 
 UNIT='UI/Window/UIWindowMgr.cpp'
-RANGES={UNIT:[(1,292),(2818,4305),(5093,8069)]}
+RANGES={UNIT:[(1,234),(2762,4249),(5037,8013)]}
 
 
 def main():
     path='upstream/rodecomp/Source/'+UNIT
     data=(ROOT/path).read_bytes()
-    if sha256(data).hexdigest()!='a193643389fe40721e2d05a31b21cd3320b302ee4cc6de7c798e3fa047594f38':
+    if sha256(data).hexdigest()!='b9cd1dc552cba9d9fbcdc201e4a8774051cb0917ae1a27737375aee1025c78f5':
         raise ValueError('Review native window factory and retirement paths')
     lines=data.splitlines(keepends=True)
-    chunks=[b'#include "mode_platform.h"\n']
+    chunks=[b'#include "mode_platform.h"\n',native_includes(UNIT)]
     for first,last in RANGES[UNIT]:
         chunks.append(f'#line {first} "{path}"\n'.encode())
         for line in lines[first-1:last]:

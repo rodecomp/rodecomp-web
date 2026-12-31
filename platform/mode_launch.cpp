@@ -146,7 +146,7 @@ int launchClient() {
 void closeClient() {
     g_windowMgr.DestroyBackgroundSurface();
     GetRagConnection().Close();
-    g_windowMgr.Shutdown();
+    g_windowMgr.DestroyAllWindows();
     g_windowMgr.SaveUIRectInfo();
     g_navigationManager.SaveSettings();
     g_session.SaveOptionInfo();

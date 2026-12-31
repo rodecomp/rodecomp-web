@@ -20,5 +20,5 @@ CRenderSystemBase* web::makeRenderSystem() {
 // For the preview scenes that look at a window from close by: the canvas keeps its size and shows the picture larger.
 bool webResizePicture(CRenderSystemBase& system,int width,int height) {
     auto& own=static_cast<PluginRenderSystem&>(system);
-    return own.Resize(width,height,own.IsWindowed())>=0;
+    return own.Resize(width,height,own.IsFullscreen())>=0;
 }

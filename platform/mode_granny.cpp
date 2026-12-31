@@ -1,6 +1,7 @@
 // The parts of the Granny 2.1 runtime that the client calls: .gr2 files, poses and skinning.
 // Files use 32-bit pointers, as WebAssembly does, so their objects are used in place.
 // tests/client/granny.py compares the results with granny2.dll.
+#include <list>
 #include "Resource/Models/GrannyModelResource.h"
 #include "granny/codec.h"
 

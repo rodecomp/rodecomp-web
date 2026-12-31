@@ -48,11 +48,11 @@ static bool copySelection(CLanguage& input) {
 }
 void CLanguage::CopySelection() { copySelection(*this); }
 void CLanguage::Paste() {
-    auto* focus=g_windowMgr.GetHoverWindow();
+    auto* focus=g_windowMgr.GetFocusWindow();
     if (!focus || g_windowMgr.macroDetectorEditWnd==focus || g_windowMgr.LookupWindow(WID_NEWMAKECHARWND) ||
         g_windowMgr.LookupWindow(WID_CHANGENAMEWND)) return;
     std::unique_ptr<char,decltype(&std::free)> data(readSelectionText(),std::free);
-    if (!data || focus!=g_windowMgr.GetHoverWindow()) return;
+    if (!data || focus!=g_windowMgr.GetFocusWindow()) return;
     if (codePage==949) {
         auto value=platform::utf8_to_cp949(data.get());
         if (value) Insert(value->c_str());
@@ -67,7 +67,7 @@ LRESULT CLanguage::Message(HWND,UINT message,WPARAM,LPARAM,std::uint8_t& handled
     handled=1;
     switch (message) {
     case startComposition:
-        ResetState();
+        StartComposition();
         DeleteSelection();
         break;
     case endComposition:

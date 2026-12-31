@@ -4,16 +4,16 @@ import re
 from sandbox import ROOT, BUILD
 
 HEADERS = {
-    'Contents/Achievement/AchievementMgr.h': ('2418fcecc5f33998766d9be117357c0c6be4331d23cf14ab3c51ba28774fb18c', {
+    'Contents/Achievement/AchievementMgr.h': ('24034061e16dbd339c433418b021bf2988a11199d9ad90d41f83750d94707ab5', {
         'sizeof(AchievementInfo)': (128,80),
         'sizeof(CAchievementMgr)': (28,36),
     }),
-    'Contents/Items/BarterMarketItemMgr.h': ('b80c7b4a2dfa5488076e5e82a406a1c507c76144449c443c54cedc0cf6104904', {
+    'Contents/Items/BarterMarketItemMgr.h': ('41e5c51b5bc7b538ef161a10cd8be9796893f65fc3e7e905d342b89ac3fce04c', {
         'sizeof(BarterMarketItem)': (72,60),
         'sizeof(CBarterMarketItemMgr)': (32,44),
         'sizeof(BarterMarketEntry)': (76,64),
     }),
-    'Contents/Party/PartyBookingMgr.h': ('48adf00ff9166ada3246278c6ec57676477097629f8ead400ef59d4be4dc5869', {
+    'Contents/Party/PartyBookingMgr.h': ('6510ad8d194aee1efeb3e4466b7380cd4474e781b85055888483f4a12744594b', {
         'sizeof(SeekPartyMapEntry)': (28,16),
         'sizeof(PartyBookingEntry)': (148,76),
         'offsetof(PartyBookingMgr, m_entries)': (28,32),
@@ -21,7 +21,7 @@ HEADERS = {
         'offsetof(PartyBookingMgr, m_lastPage)': (44,56),
         'offsetof(PartyBookingMgr, m_filterJob)': (64,76),
     }),
-    'Client/Session/Session.h': ('571c4516be62295eecb1b05edcbbdae3f8a82747230b23db8ec2794fa382509a', {
+    'Client/Session/Session.h': ('bf9e1fd6a357a968220f9618114696119dddb65af6101e1b7471910e8116d3af', {
         # ITEM_INFO owns two strings; the fixed prefix and item offset stay native.
         'sizeof(SearchStoreResult)': (344,320),
         'sizeof(PendingActorNames)': (8,12),
@@ -54,9 +54,9 @@ def generate():
     # unavailable rather than emulating COM or declaring a fake native cache.
     font=ROOT/'upstream/rodecomp/Source/Render/Text/FontCache.h'
     data=font.read_bytes()
-    if sha256(data).hexdigest()!='cc8435767ec93a7c9992b181b62644f0cd72a37074b030c0298be0716db814af':
+    if sha256(data).hexdigest()!='2ce4d30e44659a83b70ae0933b6e2bb361c6885f7a912bccf58e21c29f09a6bf':
         raise ValueError('Review FontCache declaration')
-    method,=[line for line in data.splitlines() if line.startswith(b'int FallbackFontIndex(')]
+    method,=[line for line in data.splitlines() if line.startswith(b'int FontIndexByName(')]
     (BUILD/'modes/Render/Text/FontCache.h').write_bytes(b'#pragma once\n#include <string>\n'+method+b'\n')
     for name in LIBRARY_HEADERS:
         data=(ROOT/'upstream/rodecomp/Source'/name).read_bytes()
@@ -71,7 +71,7 @@ def generate():
 def generate_text(root):
     name='Render/Text/TextContext.h'
     data=(ROOT/'upstream/rodecomp/Source'/name).read_bytes()
-    if sha256(data).hexdigest()!='b3e87de2aaf9f9be8b5f10b8a85d9354755200884dbee4df16d7af585e35ad44':
+    if sha256(data).hexdigest()!='3bcd6ee155e94a8bb92f0f551295dc562202671d97fbde2037fa0fd72737ddb1':
         raise ValueError('Review TextContext worker color storage')
     target=root/name
     target.parent.mkdir(parents=True,exist_ok=True)

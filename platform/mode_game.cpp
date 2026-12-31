@@ -17,6 +17,7 @@ EM_JS(void,saveNamePosition,(const char* server,int enabled),{
     if (!store.write('ff'+path,'POS',[enabled,0,0,0])) throw new Error('Name position storage limit reached');
     store.flush();
 });
+#include "Client/Input/Mouse.h"
 #include "UI/Text/UINameBalloonText.h"
 #include "Contents/Actors/Item.h"
 #include "mode_balloon.h"

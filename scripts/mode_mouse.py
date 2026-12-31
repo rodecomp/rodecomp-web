@@ -7,7 +7,7 @@ def generate():
     data=(root/'Input/Mouse.cpp').read_bytes()
     storage=(root/'Mode/ModeCursorDrawing.cpp').read_bytes()
     marker=b'// GLOBAL: gl_24570\nCMouse g_mouse;'
-    if sha256(data).hexdigest()!='44931aa57bc52212882a2a95b2c3defaea4484ab873ebef5333309bf0557150b' or storage.count(marker)!=1:
+    if sha256(data).hexdigest()!='0c6f889c6ca83acebfc9d66cbd75ea377a1d1506bae869bfd1f027bf0aec0f5c' or storage.count(marker)!=1:
         raise ValueError('Review native mouse transitions and storage')
     out=BUILD/'mouse'
     out.mkdir(exist_ok=True,parents=True)

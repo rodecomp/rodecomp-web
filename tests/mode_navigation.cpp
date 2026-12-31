@@ -29,11 +29,11 @@ int main() {
         assert(p->DisplayNavigationLink("<NAVIL>mapZZZZ</NAVIL>")=="<map>");
         for (std::string bad:{"</NAVIL>","<NAVIL>0</NAVIL>","<NAVIL>unfinished","<NAVIL>map0a!Z</NAVIL>"})
             assert(p->DisplayNavigationLink(bad)==bad);
-        assert(p->RemoveLineBreakTag("a<NR>b")==std::make_pair(true,std::string("ab")));
-        assert(p->ItemLinkMessageId("00000T1Z!rest")==123);
-        assert(p->ItemLinkMessageId("00000TZZZZZZZZ!rest")==-1);
-        assert(p->ItemLinkMessageId("00000T")==-1);
-        const auto allowed=[p](std::string_view payload){return p->ItemLinkMessageId(std::string(payload))==123;};
+        assert(p->RemoveNoReplyTag("a<NR>b")==std::make_pair(true,std::string("ab")));
+        assert(p->GetLinkedItemId("00000T1Z!rest")==123);
+        assert(p->GetLinkedItemId("00000TZZZZZZZZ!rest")==-1);
+        assert(p->GetLinkedItemId("00000T")==-1);
+        const auto allowed=[p](std::string_view payload){return p->GetLinkedItemId(std::string(payload))==123;};
         assert(web::validItemLinks("no links",allowed));
         assert(web::validItemLinks("<ITEML>00000T1Z!rest</ITEML> ok",allowed));
         assert(!web::validItemLinks("<ITEML>00000T1Z!rest</ITEML><ITEML>00000T1Y!rest</ITEML>",allowed));

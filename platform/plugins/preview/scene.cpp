@@ -260,7 +260,7 @@ bool Record(ReplayFileList& list,Replay& replay) {
     if (!size || size>=sizeof(map)) return false;
     std::string stem(recording);
     stem.resize(stem.size()-4);
-    if (!list.SetPath(stem.c_str())) return false;
+    if (!list.SetRecordName(stem.c_str())) return false;
     replay.ResetFile();
     if (!replay.SetHeaderInfo(0,0,"Preview",map,0,Number("RO_PREVIEW_X"),Number("RO_PREVIEW_Y"),0,g_serviceType,g_serviceMode,0) ||
         list.Open(REPLAY_FILE_WRITE,0,0)!=1) return false;
@@ -272,7 +272,7 @@ bool Record(ReplayFileList& list,Replay& replay) {
     g_session.m_moveSpeed=150; g_session.m_head=1;
     replay.header.duration=!steps.empty() && !repeatSteps ? static_cast<int>(steps.back().at+1600) : 3600000;
     const bool saved=replay.WriteSection(3,g_session.BuildCharacterReplayRecords(),14) && replay.WriteSection(4,g_session.BuildStatsReplayRecords(),14) &&
-        replay.WriteHeader(11) && replay.WriteFinalSection();
+        replay.WriteHeader(11) && replay.BeginRecordSection();
     replay.CloseFile();
     return saved;
 }

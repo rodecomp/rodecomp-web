@@ -17,7 +17,7 @@ FILE_EDITS = {
 }
 
 RULES = {
-    'WorldModelLoading': ('295af962679f60fda9cea7321e603b9c09b5b22ed147730d53ec355f3d126015', {
+    'WorldModelLoading': ('7873b4e7298fd0a6db2d8da80ad0fb6519eba4d32cbb039ea55cef5d43ecb3b2', {
         'LoadDeferredModels': [
             (b's_threadIds.insert(', b''), (b'SetThreadPriority(', b''),
             (b'InterlockedIncrement(&world->pending);', b'++world->pending;'),
@@ -25,10 +25,10 @@ RULES = {
         'InitWorld': [(b'DWORD threadId;',b''), (b'hObject = CreateThread(',b''),
                       (b'if (!hObject)', b'CWorld::LoadDeferredModels(this);\n    g_deferredWorldModels.clear();')],
     }),
-    'WorldModelView': ('88d9a1dc720d8961ae15a67c9b000accbfac96a7f55995c0938751e3e97d85bc', {
+    'WorldModelView': ('f8f98664ebd9797b9170ebc519ac2a53ab3a03a8ebba91d9f266311b1a2f62b7', {
         'FinishModelLoading': [(b'if (hObject)',b'')],
     }),
-    'WorldObjects': ('55eeb8f0d7a3d03b98e34155c56a6af070f919bc3b40ad59145214bb3f7cb2c0', {
+    'WorldObjects': ('1195fe5c02fcb2018a509fe90dee2cec35e1b55e219636cc11b0471f1d563803', {
         'OnExitFrame': [(b'if (hObject)',b'')],
         'AddModel': [(b'InterlockedIncrement(&this->pending);',b'++this->pending;')],
         'OnProcess': [(b'_InterlockedDecrement(&this->pending);',b'--this->pending;')],
