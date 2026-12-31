@@ -119,10 +119,14 @@ async function start({canvas,content,folder,stream:streamed,windowState,plugins,
     again();
 }
 
+// Browsers stop the animation frames of a page that nobody sees. The game must go on slowly then: the game
+// server drops a client that says nothing for a minute. Timers of a worker keep running.
+let timer=0, request=0;
 function again() {
     if (waiting || resting || !running) return;
     waiting=true;
-    requestAnimationFrame(frame);
+    request=requestAnimationFrame(frame);
+    if (!scene) timer=setTimeout(frame,250);
 }
 
 // These calls only queue input. They must also run while a frame is suspended, because
@@ -166,6 +170,7 @@ function report() {
 // The native frame may suspend, for example during a fade. Never enter it twice.
 let wanted=false, tick=0;
 async function frame() {
+    clearTimeout(timer); cancelAnimationFrame(request);
     waiting=false;
     if (!running || busy) return;
     // Scenes draw 30 pictures a second, on a common clock: both sides of a comparison show the same moments.

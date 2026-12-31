@@ -33,12 +33,19 @@ export async function check() {
         probe.draw(surface, {clip, color: [0, 0, 0, 128]});
         assert(pixels[4 * 404 + 42] === 105, 'source over');
         assert(!probe.draw(surface, {x: -120}), 'offscreen clip');
-        const smooth = new Uint8Array(404 * 100), hard = new Uint8Array(404 * 100);
+        const smooth = new Uint8Array(404 * 100), keyed = new Uint8Array(404 * 100).map((_, i) => i % 4 === 1 ? 0 : 255);
         const curved = text.layout('Sg', {size: 21});
         curved.draw({...surface, pixels: smooth}, {x: 3});
-        curved.draw({...surface, pixels: hard}, {x: 3, hard: true});
+        curved.draw({...surface, pixels: keyed}, {x: 3, color: [10, 20, 30], key: true});
         const partial = data => data.some((value, i) => i % 4 === 3 && value > 0 && value < 255);
-        assert(partial(smooth) && !partial(hard) && hard.some(value => value === 255), 'hard edges');
+        assert(partial(smooth), 'smooth edges');
+        for (let i = 0; i < keyed.length; i += 4)
+            assert([...keyed.subarray(i, i + 4)].join() === (smooth[i + 3] < 80 ? '255,0,255,255' : '30,20,10,255'), 'edge on an empty pixel');
+        // The client fills some backgrounds with an alpha of 0. Text still mixes with their color.
+        const filled = new Uint8Array(404 * 100).map((_, i) => i % 4 === 3 ? 0 : 255);
+        curved.draw({...surface, pixels: filled}, {x: 3, color: [0, 0, 0], key: true});
+        for (let i = 0; i < filled.length; i += 4) if (smooth[i + 3])
+            assert(Math.abs(filled[i] - (255 - smooth[i + 3])) <= 1 && filled[i + 3] === 255, 'edge on a filled pixel');
         const reference = document.createElement('canvas').getContext('2d');
         reference.font = '32px sans-serif';
         for (const [locale, value] of [['en_US', 'Hello'], ['fr_FR', 'café'], ['ko_KR', '한글']]) {

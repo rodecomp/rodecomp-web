@@ -118,8 +118,28 @@ export async function createText(fonts) {
             return ctx.getImageData(0, 0, dw, dh).data;
         }
 
-        // The covered pixels of hard text as x, y pairs from the origin. They are the same at every whole
-        // position, so repeated draws need no canvas. Null when the text is too large to keep.
+        // Lays one pixel of the color over the surface and tells whether that changed it. With key, the surface is one
+        // of the client's: opaque magenta marks an empty pixel, and an alpha of 0 is still a visible color. An empty
+        // pixel can only be filled or stay empty, because the client makes every other pixel opaque later. Small
+        // unhinted strokes often cover less than half of each pixel they cross.
+        function put(pixels, p, src, r, g, b, key) {
+            const empty = key && pixels[p] === 255 && pixels[p + 1] === 0 && pixels[p + 2] === 255 && pixels[p + 3] === 255;
+            if (empty) {
+                if (src < 80) return false;
+                src = 255;
+            }
+            const below = key ? pixels[p + 3] || 255 : pixels[p + 3], dst = below * (1 - src / 255), a = src + dst;
+            const blue = Math.round((src * b + dst * pixels[p]) / a);
+            const green = Math.round((src * g + dst * pixels[p + 1]) / a);
+            const red = Math.round((src * r + dst * pixels[p + 2]) / a);
+            const opacity = Math.round(a);
+            if (blue === pixels[p] && green === pixels[p + 1] && red === pixels[p + 2] && opacity === pixels[p + 3]) return false;
+            pixels[p] = blue; pixels[p + 1] = green; pixels[p + 2] = red; pixels[p + 3] = opacity;
+            return true;
+        }
+
+        // The covered pixels as x, y and coverage from the origin. They are the same at every whole position,
+        // so repeated draws need no canvas. Null when the text is too large to keep.
         let covered;
         function coverage() {
             if (covered !== undefined) return covered;
@@ -129,17 +149,15 @@ export async function createText(fonts) {
             if (dw > 4096 || dh > 4096 || dw * dh > 262144) return covered = null;
             const mask = rasterize(-x0, -y0, 1, dw, dh), points = [];
             for (let j = 0, m = 3; j < dh; ++j)
-                for (let i = 0; i < dw; ++i, m += 4) if (mask[m] >= 80) points.push(i + x0, j + y0);
+                for (let i = 0; i < dw; ++i, m += 4) if (mask[m]) points.push(i + x0, j + y0, mask[m]);
             return covered = Int16Array.from(points);
         }
-        function stamp(pixels, w, h, pitch, x, y, [b, g, r]) {
+        function stamp(pixels, w, h, pitch, x, y, [r, g, b], key) {
             let xmin = w, ymin = h, xmax = -1, ymax = -1;
-            for (let n = 0; n < covered.length; n += 2) {
+            for (let n = 0; n < covered.length; n += 3) {
                 const i = x + covered[n], j = y + covered[n + 1];
                 if (i < 0 || j < 0 || i >= w || j >= h) continue;
-                const p = j * pitch + i * 4;
-                if (pixels[p] === b && pixels[p + 1] === g && pixels[p + 2] === r && pixels[p + 3] === 255) continue;
-                pixels[p] = b; pixels[p + 1] = g; pixels[p + 2] = r; pixels[p + 3] = 255;
+                if (!put(pixels, j * pitch + i * 4, covered[n + 2], r, g, b, key)) continue;
                 if (i < xmin) xmin = i;
                 if (i > xmax) xmax = i;
                 if (j < ymin) ymin = j;
@@ -149,16 +167,15 @@ export async function createText(fonts) {
         }
 
         // Physical origin and half-open clip. Only covered pixels are written; padding is untouched.
-        // hard disables edge smoothing, like the client's fonts: its surfaces mark transparent
-        // pixels with a key color, which a smoothed edge would blend into.
+        // key: opaque magenta pixels are empty.
         function draw({pixels, width: w, height: h, pitch = w * 4}, {
-            x = 0, y = 0, scale = 1, color = [255, 255, 255, 255], clip, hard = false
+            x = 0, y = 0, scale = 1, color = [255, 255, 255, 255], clip, key = false
         } = {}) {
             if (!(pixels instanceof Uint8Array || pixels instanceof Uint8ClampedArray) ||
                 ![w, h, pitch].every(Number.isSafeInteger) || w < 0 || h < 0 || pitch < w * 4 || pixels.length < pitch * h ||
                 !(scale > 0 && Number.isFinite(scale))) throw RangeError('Invalid BGRA surface');
-            if (hard && !clip && scale === 1 && (color[3] ?? 255) === 255 && Number.isInteger(x) && Number.isInteger(y) && coverage())
-                return stamp(pixels, w, h, pitch, x, y, [color[2], color[1], color[0]]);
+            if (!clip && scale === 1 && (color[3] ?? 255) === 255 && Number.isInteger(x) && Number.isInteger(y) && coverage())
+                return stamp(pixels, w, h, pitch, x, y, color, key);
             clip ??= {x: 0, y: 0, width: w, height: h};
             const x0 = Math.max(0, Math.ceil(clip.x), Math.floor(x + left * scale) - 1);
             const y0 = Math.max(0, Math.ceil(clip.y), Math.floor(y + top * scale) - 1);
@@ -171,16 +188,8 @@ export async function createText(fonts) {
             let xmin = x1, ymin = y1, xmax = -1, ymax = -1;
             for (let j = y0, m = 3; j < y1; ++j) {
                 for (let i = x0, p = j * pitch + x0 * 4; i < x1; ++i, p += 4, m += 4) {
-                    // Small unhinted strokes often cover less than half of each pixel they cross.
-                    const src = (hard ? (mask[m] < 80 ? 0 : 255) : mask[m]) * alpha / 255;
-                    if (!src) continue;
-                    const dst = pixels[p + 3] * (1 - src / 255), a = src + dst;
-                    const blue = Math.round((src * b + dst * pixels[p]) / a);
-                    const green = Math.round((src * g + dst * pixels[p + 1]) / a);
-                    const red = Math.round((src * r + dst * pixels[p + 2]) / a);
-                    const opacity = Math.round(a);
-                    if (blue === pixels[p] && green === pixels[p + 1] && red === pixels[p + 2] && opacity === pixels[p + 3]) continue;
-                    pixels[p] = blue; pixels[p + 1] = green; pixels[p + 2] = red; pixels[p + 3] = opacity;
+                    const src = mask[m] * alpha / 255;
+                    if (!src || !put(pixels, p, src, r, g, b, key)) continue;
                     xmin = Math.min(xmin, i); xmax = Math.max(xmax, i);
                     ymin = Math.min(ymin, j); ymax = Math.max(ymax, j);
                 }

@@ -44,7 +44,7 @@ async def drive(address,pin,seconds,account,password,enter,play,gpu=False,cut=No
         if gpu: options['channel']='chromium'
         browser=await getattr(playwright,engine).launch(**options)
         # Only Chromium can trust a single certificate; the page is on this machine.
-        page=await browser.new_page(viewport={'width':1100,'height':900},ignore_https_errors=engine!='chromium' or not pin)
+        page=await browser.new_page(viewport={'width':1024,'height':768},ignore_https_errors=engine!='chromium' or not pin)
         print('browser:',engine,browser.version)
         page.on('console',lambda message:print('console:',message.text[:1500]))
         page.on('pageerror',lambda error:print('page error:',error))
@@ -63,7 +63,7 @@ async def drive(address,pin,seconds,account,password,enter,play,gpu=False,cut=No
             if state['error'] or state['frames']>120: break
         await page.screenshot(path=output/'start.png')
         if not state['error'] and state['frames']>120:
-            canvas=await page.locator('canvas').bounding_box()
+            canvas=await page.locator('#game canvas').bounding_box()
             async def click(x,y):
                 await page.mouse.move(canvas['x']+x,canvas['y']+y)
                 await asyncio.sleep(.5)

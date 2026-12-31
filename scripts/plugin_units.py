@@ -30,6 +30,8 @@ PROVIDED={'SleepDelays':'the browser paces the frames','GrfsEmbedded':'the page 
 MANAGER=PLUGINS.parent/'tools/plugin-manager/crates' # The desktop plugin manager, whose list and words the dashboard uses.
 # Recommended here besides the manager's own list: they make the game faster in a browser as well.
 FASTER=('ActorInstances','FastItemTable','ResourceNameCache','UiDrawCache')
+# Also recommended here: the game has Korean window titles built in, which the page's players cannot be expected to read.
+READABLE=('TranslateText',)
 # Settings that only work with one value here. The page's own server picks the game server, and asks for the login one on 6900.
 FIXED={('ClientInfo','FixedServer'):'127.0.0.1:6900'}
 # The parts of the manager's window texts that the dashboard shows.
@@ -197,7 +199,7 @@ def recommend(plugins):
     for (name,key),value in (*first.items(),*FIXED.items()):
         if name in plugins: plugins[name]['manifest']['settings'][key]['default']=value
     for name,key in FIXED: plugins[name]['manifest']['settings'][key]['fixed']=True
-    return [*re.findall(r'"(\w+)"',names[1]),*FASTER]
+    return [*re.findall(r'"(\w+)"',names[1]),*FASTER,*READABLE]
 
 
 def read_texts(path):

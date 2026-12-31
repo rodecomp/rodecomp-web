@@ -16,7 +16,7 @@ EM_JS(int, layoutText, (const char* text,int length,int size,int bold,int italic
     }
     if (!dst) return 0;
     return !!value.draw({pixels:HEAPU8.subarray(dst,dst+width*height*4),width,height},
-                        {x,y,color:[color&255,(color>>8)&255,(color>>16)&255,255],hard:true});
+                        {x,y,color:[color&255,(color>>8)&255,(color>>16)&255,255],key:true});
 });
 }
 

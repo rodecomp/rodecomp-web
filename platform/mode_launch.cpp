@@ -21,6 +21,7 @@
 #include "Contents/Sound/SoundMgr.h"
 #include "Network/Connection/Connection.h"
 #include "Render/DeviceContext/DCSurface.h"
+#include "Render/DX7/RenderSystemDX7.h"
 #include "Render/Renderer.h"
 #include "Render/Textures/TextureCache.h"
 #include "Resource/Models/GrannyModelResource.h"
@@ -75,6 +76,10 @@ bool openWindow() {
     static char window;
     context=createClientContext();
     if (context<=0 || emscripten_webgl_make_context_current(context)!=EMSCRIPTEN_RESULT_SUCCESS) return false;
+    // The page chose the size, not the saved options. Some windows place themselves by these.
+    if (emscripten_webgl_get_drawing_buffer_size(context,&g_configuredScreenWidth,&g_configuredScreenHeight)!=EMSCRIPTEN_RESULT_SUCCESS) return false;
+    g_viewportWidth=g_configuredScreenWidth;
+    g_viewportHeight=g_configuredScreenHeight;
     hWnd=&window;
     return true;
 }

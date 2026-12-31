@@ -3,7 +3,7 @@ import {storageKey} from './window-settings.js';
 import {choose,progress,end,megabytes} from './landing.js';
 
 // The hidden field holds the keyboard focus, so input methods can compose text.
-const canvas=document.querySelector('canvas'), editor=document.querySelector('textarea'), status=document.querySelector('output');
+const canvas=document.querySelector('#game canvas'), editor=document.querySelector('textarea'), status=document.querySelector('output');
 const worker=new Worker(new URL('client.js',import.meta.url));
 const state=window.client={events:[],frames:0,files:0,fades:0,stats:[],measure:() => worker.postMessage({kind:'stats'}),phase:'boot',error:null};
 const landing=document.querySelector('#landing'), game=document.querySelector('#game');
@@ -143,9 +143,26 @@ const preview=document.body.dataset.preview ? await new Promise(resolve => {
 }) : null;
 document.body.classList.toggle('preview',!!preview);
 if (preview) { landing.hidden=true; game.hidden=false; [canvas.width,canvas.height]=preview.size; }
-const size={width:canvas.width,height:canvas.height};
-const offscreen=canvas.transferControlToOffscreen();
 const {folder=null,stream=false}=preview ?? (document.body.dataset.choose ? await choose(!!document.body.dataset.stream) : {});
+// The game fills the window it starts in, with one game pixel on one screen pixel: anything between blurs the
+// text. Very dense screens use a whole number of screen pixels. The game's windows need at least 1024x768.
+const dense=() => Math.max(1,Math.floor(devicePixelRatio));
+if (!preview) {
+    canvas.width=Math.max(1024,Math.floor(innerWidth*devicePixelRatio/dense()));
+    canvas.height=Math.max(768,Math.floor(innerHeight*devicePixelRatio/dense()));
+}
+const size={width:canvas.width,height:canvas.height};
+// The game keeps its size. When the window changes later, the whole picture is scaled into it.
+function fit() {
+    const exact=dense()/devicePixelRatio, room=Math.min(innerWidth/size.width,innerHeight/size.height);
+    const scale=room>=exact && room<exact*1.01 ? exact : room;
+    const place=(whole,part) => `${Math.round((whole-part*scale)/2*devicePixelRatio)/devicePixelRatio}px`;
+    canvas.style.width=`${size.width*scale}px`; canvas.style.height=`${size.height*scale}px`;
+    canvas.style.left=place(innerWidth,size.width); canvas.style.top=place(innerHeight,size.height);
+    canvas.style.imageRendering=Number.isInteger(scale*devicePixelRatio) ? 'pixelated' : 'auto';
+}
+if (!preview) { fit(); addEventListener('resize',fit); }
+const offscreen=canvas.transferControlToOffscreen();
 show('Starting the game…');
 worker.postMessage({kind:'start',canvas:offscreen,content:document.body.dataset.content,folder,stream,
     ports:JSON.parse(document.body.dataset.ports),

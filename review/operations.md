@@ -194,6 +194,13 @@ This replaces the scene described above. The previews now run the scene code of 
 - **Korean folder names:** a translation can store them as Windows reads their bytes, and such files were not found. `local/folder.js` and `local/content.py` now recognise them. This was seen as a black Cash Shop banner.
 - **Build time:** when only plugins, scenes or the page's own code change, `scripts/link_modes.py` skips the game code. Such a build took 3 minutes instead of about 11. Linking with `-O1` halves that step, but the client then crashed in every scene with a map, so it is not offered.
 
+## Window size, hidden tabs and text (2026-12-31)
+
+- **Size:** the game takes the size of the browser window when it starts, with one game pixel on one screen pixel, and at least 1024x768. A window resized later scales the picture. At 125% scaling, a 1536x816 page gave a 1920x1020 game in Chromium 153 and Firefox 155, and both entered the map.
+- **Hidden tabs:** browsers stop animation frames there, so the game sent nothing and rAthena closed the connection after its `stall_time` of 60 seconds. A timer now runs about four frames a second. The test held back the animation frames for 100 seconds in Firefox: without the timer the client was disconnected, with it the client stayed on the map. A real background tab and Chromium were not tried.
+- **Text:** edges are now smooth on filled backgrounds. On empty pixels of a window they stay hard, because the client makes every other pixel opaque.
+- **Korean titles:** `TranslateText` is now recommended here. It translates the few Korean words built into the game, not the pictures of the client folder, such as the age notice.
+
 ## Dashboard like the desktop manager (2026-12-30)
 
 The page now follows the window of `ro-plugins`, and its recommended plugins are on by default: 22 of the 95 linked ones. Of the manager's own 31, 18 are linked here and one, `SleepDelays`, is replaced by the browser's own pacing. Four more were added for speed. `AdaptiveCorpses`, `FastSoundUpdate` and `SimulationClock` were on before and are now off, as in the manager. `ClientInfo` always connects to the page's own server, so a `clientinfo.xml` in the player's folder does not choose the server.
