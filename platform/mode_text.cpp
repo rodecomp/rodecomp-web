@@ -2,10 +2,14 @@
 #include "Render/DeviceContext/DeviceContext.h"
 #include "Render/Textures/BitmapPixels.h"
 #include "Render/Text/TextContext.h"
+#include "text_style.h"
 #include <emscripten.h>
 #include <algorithm>
 #include <cmath>
+#include <map>
 #include <stdexcept>
+#include <string>
+#include <string_view>
 
 namespace {
 // The client's font families (FontCache.cpp) that are not Korean. GDI heights cover the whole line, so the letters
@@ -23,15 +27,11 @@ const Face& face(int family) {
     default: return korean;
     }
 }
-double letters(const Face& face,int height) {
-    if (!*face.name) return height;
-    return height>=8 && height<=32 ? face.letters[height-8] : std::max(1.,std::floor(height*face.ratio));
-}
 
 // Worker DC handles are borrowed BitmapPixels, never native GDI objects.
-EM_JS(int, layoutText, (const char* text,int length,double size,const char* face,int bold,int italic,unsigned page,
+EM_JS(int, layoutText, (const char* text,int length,double size,const char* face,int weight,int italic,unsigned page,
                          int x,int y,unsigned color,unsigned* dst,unsigned width,unsigned height,LONG* result), {
-    const value=Module['textRun'](HEAPU8.subarray(text,text+length),page,{size,face:UTF8ToString(face),bold:!!bold,italic:!!italic});
+    const value=Module['textRun'](HEAPU8.subarray(text,text+length),page,{size,face:UTF8ToString(face),weight,italic:!!italic});
     if (result) {
         HEAP32[result>>2]=Math.ceil(value.width);
         HEAP32[(result>>2)+1]=Math.ceil(value.height);
@@ -40,7 +40,30 @@ EM_JS(int, layoutText, (const char* text,int length,double size,const char* face
     return !!value.draw({pixels:HEAPU8.subarray(dst,dst+width*height*4),width,height},
                         {x,y,color:[color&255,(color>>8)&255,(color>>16)&255,255],key:true});
 });
+// How high the letters of any other font are for each pixel of its line.
+EM_JS(double, letterRatio, (const char* face), {
+    const run=Module['textRun'](new Uint8Array([84]),65001,{size:100,face:UTF8ToString(face),weight:400,italic:false});
+    return 100/(run.ascent+run.descent);
+});
+double letters(const TextStyle& style) {
+    const std::string_view name=style.face;
+    if (style.height<0) return -style.height;
+    const int height=std::max(1,style.height);
+    if (name.empty()) return height;
+    for (const Face* face:{&arial,&tahoma,&verdana})
+        if (name==face->name) return height>=8 && height<=32 ? face->letters[height-8] : std::max(1.,std::floor(height*face->ratio));
+    static std::map<std::string,double,std::less<>> ratios;
+    auto found=ratios.find(name);
+    if (found==ratios.end()) found=ratios.emplace(name,letterRatio(style.face)).first;
+    return std::max(1.,std::floor(height*found->second));
 }
+TextStyle styleOf(int family,int height,bool bold,bool italic,unsigned page) {
+    TextStyle style{face(family).name,height,bold ? 700 : 400,italic,page};
+    if (adjustTextStyle) adjustTextStyle(style);
+    return style;
+}
+}
+void (*adjustTextStyle)(TextStyle&)=nullptr;
 
 TextContext::TextContext(CDC& surface):m_dc(nullptr),m_background(0xffffff),m_surface(&surface),
     m_family(0),m_height(12),m_charset(949),m_color(0),m_opaque(false),m_bold(0),m_italic(0) {
@@ -56,8 +79,8 @@ void TextContext::SetBackgroundColor(COLORREF color) {m_background=color&0xfffff
 void TextContext::SetBackgroundMode(int mode) {m_opaque=mode==2;}
 void TextContext::Measure(const char* text,int bytes,SIZE* size) {
     if (!text || bytes<0 || !size) throw std::invalid_argument("Invalid text measurement");
-    const Face& font=face(m_family);
-    layoutText(text,bytes,letters(font,m_height),font.name,m_bold,m_italic,m_charset,0,0,0,nullptr,0,0,&size->cx);
+    const TextStyle style=styleOf(m_family,m_height,m_bold,m_italic,m_charset);
+    layoutText(text,bytes,letters(style),style.face,style.weight,style.italic,style.page,0,0,0,nullptr,0,0,&size->cx);
 }
 void TextContext::Draw(int x,int y,const char* text,int bytes) {
     if (!text || bytes<0) throw std::invalid_argument("Invalid text draw");
@@ -69,12 +92,12 @@ void TextContext::Draw(int x,int y,const char* text,int bytes) {
         RECT bounds{x,y,x+extent.cx,y+extent.cy};
         m_surface->Fill(&bounds,m_background);
     }
-    const Face& font=face(m_family);
-    if (layoutText(text,bytes,letters(font,m_height),font.name,m_bold,m_italic,m_charset,x,y,m_color,bitmap.pixels,bitmap.width,bitmap.height,nullptr)) bitmap.dirty=true;
+    const TextStyle style=styleOf(m_family,m_height,m_bold,m_italic,m_charset);
+    if (layoutText(text,bytes,letters(style),style.face,style.weight,style.italic,style.page,x,y,m_color,bitmap.pixels,bitmap.width,bitmap.height,nullptr)) bitmap.dirty=true;
 }
 
 extern "C" EMSCRIPTEN_KEEPALIVE int web_map_label(unsigned* pixels) {
     if (!pixels) return -1;
     std::memset(pixels,0,128*32*4);
-    return layoutText("Test map",8,16,"",0,0,65001,8,4,0xffffff,pixels,128,32,nullptr)?0:-1;
+    return layoutText("Test map",8,16,"",400,0,65001,8,4,0xffffff,pixels,128,32,nullptr)?0:-1;
 }

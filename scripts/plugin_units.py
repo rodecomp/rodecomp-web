@@ -254,7 +254,7 @@ def discover():
     for path in (*PLUGINS.glob('*/*/plugin.toml'),*WEB.glob('*/plugin.toml')):
         manifest=tomllib.loads(path.read_text(encoding='utf-8'))
         name,settings=manifest['name'],manifest.get('settings',{})
-        replaced=found.pop(name,None) if 'replaces' in manifest else None
+        replaced,own_settings=found.pop(name,None) if 'replaces' in manifest else None,'replaces' in manifest and 'settings' in manifest
         if name!=path.parent.name or name in found: raise ValueError(f'{path}: the name must be its folder and unique')
         if 'replaces' in manifest and (not replaced or replaced['manifest']['version']!=manifest['replaces']):
             raise ValueError(f'{path}: review the desktop plugin, which is not version {manifest["replaces"]}')
@@ -271,7 +271,7 @@ def discover():
         text='\n'.join(source.read_text(encoding='utf-8') for source in sources)
         resources={resource_id(item):script.parent/file for folder in folders for script in (ROOT/folder).glob('*.rc')
                    for item,file in re.findall(r'^(\w+) RCDATA "([^"]+)"',script.read_text(encoding='utf-8'),re.M)}
-        found[name]=dict(manifest=manifest,folders=folders,sources=[source.relative_to(ROOT).as_posix() for source in sources],
+        found[name]=dict(manifest=manifest,own_settings=own_settings,folders=folders,sources=[source.relative_to(ROOT).as_posix() for source in sources],
                          includes=[third_party(include) for include in vendor.get('includes',[]) if third_party(include)],
                          vendored=[third_party(source) for source in vendor.get('sources',[]) if third_party(source)],
                          defines=vendor.get('defines',[]),std=vendor.get('std','c++20'),
@@ -299,7 +299,8 @@ def discover():
 
 
 def recommend(plugins):
-    """The plugins the desktop manager turns on in a new game. Their first settings become the defaults here."""
+    """The plugins the desktop manager turns on in a new game. Their first settings become the defaults here, except
+    those of a plugin with settings written for this client."""
     text=(MANAGER/'ro-plugins-core/src/setup.rs').read_text(encoding='utf-8')
     names=re.search(r'ESSENTIAL: &\[&str\] = &\[(.*?)\];',text,re.S)
     values=re.search(r'RECOMMENDED_SETTINGS: [^=]+= &\[(.*?)\];',text,re.S)
@@ -307,7 +308,7 @@ def recommend(plugins):
     first={(name,key):json.loads(value) for name,key,value in re.findall(r'\("(\w+)", "(\w+)", RecommendedValue::\w+\((.+?)\)\)',values[1])}
     if len(first)!=values[1].count('RecommendedValue::'): raise ValueError('setup.rs: a recommended setting is written differently now')
     for (name,key),value in (*first.items(),*FIXED.items()):
-        if name in plugins: plugins[name]['manifest']['settings'][key]['default']=value
+        if name in plugins and not plugins[name]['own_settings']: plugins[name]['manifest']['settings'][key]['default']=value
     for name,key in FIXED: plugins[name]['manifest']['settings'][key]['fixed']=True
     for (name,key,choice),others in WITHOUT.items():
         settings=plugins[name]['manifest']['settings']

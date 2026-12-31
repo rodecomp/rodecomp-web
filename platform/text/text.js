@@ -3,8 +3,8 @@ let serial = 0;
 // The host supplies approved font bytes in priority order, never CSS or URLs. A run may name one of the
 // system's fonts to try before them. Its characters then each take a whole number of pixels, as in Windows.
 // Segoe UI is only on Windows. The ones after it look most like it elsewhere, and the host's fonts have the Korean.
-const system = new Map([...['Arial', 'Tahoma', 'Verdana'].map(name => [name, name + ',']),
-    ['Segoe UI', '"Segoe UI",Selawik,"Noto Sans","Open Sans","Helvetica Neue",']]);
+const similar = new Map([['Segoe UI', 'Selawik,"Noto Sans","Open Sans","Helvetica Neue",']]);
+const named = face => face && `"${face.replace(/[\x00-\x1f\x7f]/g, '').replace(/["\\]/g, '\\$&')}",${similar.get(face) ?? ''}`;
 // Browser shaping and platform sans-serif cover characters absent from the set.
 export async function createText(fonts) {
     if (!fonts.length) throw TypeError('Approved font required');
@@ -26,24 +26,24 @@ export async function createText(fonts) {
         return segmenters.get(key);
     }
 
-    function select(size, locale, bold, italic, face) {
+    function select(size, locale, weight, italic, face) {
         if (closed) throw Error('Text surface closed');
-        ctx.font = `${italic?'italic ':''}${bold?'bold ':''}${size}px ${system.get(face) ?? ''}${family}`;
+        ctx.font = `${italic?'italic ':''}${weight} ${size}px ${named(face)}${family}`;
         ctx.lang = locale;
         ctx.direction = 'ltr';
         ctx.textBaseline = 'alphabetic';
     }
 
     // Positions are logical pixels; indices are UTF-16 offsets in the original LTR string.
-    function layout(text, {size = 16, locale = 'en_US', maxWidth = Infinity, lineHeight, bold = false, italic = false, face = ''} = {}) {
+    function layout(text, {size = 16, locale = 'en_US', maxWidth = Infinity, lineHeight, weight = 400, italic = false, face = ''} = {}) {
         if (!(Number.isFinite(size) && size > 0 && maxWidth > 0)) throw RangeError('Invalid text bounds');
         locale = locale.replaceAll('_', '-');
-        select(size, locale, bold, italic, face);
+        select(size, locale, weight, italic, face);
         const sample = ctx.measureText('T');
         const ascent = sample.fontBoundingBoxAscent, descent = sample.fontBoundingBoxDescent;
         lineHeight ??= Math.ceil(ascent + descent);
         if (!(Number.isFinite(lineHeight) && lineHeight > 0)) throw RangeError('Invalid line height');
-        const whole = system.has(face);
+        const whole = face !== '';
         const characters = value => Array.from(segmenter(locale, 'grapheme').segment(value), part => part.segment);
         const measure = value => whole
             ? characters(value).reduce((sum, part) => sum + Math.round(ctx.measureText(part).width), 0) : ctx.measureText(value).width;
@@ -89,7 +89,7 @@ export async function createText(fonts) {
 
         function stops(line) {
             if (line.stops) return line.stops;
-            select(size, locale, bold, italic, face);
+            select(size, locale, weight, italic, face);
             const positions = [{index: line.start, x: 0}];
             for (const part of segmenter(locale, 'grapheme').segment(line.value)) {
                 const end = part.index + part.segment.length;
@@ -118,7 +118,7 @@ export async function createText(fonts) {
         function rasterize(x, y, scale, dw, dh) {
             if (canvas.width < dw) canvas.width = dw;
             if (canvas.height < dh) canvas.height = dh;
-            select(size, locale, bold, italic, face);
+            select(size, locale, weight, italic, face);
             ctx.resetTransform();
             ctx.clearRect(0, 0, dw, dh);
             ctx.setTransform(scale, 0, 0, scale, x, y);

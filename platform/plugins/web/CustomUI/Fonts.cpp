@@ -16,13 +16,13 @@
 
 // The whole pixels above and below the baseline.
 EM_JS(void,measureFace,(int size,const char* face,int bold,int italic,int* result),{
-    const run=Module['textRun'](new Uint8Array([84]),65001,{size,face:UTF8ToString(face),bold:!!bold,italic:!!italic});
+    const run=Module['textRun'](new Uint8Array([84]),65001,{size,face:UTF8ToString(face),weight:bold ? 700 : 400,italic:!!italic});
     HEAP32.set([Math.round(run.ascent),Math.round(run.descent)],result>>2);
 });
 // Draws one character. result: the advance, then the width, height, left and top of the box it covers, from the pen and up
 // from the baseline. Returns the box's coverage, one byte a pixel, which the caller frees, or null when it is empty.
 EM_JS(unsigned char*,drawCharacter,(const char* text,int length,int size,const char* face,int bold,int italic,int* result),{
-    const run=Module['textRun'](HEAPU8.subarray(text,text+length),65001,{size,face:UTF8ToString(face),bold:!!bold,italic:!!italic});
+    const run=Module['textRun'](HEAPU8.subarray(text,text+length),65001,{size,face:UTF8ToString(face),weight:bold ? 700 : 400,italic:!!italic});
     // The pen is one size from the edges, so accents and overhanging letters fit. Its baseline is a whole pixel.
     const edge=size*4, baseline=run.lines[0].baseline, line=size+Math.round(baseline), pixels=new Uint8Array(edge*edge*4);
     const box=run.draw({pixels,width:edge,height:edge},{x:size,y:line-baseline});

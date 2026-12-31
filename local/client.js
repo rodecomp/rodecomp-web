@@ -60,7 +60,8 @@ async function start({canvas,content,folder,stream:streamed,windowState,plugins,
         for (const [id,size] of JSON.parse(new TextDecoder().decode(bytes.subarray(4,at)))) files[id]=bytes.subarray(at,at+=size);
     }));
     const fonts=await createText([fetchSync('/font')]);
-    const decoders=new Map([[949,'euc-kr'],[129,'euc-kr'],[65001,'utf-8'],[1252,'windows-1252'],[0,'windows-1252']]
+    const decoders=new Map([[949,'euc-kr'],[129,'euc-kr'],[65001,'utf-8'],[0,'windows-1252'],[874,'windows-874'],[932,'shift_jis'],[936,'gbk'],[950,'big5'],
+        ...Array.from({length:9},(_,i) => [1250+i,`windows-${1250+i}`])]
         .map(([page,name]) => [page,new TextDecoder(name)]));
     // The client draws and measures the same few texts again on most frames.
     const runs=new Map();
@@ -85,7 +86,7 @@ async function start({canvas,content,folder,stream:streamed,windowState,plugins,
         textRun(bytes,page,style) {
             const decoder=decoders.get(page);
             if (!decoder) throw new Error(`Unsupported code page ${page}`);
-            const text=decoder.decode(bytes), key=`${style.size} ${style.face} ${style.bold} ${style.italic} ${text}`;
+            const text=decoder.decode(bytes), key=`${style.size} ${style.face} ${style.weight} ${style.italic} ${text}`;
             let run=runs.get(key);
             if (run) runs.delete(key);
             else {

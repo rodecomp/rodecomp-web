@@ -1,0 +1,128 @@
+name = "Fonts"
+# It draws with the page's text code instead of GDI. The settings are the desktop ones that can work here.
+replaces = "3.0.1"
+description = "Changes the font, size, weight and alphabet of the game's texts."
+
+[settings.FontName]
+type = "string"
+label = "Font face"
+description = "Face name every system font is created with, e.g. Arial. Empty keeps the game's face. Windows falls back to a compatible font when it lacks the charset."
+default = ""
+
+[settings.HeightMode]
+type = "enum"
+label = "Font height"
+values = ["Unchanged", "Character", "Cell", "Offset", "Limits"]
+default = "Unchanged"
+
+[settings.HeightMode.choices]
+Unchanged = { label = "As the game does", description = "Each font keeps the game's height." }
+Character = { label = "Same letter height", description = "Every font's letters are Height pixels tall." }
+Cell = { label = "Same line height", description = "Every font's line, accents included, is Height pixels tall." }
+Offset = { label = "Bigger or smaller", description = "Height offset is added to every font's height." }
+Limits = { label = "Within limits", description = "Line heights are kept between the minimum and maximum cell heights." }
+
+[settings.Height]
+type = "int"
+label = "Height"
+description = "Letter height or line height in pixels, as picked above."
+when = { HeightMode = ["Character", "Cell"] }
+default = 10
+min = 1
+max = 100
+
+[settings.HeightOffset]
+type = "int"
+label = "Height offset"
+description = "Added to every font height."
+when = { HeightMode = "Offset" }
+default = 0
+min = -128
+max = 127
+
+[settings.HeightMin]
+type = "int"
+label = "Minimum cell height"
+description = "The lowest line height, 0 for none."
+when = { HeightMode = "Limits" }
+default = 10
+min = 0
+max = 100
+
+[settings.HeightMax]
+type = "int"
+label = "Maximum cell height"
+description = "The highest line height, 0 for none."
+when = { HeightMode = "Limits" }
+default = 0
+min = 0
+max = 100
+
+[settings.WeightMode]
+type = "enum"
+label = "Font weight"
+values = ["Unchanged", "All", "Offset", "Separate"]
+default = "Unchanged"
+
+[settings.WeightMode.choices]
+Unchanged = { label = "As the game does", description = "Each font keeps the game's weight." }
+All = { label = "One weight for all", description = "Every font gets Weight below." }
+Offset = { label = "Bolder or thinner", description = "Weight offset is added to every font's weight." }
+Separate = { label = "Bold fonts only", description = "Bold fonts get Bold font weight; the others keep the game's." }
+
+[settings.Weight]
+type = "int"
+label = "Weight"
+description = "100 thin, 400 normal, 700 bold, 900 heavy."
+when = { WeightMode = "All" }
+default = 400
+min = 0
+max = 1000
+
+[settings.WeightOffset]
+type = "int"
+label = "Weight offset"
+description = "Added to every font weight (kept within 0 to 1000)."
+when = { WeightMode = "Offset" }
+default = 0
+min = -1000
+max = 1000
+
+[settings.BoldWeight]
+type = "int"
+label = "Bold font weight"
+description = "The weight of bold fonts."
+when = { WeightMode = "Separate" }
+default = 700
+min = 550
+max = 900
+
+[settings.Charset]
+type = "enum"
+label = "System font charset"
+description = "The character set of the game's interface fonts, for the letters of your language."
+values = ["Unchanged", "ANSI", "BALTIC", "CHINESEBIG5", "EASTEUROPE", "GB2312", "GREEK", "HANGUL", "RUSSIAN", "SHIFTJIS", "TURKISH", "VIETNAMESE", "ARABIC", "HEBREW", "THAI"]
+default = "Unchanged"
+
+[settings.Charset.choices]
+Unchanged = { label = "As the game does" }
+ANSI = { label = "Western" }
+BALTIC = { label = "Baltic" }
+CHINESEBIG5 = { label = "Chinese Traditional" }
+EASTEUROPE = { label = "Central European" }
+GB2312 = { label = "Chinese Simplified" }
+GREEK = { label = "Greek" }
+HANGUL = { label = "Korean" }
+RUSSIAN = { label = "Cyrillic" }
+SHIFTJIS = { label = "Japanese" }
+TURKISH = { label = "Turkish" }
+VIETNAMESE = { label = "Vietnamese" }
+ARABIC = { label = "Arabic" }
+HEBREW = { label = "Hebrew" }
+THAI = { label = "Thai" }
+
+[settings.Italic]
+type = "bool"
+label = "Italic text"
+description = "Draws all text with the italic version of the font."
+default = false
