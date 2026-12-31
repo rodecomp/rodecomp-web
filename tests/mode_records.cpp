@@ -4,6 +4,7 @@
 #include <cstdio>
 #include <sys/stat.h>
 #include <unistd.h>
+UINT g_textCodePage=949;
 int main() {
     ReplayFileList list;
     assert(list.Refresh() && list.files.empty());

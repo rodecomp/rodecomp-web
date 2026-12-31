@@ -116,8 +116,7 @@ function commit(text) {
     if (!text) return;
     // Windows announces input method text with this key, which activates the chat field.
     input({kind:'key',key:229,scan:0,down:1,repeat:0,alt:0});
-    // The client's Korean code page has no accented Latin letters; Windows sends the plain ones.
-    input({kind:'text',text:text.normalize('NFD').replace(/[\u0300-\u036f]/g,'').normalize('NFC')});
+    input({kind:'text',text});
 }
 editor.addEventListener('compositionend',event => commit(event.data));
 editor.addEventListener('input',event => { if (!event.isComposing) commit(editor.value); });

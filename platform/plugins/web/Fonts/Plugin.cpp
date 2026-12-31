@@ -1,7 +1,7 @@
 // The desktop plugin of this name changes the fonts Windows creates for the game. Here the page draws the text, and
 // platform/mode_text.cpp asks for the style of each one. Charset picks the code page the text is read in, as there.
-// Not here: the text language, codepage and custom font settings. This client only runs with the Korean language, and
-// it has no .eot fonts.
+// Not here: the text language, codepage and custom font settings. The service type decides the first two, and this
+// client has no .eot fonts.
 #include "RoPlugin.h"
 #include "text_style.h"
 #include "../../System/PreviewScene/ProviderApi.h"

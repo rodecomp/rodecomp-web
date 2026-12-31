@@ -9,7 +9,6 @@
 #include "UI/Window/UIEnums.h"
 #include "UI/Window/UIWindowMgr.h"
 #include "UI/Window/WindowId.h"
-#include "path_encoding.h"
 #include <emscripten.h>
 
 // Advances a volume fade that the desktop runs on its own thread.
@@ -44,11 +43,12 @@ extern "C" EMSCRIPTEN_KEEPALIVE int web_key(unsigned key,unsigned scan,int down,
 
 // Committed UTF-8 text becomes one native character message per code-page character.
 extern "C" EMSCRIPTEN_KEEPALIVE int web_text(const char* text) {
-    const auto encoded=platform::utf8_to_cp949(text);
+    const unsigned page=g_serverLanguage ? g_serverLanguage->codePage : g_textCodePage;
+    const auto encoded=web::encodeText(page,text);
     if (!encoded || encoded->size()>capacity-count) return -1;
     for (size_t i=0;i<encoded->size();++i) {
         WPARAM value=static_cast<unsigned char>((*encoded)[i]);
-        if (value>=0x81 && i+1<encoded->size()) value|=static_cast<WPARAM>(static_cast<unsigned char>((*encoded)[++i]))<<8;
+        if (web::leadByte(page,static_cast<unsigned char>(value)) && i+1<encoded->size()) value|=static_cast<WPARAM>(static_cast<unsigned char>((*encoded)[++i]))<<8;
         post({WM_CHAR,value,1});
     }
     return 0;

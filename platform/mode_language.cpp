@@ -1,5 +1,9 @@
 #include "mode_edit.h"
+#include "mode_charset.h"
 #include "Client/Input/InputCharset.h"
+#include "Client/Input/LanguageTC.h"
+#include "Render/Text/TextContext.h"
+#include "Utility/Text/LanguageCharset.h"
 #include "Network/TextEncoding.h"
 #include "Utility/Text/TextTokens.h"
 #include "Contents/Configuration/ServiceConfiguration.h"
@@ -18,8 +22,15 @@
 EM_JS(void,cancelEditorComposition,(),{ Module['cancelEditorComposition'](); });
 #include "UI/Window/WindowId.h"
 #include "UI/Macro/UIMacroDetectorWnd.h"
-#include "path_encoding.h"
+#include <array>
 #include <memory>
+
+constexpr int VK_OEM_1=0xba, VK_OEM_MINUS=0xbd, VK_OEM_2=0xbf;
+unsigned InlineCharset(const char* marker);
+// The browser's language as Windows numbers it, for those with a folder of their own in the client. Otherwise English.
+EM_JS(unsigned,GetUserDefaultLangID,(),{
+    return ({it:16,pt:22,tr:31,de:7})[(navigator.language ?? "").slice(0,2).toLowerCase()] ?? 9;
+});
 
 EM_ASYNC_JS(int,copySelectionText,(const char* text),{
     return await Module['clipboard'](false,UTF8ToString(text)) ? 1 : 0;
@@ -38,13 +49,7 @@ static bool copySelection(CLanguage& input) {
     input.SelectionRange(begin,end);
     if (begin<0 || end<=begin || static_cast<size_t>(end)>input.text.size() || end-begin>16384) return false;
     if (input.password) return copySelectionText(std::string(end-begin,'*').c_str());
-    const auto selected=std::string_view(input.text).substr(begin,end-begin);
-    if (input.codePage==949) {
-        auto value=platform::cp949_to_utf8(selected);
-        return value && copySelectionText(value->c_str());
-    }
-    if (input.codePage!=65001 && !std::all_of(selected.begin(),selected.end(),[](unsigned char c){return c<128;})) return false;
-    return platform::utf8_to_utf16(selected) && copySelectionText(std::string(selected).c_str());
+    return copySelectionText(ToUtf8(input.text.substr(begin,end-begin),input.codePage).c_str());
 }
 void CLanguage::CopySelection() { copySelection(*this); }
 void CLanguage::Paste() {
@@ -53,12 +58,7 @@ void CLanguage::Paste() {
         g_windowMgr.LookupWindow(WID_CHANGENAMEWND)) return;
     std::unique_ptr<char,decltype(&std::free)> data(readSelectionText(),std::free);
     if (!data || focus!=g_windowMgr.GetFocusWindow()) return;
-    if (codePage==949) {
-        auto value=platform::utf8_to_cp949(data.get());
-        if (value) Insert(value->c_str());
-    } else if (codePage==65001 || std::all_of(data.get(),data.get()+std::strlen(data.get()),[](unsigned char c){return c<128;})) {
-        Insert(data.get());
-    }
+    if (const auto value=web::encodeText(codePage,data.get())) Insert(value->c_str());
 }
 // The browser owns the candidate list. Only native composition boundaries
 // are consumed here; committed text arrives separately from the DOM editor.

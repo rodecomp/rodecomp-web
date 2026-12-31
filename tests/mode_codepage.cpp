@@ -1,6 +1,7 @@
 #undef NDEBUG
 #include <atlconv.h>
 #include <shlwapi.h>
+#include "../platform/mode_multibyte.h"
 #include <cassert>
 #include <cstdio>
 
@@ -31,7 +32,17 @@ int main() {
     assert(StrStrIW(label,L"TERA")==label+4 && StrStrIW(label,L"\uac00")==label+9);
     assert(!StrStrIW(label,L"Geffen") && !StrStrIW(label,L""));
     bool rejected=false;
-    try { wide("a",932); } catch (const std::invalid_argument&) { rejected=true; }
+    try { wide("a",437); } catch (const std::invalid_argument&) { rejected=true; }
     assert(rejected);
+    // The pages of the other services, there and back.
+    const struct { UINT page; const char* bytes; const wchar_t* text; } services[]={
+        {932,"\x83\x89" "a\xb1",L"\u30e9a\uff71"},{936,"\xc4\xe3" "a",L"\u4f60a"},{950,"\xa7\x41" "a",L"\u4f60a"},{874,"\xa1",L"\u0e01"},
+        {1250,"\xb3",L"\u0142"},{1251,"\xcf",L"\u041f"},{1254,"\xfe",L"\u015f"},{1256,"\xc7",L"\u0627"},{1258,"\xf5",L"\u01a1"}};
+    for (const auto& [page,bytes,text]:services) assert(wide(bytes,page)==text && narrow(text,page)==bytes);
+    assert(wide("\x81",932)==L"\ufffd" && narrow(L"a\uac00",1251)=="a?");
+    assert(web::encodeText(1252,"caf\xc3\xa9")=="caf\xe9" && !web::encodeText(1252,"\xea\xb0\x80") && web::encodeText(949,"\xea\xb0\x80")=="\xb0\xa1");
+    // Western services leave the page to the system.
+    g_textCodePage=0;
+    assert(wide("\xe9",CP_ACP)==L"\u00e9" && !web::leadByte(g_textCodePage,0xb0));
     std::puts("codepage PASS");
 }

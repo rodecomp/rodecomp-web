@@ -72,7 +72,7 @@ The owner's rAthena containers, which the owner approved for the local test clie
 | Client date | The map server reports packet version 20260219 at startup. Packet obfuscation is enabled with all three keys zero. |
 | Endpoints | Login 6900, character 6121, map 5121. The character and map servers advertise 127.0.0.1. |
 | Login options | `client_hash_check: off`, `use_MD5_passwords: no`, `use_web_auth_token: yes`, PIN code disabled, `new_account: yes` |
-| Text | Code page 949. Korean chat is sent and shown correctly; accented Latin letters are sent without their accents. |
+| Text | The code page of the service type, 949 for Korea. Letters it lacks are sent without their accents. |
 | Content | The owner's KRo client folder, read in place. It is the main content folder; results before 2026-12-29 used an older client folder. No revision identifier is recorded. |
 | Source address | The gateway connects from this machine. The servers see one container network address for every client, so address rules cannot tell players apart. |
 | Reconnect | No session resumes. After a lost connection the client returns to login, and the player logs in again. |

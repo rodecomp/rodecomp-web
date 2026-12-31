@@ -49,8 +49,7 @@ template<class... Args> int _snwprintf_s(wchar_t* out,size_t capacity,size_t,con
 // Windows calls that only plugins make.
 constexpr DWORD STILL_ACTIVE=259;
 constexpr UINT WM_KEYUP=0x101;
-// Only for the client's Korean text, whose characters have up to two bytes.
-inline BOOL IsDBCSLeadByteEx(UINT page,BYTE value) { return page==949 && value>=0x81 && value<=0xfe; }
+inline BOOL IsDBCSLeadByteEx(UINT page,BYTE value) { return web::leadByte(page,value); }
 constexpr int HANGUL_CHARSET=129;
 using ULONGLONG=std::uint64_t;
 inline ULONGLONG GetTickCount64() { return static_cast<ULONGLONG>(emscripten_get_now()); }
@@ -132,7 +131,7 @@ HANDLE GetClipboardData(UINT format);
 inline char32_t webCharacter(WPARAM value) {
     const char bytes[]{static_cast<char>(value),static_cast<char>(value>>8)};
     wchar_t character=0;
-    MultiByteToWideChar(949,0,bytes,bytes[1] ? 2 : 1,&character,1);
+    MultiByteToWideChar(CP_ACP,0,bytes,bytes[1] ? 2 : 1,&character,1);
     return character;
 }
 #ifndef _countof
@@ -174,11 +173,11 @@ template<class... Args> int sscanf_s(const char* text,const char* format,Args...
     };
     return std::apply([&](auto... kept) { return std::sscanf(text,format,kept...); },std::tuple_cat(pointer(args)...));
 }
-// The client's text is CP949, where the second byte of a character can look like a letter.
+// In some alphabets the second byte of a character can look like a letter.
 inline const char* StrStrIA(const char* text,const char* pattern) {
     if (!text || !pattern || !*pattern) return nullptr;
     const size_t count=std::strlen(pattern);
-    for (;*text;text+=static_cast<unsigned char>(*text)>0x80 && text[1] ? 2 : 1)
+    for (;*text;text+=web::leadByte(g_textCodePage,static_cast<unsigned char>(*text)) && text[1] ? 2 : 1)
         if (!strncasecmp(text,pattern,count)) return text;
     return nullptr;
 }

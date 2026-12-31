@@ -276,7 +276,7 @@ With game `d18968b6` and plugins `54828b44`, 133 plugins are linked, with 848 ho
 - **Already there, but linked only now:** ParticleRenderer and WeatherEffects.
 - **Gone:** SmoothMapAnimations, which the desktop version no longer has.
 - **In game:** 21 plugins at once at Izlude, in both browsers. All loaded without page errors, at 164 frames per second in Chromium and 140 in Firefox. The separate effects of InterfaceFixes, ParticleRenderer, SmartEffects, CombatImpact, WeaponTrails and DynamicLights were not checked in the game.
-- **Found, not fixed:** the client starts only with the Korean service type. With `langtype` 1 or 12 in `clientinfo.xml` it stops with "Startup step -11 failed".
+- **Service types:** this version started only with the Korean one. See "Service types" below.
 
 Window text now takes its letter sizes from a table measured with Windows' own text drawing. In Chromium and Firefox the weight and zeny line of the basic information window fits with `1678 / 32400` and `1,587,901,269`.
 
@@ -287,7 +287,33 @@ The web client now compiles the shared files of RendererCore 5.0.0 unchanged. Be
 - **Picture on Windows:** the same before and after the change with DirectX 12, OpenGL and Vulkan at `prontera`. Only the cursor and moving pixels differed, 0.03 % of the picture or less.
 - **Speed on Windows:** the PC was busy, and frame rates varied too much between runs of the same build to show a difference.
 - **In the browser:** in Chromium at `izlude 135 100` with 17 plugins on, the new build ran at 159 to 169 frames per second and the one before at 167 to 169, two runs each in turns. The tests of the renderer and of the WebGL driver pass.
-- **ThirdPerson is slow with effects:** with it on, the same place runs at 36 to 46 frames per second. It shows the map to the horizon, so far more is drawn. It was not measured before the change.
+- **ThirdPerson is slow with effects:** with it on, the same place ran at 36 to 46 frames per second. It shows the map to the horizon, so far more is drawn. The next section has what was done about it.
+
+## Speed of ThirdPerson (2026-12-31)
+
+Measured once each in Chromium without its frame limit, at `izlude 135 100`, 1280x800, on the owner's PC:
+
+| Plugins on | Before | After | Game work per frame before | After |
+|---|---:|---:|---:|---:|
+| ThirdPerson | 98 | 113 | 10.1 ms | 8.7 ms |
+| ThirdPerson and 15 graphics plugins | 34 | 55 | 29.2 ms | 18.1 ms |
+
+Without ThirdPerson, the same 15 plugins ran at 200 frames per second before the change, and no plugins at 610.
+
+- **Water:** EnhancedWater draws each cell of the water by itself. RenderLayer now collects quads with the same state and sends them as one draw.
+- **Renderer:** it sends its constants and its vertex layout again only when they change.
+- **Drawing loops:** the functions in `scripts/never_suspend.txt` have no code for pausing the game, which Asyncify otherwise adds. A function that can reach a fade, `Sleep`, the clipboard or the decoding of a JPEG must never be in that list.
+- **Picture:** the place looks the same before and after, and so does the water preview in Chromium and Firefox.
+- **Not measured:** the frame rate in Firefox and on a slower computer.
+
+## Service types (2026-12-31)
+
+The client now starts with every service type. Each has its own alphabet and font, from the game's own tables, for drawing, typing, copying and pasting.
+
+- **In game:** in Chromium `langtype` 1, 2, 5, 12, 14 and 15, in Firefox 0, 1 and 12. All logged in and entered the map. Chat showed Portuguese, Vietnamese, Thai, Russian, Japanese and Korean text. The other types were not tried in the game.
+- **The game's own rule:** with `langtype` 1 it refuses chat with letters outside plain English.
+- **Accents:** a letter the alphabet lacks is typed without its accent, so `café` becomes `cafe` in the Korean service.
+- **Different from Windows:** Thai lines can break inside a word, because the game's Thai dictionary is not used. Chile uses code page 1252, because browsers do not have the 1145 that the game names.
 
 ## Keyboard layouts (2026-12-31)
 

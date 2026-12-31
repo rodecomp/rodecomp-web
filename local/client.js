@@ -152,7 +152,7 @@ function deliver(m) {
         if (scene && client._web_preview_key(m.key,m.down)) return;
         client._web_key(m.key,m.scan,m.down,m.repeat,m.alt);
     }
-    else if (m.kind==='text') client.ccall('web_text','number',['string'],[m.text]);
+    else if (m.kind==='text') type(m.text);
     else if (m.kind==='cancel') { if (scene) client._web_preview_leave(1); client._web_input_cancel(); client._web_mouse_cancel(); }
     else if (m.kind==='leave') client._web_preview_leave(0);
     // Both sides of a comparison play from the same moment, and look the same way.
@@ -162,6 +162,16 @@ function deliver(m) {
     else if (m.kind==='picture') wanted=true;
     else if (m.kind==='view') view(m.values);
     else if (m.kind==='resetView') client._web_preview_reset_view();
+}
+
+// Each character goes in as the service's alphabet has it: whole, with its Vietnamese tone apart, or without its
+// accents, which is what Windows sends when the alphabet lacks them.
+function type(text) {
+    for (const character of text.normalize('NFC')) {
+        const parts=character.normalize('NFD'), tone=/[\u0300\u0301\u0303\u0309\u0323]/;
+        const forms=[character,parts.replace(tone,'').normalize('NFC')+(parts.match(tone)?.[0] ?? ''),parts.replace(/[\u0300-\u036f]/g,'').normalize('NFC')];
+        forms.some(form => form && client.ccall('web_text','number',['string'],[form])===0);
+    }
 }
 
 // The camera of a scene as five numbers, or null when it has none. With values: look that way.

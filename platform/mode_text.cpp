@@ -3,6 +3,7 @@
 #include "Render/Textures/BitmapPixels.h"
 #include "Render/Text/TextContext.h"
 #include "text_style.h"
+#include "mode_charset.h"
 #include <emscripten.h>
 #include <algorithm>
 #include <cmath>
@@ -58,6 +59,8 @@ double letters(const TextStyle& style) {
     return std::max(1.,std::floor(height*found->second));
 }
 TextStyle styleOf(int family,int height,bool bold,bool italic,unsigned page) {
+    if (height < -512 || height>512) throw std::invalid_argument("Invalid font size");
+    height=height ? std::abs(height) : 12;
     TextStyle style{face(family).name,height,bold ? 700 : 400,italic,page};
     if (adjustTextStyle) adjustTextStyle(style);
     return style;
@@ -66,33 +69,31 @@ TextStyle styleOf(int family,int height,bool bold,bool italic,unsigned page) {
 void (*adjustTextStyle)(TextStyle&)=nullptr;
 
 TextContext::TextContext(CDC& surface):m_dc(nullptr),m_background(0xffffff),m_surface(&surface),
-    m_family(0),m_height(12),m_charset(949),m_color(0),m_opaque(false),m_bold(0),m_italic(0) {
+    m_family(0),m_height(12),m_charset(HANGUL_CHARSET),m_color(0),m_opaque(false),m_bold(0),m_italic(0) {
     if (!surface.GetDC(&m_dc) || !m_dc) throw std::runtime_error("Text surface unavailable");
 }
 TextContext::~TextContext() {m_surface->ReleaseDC(m_dc);}
-void TextContext::SetFont(int family,int height,unsigned char bold,unsigned char italic) {
-    if (height < -512 || height>512) throw std::invalid_argument("Invalid font size");
-    m_family=family; m_height=height?std::abs(height):12; m_bold=bold; m_italic=italic;
-}
 void TextContext::SetColor(COLORREF color) {m_color=static_cast<int>(color&0xffffff);}
 void TextContext::SetBackgroundColor(COLORREF color) {m_background=color&0xffffff;}
 void TextContext::SetBackgroundMode(int mode) {m_opaque=mode==2;}
-void TextContext::Measure(const char* text,int bytes,SIZE* size) {
-    if (!text || bytes<0 || !size) throw std::invalid_argument("Invalid text measurement");
-    const TextStyle style=styleOf(m_family,m_height,m_bold,m_italic,m_charset);
-    layoutText(text,bytes,letters(style),style.face,style.weight,style.italic,style.page,0,0,0,nullptr,0,0,&size->cx);
+// Measure and Draw are the game's own (mode_language.py). They hand over texts in one alphabet each.
+SIZE TextContext::MeasurePart(const char* text,int bytes,unsigned charset) {
+    if (!text || bytes<0) throw std::invalid_argument("Invalid text measurement");
+    const TextStyle style=styleOf(m_family,m_height,m_bold,m_italic,CodePage(charset));
+    SIZE size{};
+    layoutText(text,bytes,letters(style),style.face,style.weight,style.italic,style.page,0,0,0,nullptr,0,0,&size.cx);
+    return size;
 }
-void TextContext::Draw(int x,int y,const char* text,int bytes) {
+void TextContext::DrawPart(int x,int y,const char* text,int bytes,unsigned) {
     if (!text || bytes<0) throw std::invalid_argument("Invalid text draw");
     auto& bitmap=*static_cast<BitmapPixels*>(m_dc);
     if (!bitmap.pixels || uint64_t(bitmap.width)*bitmap.height>16777216) throw std::invalid_argument("Invalid text bitmap");
     if (m_opaque && bytes) {
-        SIZE extent{};
-        Measure(text,bytes,&extent);
+        const SIZE extent=MeasurePart(text,bytes,m_charset);
         RECT bounds{x,y,x+extent.cx,y+extent.cy};
         m_surface->Fill(&bounds,m_background);
     }
-    const TextStyle style=styleOf(m_family,m_height,m_bold,m_italic,m_charset);
+    const TextStyle style=styleOf(m_family,m_height,m_bold,m_italic,CodePage(m_charset));
     if (layoutText(text,bytes,letters(style),style.face,style.weight,style.italic,style.page,x,y,m_color,bitmap.pixels,bitmap.width,bitmap.height,nullptr)) bitmap.dirty=true;
 }
 
