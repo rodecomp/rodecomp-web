@@ -4,11 +4,14 @@
 #include <emscripten/html5_webgl.h>
 #include <algorithm>
 #include <climits>
+#include <cstring>
 #include <unordered_map>
 
 // Pictures handed to the browser in the last second, or -1 before the first is over.
 static int presentedFps = -1;
 extern "C" int RendererCore_GpuFps() { return presentedFps; }
+// Effect plugins may hold back draws while their state is bound. This sends them.
+void (*webFinishEffects)() = nullptr;
 
 namespace {
 using Pixels = std::vector<DWORD>;
@@ -93,6 +96,10 @@ struct Device final : NativeDevice, NativeWorldDevice {
     GLint limit = 0;
     GLuint program = 0, vao = 0, buffers[3]{}, samplers[8]{};
     UINT lastKey = ~0u;
+    // What the uniform buffer holds, and the vertex layout in the vertex array.
+    DrawConstants lastConstants{};
+    bool constantsKnown = false;
+    UINT lastLayout = 0;
     bool initialized = false;
     // An effect plugin's state is bound. Kept until this renderer draws again, so that a run of effect draws
     // binds its state once. NativeWorldContext::queue changes whenever it was replaced.
@@ -147,7 +154,11 @@ struct Device final : NativeDevice, NativeWorldDevice {
     }
     ~Device() override { shutdown(); }
 
+    void finishEffects() {
+        if (foreign && webFinishEffects) webFinishEffects();
+    }
     void baseline() {
+        finishEffects();
         glDisable(GL_DITHER);
         glDisable(GL_SCISSOR_TEST);
         glDisable(GL_STENCIL_TEST);
@@ -222,6 +233,8 @@ struct Device final : NativeDevice, NativeWorldDevice {
         if (!fits(w,h) || !precision) return E_FAIL;
         program = makeProgram();
         if (!program) return E_FAIL;
+        constantsKnown = false;
+        lastLayout = 0;
         glGenVertexArrays(1, &vao);
         glBindVertexArray(vao);
         for (int i=0; i<5; ++i) glEnableVertexAttribArray(i);
@@ -266,6 +279,7 @@ struct Device final : NativeDevice, NativeWorldDevice {
     }
     bool Flush() override {
         if (!active()) return false;
+        finishEffects();
         glFlush();
         return glGetError() == GL_NO_ERROR;
     }
@@ -303,6 +317,7 @@ struct Device final : NativeDevice, NativeWorldDevice {
     }
     void ReleaseTexture(GpuResource& resource) override {
         if (auto* t = lookup(resource)) {
+            finishEffects();
             t->image.destroy();
             textures.erase(resource.native);
         }
@@ -433,13 +448,20 @@ struct Device final : NativeDevice, NativeWorldDevice {
         }
         im->bind();
         pipeline(key,target != nullptr);
-        glBufferData(GL_UNIFORM_BUFFER,sizeof(c),&c,GL_STREAM_DRAW);
+        if (!constantsKnown || std::memcmp(&c,&lastConstants,sizeof(c))) {
+            glBufferData(GL_UNIFORM_BUFFER,sizeof(c),&c,GL_STREAM_DRAW);
+            std::memcpy(&lastConstants,&c,sizeof(c));
+            constantsKnown = true;
+        }
         glBufferData(GL_ARRAY_BUFFER,vertexCount*stride,vertices,GL_STREAM_DRAW);
-        glVertexAttribPointer(0,4,GL_FLOAT,false,stride,nullptr);
-        glVertexAttribPointer(1,4,GL_UNSIGNED_BYTE,true,stride,reinterpret_cast<void*>(16));
-        glVertexAttribPointer(2,4,GL_UNSIGNED_BYTE,true,stride,reinterpret_cast<void*>(20));
-        glVertexAttribPointer(3,2,GL_FLOAT,false,stride,reinterpret_cast<void*>(24));
-        glVertexAttribPointer(4,2,GL_FLOAT,false,stride,reinterpret_cast<void*>(uv1));
+        if (const UINT layout = stride<<8 | uv1; layout != lastLayout) {
+            lastLayout = layout;
+            glVertexAttribPointer(0,4,GL_FLOAT,false,stride,nullptr);
+            glVertexAttribPointer(1,4,GL_UNSIGNED_BYTE,true,stride,reinterpret_cast<void*>(16));
+            glVertexAttribPointer(2,4,GL_UNSIGNED_BYTE,true,stride,reinterpret_cast<void*>(20));
+            glVertexAttribPointer(3,2,GL_FLOAT,false,stride,reinterpret_cast<void*>(24));
+            glVertexAttribPointer(4,2,GL_FLOAT,false,stride,reinterpret_cast<void*>(uv1));
+        }
         if (indices) {
             if (expand) wide.assign(indices,indices+count);
             const void* data = expand ? static_cast<const void*>(wide.data()) : indices;

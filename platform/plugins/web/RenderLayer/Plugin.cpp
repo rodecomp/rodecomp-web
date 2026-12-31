@@ -18,6 +18,7 @@
 
 extern "C" bool RendererCore_SetNativeWorld(const NativeWorldLayer*);
 extern "C" unsigned RendererCore_NativeApi();
+extern void (*webFinishEffects)(); // The renderer calls it before it replaces an effect's state.
 extern "C" unsigned RendererCore_DrawingSequence();
 extern "C" bool RendererCore_NativeTexture(const void*,std::uint64_t*,std::uint64_t*,unsigned*,unsigned*);
 
@@ -162,7 +163,8 @@ bool wanted(const void* command,void*) {
     return HasDrawCallbacks() && WantsDraw(command);
 }
 bool onDraw(const NativeWorldContext& context,const NativeWorldDraw& draw,void*) {
-    if (!HasDrawCallbacks() || !WantsDraw(draw.command) || !attach(context)) return false;
+    // The renderer has just asked wanted() about this command.
+    if (!attach(context)) return false;
     const auto frame=frameOf(context);
     RenderLayerDraw args{&frame,draw.command,webgl::gameView(draw.textureView),draw.continued,draw.continued && boundIn==context.queue,0,255};
     AlphaRange(draw.alphaTest,draw.alphaFunction,draw.alphaReference,args.alphaMin,args.alphaMax);
@@ -200,6 +202,7 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* api) {
     using namespace renderlayer;
     host=api;
     webgl::setLog(api->Log);
+    webFinishEffects=[] { if (current) webgl::flush(current); };
     static constexpr NativeWorldLayer layer{onWorld,onStage,onDraw,wanted,onPublish,demand,nullptr,nullptr,release};
     return RendererCore_SetNativeWorld(&layer);
 }

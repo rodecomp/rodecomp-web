@@ -105,7 +105,7 @@ GLenum topology(primitive_topology value) {
     return index<std::size(names) ? names[index] : GL_TRIANGLES;
 }
 
-struct Program { GLuint name=0; bool linked=false; GLint blockSize=0, swapped=-1; };
+struct Program { GLuint name=0; bool linked=false, numbered=false; GLint blockSize=0, swapped=-1; }; // numbered: reads gl_VertexID
 struct Pipeline {
     const Program* program;
     std::vector<Attribute> attributes;
@@ -135,16 +135,21 @@ struct Commands final : command_list {
     void bind_pipeline(pipeline_stage,reshade::api::pipeline) override;
     void bind_pipeline_states(std::uint32_t,const dynamic_state*,const std::uint32_t*) override {} // bind_pipeline sets the stencil reference.
     void bind_viewports(std::uint32_t,std::uint32_t,const viewport* view) override {
+        flush();
         glViewport(static_cast<GLint>(view->x),static_cast<GLint>(view->y),static_cast<GLsizei>(view->width),static_cast<GLsizei>(view->height));
         glDepthRangef(view->min_depth,view->max_depth);
     }
     void bind_scissor_rects(std::uint32_t,std::uint32_t,const rect* area) override {
+        flush();
         glEnable(GL_SCISSOR_TEST);
         glScissor(area->left,area->top,area->right-area->left,area->bottom-area->top);
     }
     void push_constants(shader_stage,pipeline_layout,std::uint32_t,std::uint32_t,std::uint32_t count,const void* values) override;
     void push_descriptors(shader_stage,pipeline_layout,std::uint32_t,const descriptor_table_update& update) override;
+    void flush();
+    void submit(GLenum shape,std::uint32_t count,std::uint32_t instances,std::uint32_t first);
     void bind_vertex_buffers(std::uint32_t,std::uint32_t,const resource* buffers,const std::uint64_t* offsets,const std::uint32_t* strides) override {
+        flush();
         vertices=item(buffers->handle)->name;
         start=*offsets;
         stride=*strides;
@@ -196,6 +201,10 @@ struct Device final : device {
     std::map<Attachments,GLuint> framebuffers;
     std::map<std::string,Program> programs;
     std::vector<unsigned char> constants;
+    // Quads drawn one after the other with the same state, such as the cells of a lake, wait here as triangles and
+    // go out as one draw. Everything that changes the state sends them first.
+    std::vector<unsigned char> quads;
+    unsigned quadStride=0;
 
     Device() {
         const auto context=emscripten_webgl_get_current_context();
@@ -236,6 +245,7 @@ struct Device final : device {
         return found->second;
     }
     void drop(GLuint texture) {
+        list.flush();
         std::erase_if(framebuffers,[&](const auto& entry) {
             const auto& [color,second,depth,width,height]=entry.first;
             if (texture!=color && texture!=second && texture!=depth) return false;
@@ -256,6 +266,7 @@ struct Device final : device {
         Program& result=found->second;
         if (!added) return result;
         result.name=glCreateProgram();
+        result.numbered=vertex.find("gl_VertexID")!=std::string::npos;
         for (const GLuint part:{shader(GL_VERTEX_SHADER,translate(vertex,true).text),shader(GL_FRAGMENT_SHADER,translate(pixel,false).text)}) {
             glAttachShader(result.name,part);
             glDeleteShader(part); // Goes away with the program.
@@ -319,6 +330,7 @@ struct Device final : device {
     }
 
     bool create_resource(const resource_desc& desc,const subresource_data* initial,resource_usage,resource* out,void**) override {
+        list.flush();
         auto result=std::make_unique<Resource>();
         if (desc.type==resource_type::buffer) {
             if (desc.heap!=memory_heap::default_) return false;
@@ -359,6 +371,7 @@ struct Device final : device {
     void destroy_resource(resource value) override {
         const std::unique_ptr<Resource> old(item(value.handle));
         if (!old) return;
+        list.flush();
         if (old->target==GL_ARRAY_BUFFER) glDeleteBuffers(1,&old->name);
         else { drop(old->name); glDeleteTextures(1,&old->name); }
     }
@@ -382,6 +395,7 @@ struct Device final : device {
     }
 
     bool create_pipeline(pipeline_layout,std::uint32_t count,const pipeline_subobject* parts,pipeline* out) override {
+        list.flush();
         auto result=std::make_unique<Pipeline>();
         std::string vertex,pixel;
         result->topology=GL_TRIANGLES;
@@ -411,6 +425,7 @@ struct Device final : device {
         return true;
     }
     void destroy_pipeline(pipeline value) override {
+        list.flush();
         auto* old=reinterpret_cast<Pipeline*>(static_cast<std::uintptr_t>(value.handle));
         if (list.pipeline==old) list.pipeline=nullptr;
         delete old;
@@ -448,10 +463,12 @@ struct Device final : device {
 device* Commands::get_device() { return &owner; }
 
 void Commands::bind_render_targets_and_depth_stencil(std::uint32_t count,const resource_view* targets,resource_view depth) {
+    flush();
     glBindFramebuffer(GL_FRAMEBUFFER,owner.framebuffer(count ? item(targets[0].handle) : nullptr,count>1 ? item(targets[1].handle) : nullptr,item(depth.handle)));
 }
 
 void Commands::bind_pipeline(pipeline_stage,reshade::api::pipeline value) {
+    flush();
     pipeline=reinterpret_cast<Pipeline*>(static_cast<std::uintptr_t>(value.handle));
     const auto& [program,attributes,blend,depth,shape,swapped]=*pipeline;
     glUseProgram(program->name);
@@ -492,6 +509,7 @@ void Commands::bind_pipeline(pipeline_stage,reshade::api::pipeline value) {
 }
 
 void Commands::push_constants(shader_stage,pipeline_layout,std::uint32_t,std::uint32_t,std::uint32_t count,const void* values) {
+    flush();
     // WebGL refuses a draw whose buffer is shorter than the shader's block.
     const auto size=std::max<size_t>(count*4,pipeline ? pipeline->program->blockSize : 0);
     if (size>count*4) {
@@ -504,6 +522,7 @@ void Commands::push_constants(shader_stage,pipeline_layout,std::uint32_t,std::ui
 }
 
 void Commands::push_descriptors(shader_stage,pipeline_layout,std::uint32_t,const descriptor_table_update& update) {
+    flush();
     const auto* values=static_cast<const sampler_with_resource_view*>(update.descriptors);
     for (unsigned i=0;i<update.count;++i) {
         const auto view=values[i].view.handle;
@@ -522,16 +541,35 @@ void Commands::push_descriptors(shader_stage,pipeline_layout,std::uint32_t,const
 }
 
 void Commands::draw(std::uint32_t count,std::uint32_t instances,std::uint32_t first,std::uint32_t) {
-    if (!pipeline) return;
+    flush();
+    if (pipeline) submit(pipeline->topology,count,instances,first);
+}
+
+void Commands::flush() {
+    if (owner.quads.empty()) return;
+    const auto size=owner.quads.size();
+    if (pipeline) {
+        glBindBuffer(GL_ARRAY_BUFFER,owner.stream);
+        glBufferData(GL_ARRAY_BUFFER,static_cast<GLsizeiptr>(size),owner.quads.data(),GL_STREAM_DRAW);
+        vertices=owner.stream;
+        start=0;
+        stride=owner.quadStride;
+        submit(GL_TRIANGLES,static_cast<std::uint32_t>(size/stride),1,0);
+    }
+    owner.quads.clear();
+}
+
+void Commands::submit(GLenum shape,std::uint32_t count,std::uint32_t instances,std::uint32_t first) {
     glBindBuffer(GL_ARRAY_BUFFER,vertices);
     for (const auto& attribute:pipeline->attributes)
         glVertexAttribPointer(attribute.location,attribute.size,attribute.type,attribute.normalized,static_cast<GLsizei>(stride),
                               reinterpret_cast<const void*>(static_cast<std::uintptr_t>(start+attribute.offset)));
-    if (instances==1) glDrawArrays(pipeline->topology,static_cast<GLint>(first),static_cast<GLsizei>(count));
-    else glDrawArraysInstanced(pipeline->topology,static_cast<GLint>(first),static_cast<GLsizei>(count),static_cast<GLsizei>(instances));
+    if (instances==1) glDrawArrays(shape,static_cast<GLint>(first),static_cast<GLsizei>(count));
+    else glDrawArraysInstanced(shape,static_cast<GLint>(first),static_cast<GLsizei>(count),static_cast<GLsizei>(instances));
 }
 
 void Commands::copy_texture_region(resource source,std::uint32_t,const subresource_box* from,resource dest,std::uint32_t,const subresource_box* to,filter_mode) {
+    flush();
     Resource &input=*item(source.handle), &output=*item(dest.handle);
     const bool depth=describe(input.kind).depth;
     const GLuint read=owner.framebuffer(depth ? nullptr : &input,nullptr,depth ? &input : nullptr);
@@ -545,12 +583,14 @@ void Commands::copy_texture_region(resource source,std::uint32_t,const subresour
 }
 
 void Commands::clear_render_target_view(resource_view view,const float color[4],std::uint32_t,const rect*) {
+    flush();
     glBindFramebuffer(GL_FRAMEBUFFER,owner.framebuffer(item(view.handle),nullptr,nullptr));
     glDisable(GL_SCISSOR_TEST);
     glColorMask(GL_TRUE,GL_TRUE,GL_TRUE,GL_TRUE);
     glClearBufferfv(GL_COLOR,0,color);
 }
 void Commands::clear_depth_stencil_view(resource_view view,const float* depth,const std::uint8_t* stencil,std::uint32_t,const rect*) {
+    flush();
     glBindFramebuffer(GL_FRAMEBUFFER,owner.framebuffer(nullptr,nullptr,item(view.handle)));
     glDisable(GL_SCISSOR_TEST);
     if (depth) { glDepthMask(GL_TRUE); glClearBufferfv(GL_DEPTH,0,depth); }
@@ -558,6 +598,7 @@ void Commands::clear_depth_stencil_view(resource_view view,const float* depth,co
 }
 
 void Commands::update_texture_region(const subresource_data& data,resource dest,std::uint32_t,const subresource_box* box) {
+    flush();
     const Resource& output=*item(dest.handle);
     const Format kind=describe(output.kind);
     const subresource_box area=box ? *box : subresource_box{0,0,0,output.width,output.height,output.depth};
@@ -586,6 +627,21 @@ command_list* commands(device* value) { return &static_cast<Device*>(value)->lis
 void forget(device* value,const Resource& texture) { static_cast<Device*>(value)->drop(texture.name); }
 void drawOnce(device* value,const void* vertices,unsigned count,unsigned stride) {
     auto& device=*static_cast<Device*>(value);
+    const auto* pipeline=device.list.pipeline;
+    if (count==4 && pipeline && pipeline->topology==GL_TRIANGLE_STRIP && !pipeline->program->numbered) {
+        if (device.quadStride!=stride || device.quads.size()>=1u<<20) device.list.flush();
+        device.quadStride=stride;
+        const auto at=device.quads.size();
+        device.quads.resize(at+std::size_t(stride)*6);
+        const auto* from=static_cast<const unsigned char*>(vertices);
+        auto* to=device.quads.data()+at;
+        std::memcpy(to,from,std::size_t(stride)*3);
+        std::memcpy(to+std::size_t(stride)*3,from+std::size_t(stride)*2,stride);
+        std::memcpy(to+std::size_t(stride)*4,from+stride,stride);
+        std::memcpy(to+std::size_t(stride)*5,from+std::size_t(stride)*3,stride);
+        return;
+    }
+    device.list.flush();
     glBindBuffer(GL_ARRAY_BUFFER,device.stream);
     glBufferData(GL_ARRAY_BUFFER,static_cast<GLsizeiptr>(count)*stride,vertices,GL_STREAM_DRAW);
     device.list.vertices=device.stream;
@@ -593,7 +649,8 @@ void drawOnce(device* value,const void* vertices,unsigned count,unsigned stride)
     device.list.stride=stride;
     device.list.draw(count,1,0,0);
 }
-void invalidate(device* value) { static_cast<Device*>(value)->list.pipeline=nullptr; }
+void flush(device* value) { static_cast<Device*>(value)->list.flush(); }
+void invalidate(device* value) { flush(value); static_cast<Device*>(value)->list.pipeline=nullptr; }
 void prepare(device* value,const std::string& vertex,const std::string& pixel) { static_cast<Device*>(value)->program(vertex,pixel); }
 void setLog(void (*log)(const char*,...)) { report=log; }
 }

@@ -1,0 +1,15 @@
+C3dGround15::DrawLightmapped*
+C3dGround15::DrawLit*
+C3dGround15::DrawWaterCell*
+C3dNodeV1::Draw*
+CRenderer::Submit*
+PluginRenderer::Draw*
+void DrawLightmappedRuns*
+DrawTextureRuns*
+RenderDevice::Draw*
+(anonymous namespace)::NativeRenderer::SubmitDraw*
+(anonymous namespace)::NativeWorldExtensions::RunDrawCallbacks*
+renderlayer::(anonymous namespace)::onDraw*
+enhanced::(anonymous namespace)::IsQuad*
+enhanced::(anonymous namespace)::DrawQuad*
+enhanced::(anonymous namespace)::GroundHook::DrawDetour*
