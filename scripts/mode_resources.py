@@ -28,7 +28,7 @@ def generate():
         if b'AddResourcePrefix' not in lines[number-1]: raise ValueError('Missing resolved path')
         fail=b'false' if number==224 else b'nullptr'
         lines[number-1]+=b'  if (resolved.size()>=sizeof(myGPack::PakName::m_name)) return '+fail+b';\n'
-    # The browser clock starts at zero; compare elapsed ticks across wrap.
+    # Compare elapsed ticks across wrap.
     lines[494]=b'  const unsigned now=timeGetTime();\n'
     # The navigation windows below the manager are compiled with the other window units.
     data=b''.join(lines[:582]).replace(b'resource->lastUse >= threshold',b'now-resource->lastUse <= g_resourceReuseDelay')

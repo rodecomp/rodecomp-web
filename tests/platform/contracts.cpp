@@ -103,6 +103,7 @@ void clocks() {
     assert(clock.sample(60001) == 116);
     pause_simulation();
     const DWORD frozen = timeGetTime();
+    assert(frozen > 15'000); // The game subtracts its longest cache delay from the time.
     InitTimer(50);
     assert(GetSkipFrameCount() == 0);
     g_frameskip = 0;

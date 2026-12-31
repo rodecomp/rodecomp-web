@@ -28,7 +28,9 @@ void SimulationClock::resume(double now_ms) {
 }
 
 static SimulationClock& simulation() {
-    static SimulationClock clock(emscripten_get_now());
+    // Windows counts from the start of the PC, so the game subtracts delays from the time without a check. From zero,
+    // that wraps in the first seconds, and the sprite atlas then takes every slot for an expired one.
+    static SimulationClock clock(emscripten_get_now(),60'000);
     return clock;
 }
 void pause_simulation() { simulation().pause(emscripten_get_now()); }
