@@ -230,16 +230,9 @@ DWORD Variable(const char* name,char* value,DWORD size) {
 EM_JS(void,pageBeep,(),{ Module['beep']?.(); });
 BOOL MessageBeep(UINT) { pageBeep(); return TRUE; }
 
-// The page names keys by their place on the keyboard, so a scan code always means the same key.
-UINT MapVirtualKeyA(UINT scan,UINT) {
-    switch (scan) {
-        case 0x11: return 'W';
-        case 0x1E: return 'A';
-        case 0x1F: return 'S';
-        case 0x20: return 'D';
-        default: return 0;
-    }
-}
+// The page finds out the player's keyboard layout. It knows the places whose key depends on that, not Enter or Shift.
+EM_JS(UINT,keyAt,(UINT scan),{ return Module['keyAt']?.(scan) ?? 0; });
+UINT MapVirtualKeyA(UINT scan,UINT type) { return type==MAPVK_VSC_TO_VK_EX ? keyAt(scan) : 0; }
 static double cursorX,cursorY;
 extern "C" EMSCRIPTEN_KEEPALIVE void web_mouse_move(double x,double y) { cursorX+=x; cursorY+=y; }
 BOOL GetClientRect(HWND,RECT* area) {

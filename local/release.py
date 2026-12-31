@@ -33,6 +33,7 @@ PAGES={'/shell.js':('local/shell.js','text/javascript'),
        '/stream.js':('gateway/worker.mjs','text/javascript'),
        '/text.js':('platform/text/text.js','text/javascript'),
        '/media.js':('platform/media/media.js','text/javascript'),
+       '/keyboard.js':('platform/input/keyboard.js','text/javascript'),
        '/window-settings.js':('platform/input/window-settings.js','text/javascript')}
 # The server reads these two. manifests.json lists the plugins linked into modes.wasm.
 INDEX,PLUGINS='index.html','manifests.json'
