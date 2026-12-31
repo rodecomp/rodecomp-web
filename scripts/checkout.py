@@ -43,4 +43,6 @@ if __name__ == '__main__':
     checkout(upstream, 'rodecomp-plugins', pins['plugins'])
     # The preview scenes and the look of the desktop manager come from a newer version of the plugins.
     checkout(upstream, 'rodecomp-scenes', dict(url=pins['plugins']['url'], sha=pins['scenes']['sha']))
+    # The effect plugins' shader compiler and interface (platform/plugins/web/RenderLayer).
+    checkout(upstream, 'reshade', pins['reshade'])
     print(json.dumps(snapshot(), indent=2))
