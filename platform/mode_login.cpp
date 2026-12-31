@@ -1,5 +1,7 @@
 #include "mode_platform.h"
 #include "mode_guards.h"
+#include "UI/Buttons/UITextButton.h"
+#include "UI/Text/ColoredText.h"
 
 #include "Client/Application/ApplicationMessages.h"
 #include "Client/Mode/CLoginMode.h"
@@ -54,6 +56,7 @@
 #include "Contents/EntryQueue/EntryQueueMgr.h"
 #include "Utility/Hash/GGHashMgr.h"
 #include "UI/GameSettings/TalkType.h"
+#include "UI/Items/UIItemStoreComboBox.h"
 #include "UI/Login/UIPasswordWnd.h"
 #include "UI/Login/UINewSelectCharWnd.h"
 #include "UI/Login/UISelCharForUServerWnd.h"
@@ -164,7 +167,6 @@ CInstantVar& ModeSessionOptions() { return g_session.m_options; }
 #include "mode_countdown.h"
 #include "UI/Layout/SnapMgr.h"
 #include "UI/Window/InputFocus.h"
-#include "Render/Text/FontCache.h"
 constexpr int SW_SHOWNORMAL=1;
 extern int ShellExecuteA(HWND,const char*,const char*,const char*,const char*,int);
 extern "C" void web_mouse_next();
@@ -188,7 +190,7 @@ constexpr int VK_SHIFT=0x10;
 #include "mode_markup.h"
 #include "Utility/Text/TextTokens.h"
 #include "Network/TextEncoding.h"
-unsigned TextContext::Marker(const char* text,unsigned bytes) {
+unsigned TextContext::FindCharsetMarker(const char* text,unsigned bytes) {
     return g_inlineCharset && text ? web::charsetMarker({text,bytes}) : bytes;
 }
 #include "UI/Buttons/UICheckBox.h"
@@ -202,7 +204,6 @@ unsigned TextContext::Marker(const char* text,unsigned bytes) {
 #include "UI/Lists/UIScrollBarVariants.h"
 #include "UI/Edit/UIItemTagCtrl.h"
 #include "UI/Rodex/UIRodexComposeWnd.h"
-#include "Render/Text/FontCache.h"
 #include "UI/Text/UIStaticText_LF.h"
 #include "UI/Navigation/UIListBoxNavi.h"
 #include "UI/Lists/UIScrollBar.h"
@@ -291,10 +292,10 @@ std::string UIItemTagCtrl::ItemLinkNumberText(int value) {
 }
 bool CTagMgr::HasUnownedItemLink(std::string text) {
     const bool valid=web::validItemLinks(text,[this](std::string_view payload) {
-        const int id=ItemLinkMessageId(std::string(payload));
+        const int id=GetLinkedItemId(std::string(payload));
         if (id<0) return false;
         if (payload.starts_with("00000T")) return g_itemTagOwner && id<=g_itemTagOwner->maxTipId;
-        return g_session.LookupClientItem(id,0).itemIndex>0 || g_session.HasItemId(id) || g_session.HasItem1740Number(id);
+        return g_session.LookupClientItem(id,0).itemIndex>0 || g_session.IsWearingItem(id) || g_session.HasCartItemId(id);
     });
     if (!valid) g_windowMgr.SendNotice(UIM_PUSHINTOCHATHISTORY,
         reinterpret_cast<std::intptr_t>(LookupMessage(MSI_MSG_IS_ILLEGAL_TAG_MSG)),0xff,0,0,0);

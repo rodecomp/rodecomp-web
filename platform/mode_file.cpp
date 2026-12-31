@@ -37,7 +37,7 @@ std::FILE* readReady(const std::string& path,bool loose) {
 PakRegistry g_pakRegistry;
 PakRegistry::~PakRegistry() = default;
 bool PakRegistry::Add(const char*) { return false; }
-void PakRegistry::ApplyAuxiliary(std::span<const std::uint8_t>) {}
+void PakRegistry::ApplyNewestArchiveKeyBlock(std::span<const std::uint8_t>) {}
 bool ResourceExists(const char* filename,bool looseOnly) {
     return filename && g_pakRegistry.Exists((std::string("data/")+filename).c_str(),looseOnly);
 }

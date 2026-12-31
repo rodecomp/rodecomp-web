@@ -20,7 +20,7 @@ SOURCES=('CameraDemo','Card','CharacterDemo','ChatDemo','Combat','FpsCounter','G
 # source: [(old, new, how often)].
 EDITS={
     'ChatDemo':[('(static_cast<std::uint64_t>(found.nFileSizeHigh) << 32) | found.nFileSizeLow','preview::FileSize(found.cFileName)',1)],
-    'InterfaceDemo':[('#include <d3d9.h>  // before RenderSystemDX9.h\n','',1),('#include "Render/DX9/RenderSystemDX9.h"\n','',1),
+    'InterfaceDemo':[('#include <d3d9.h>  // before RenderSystemDX9.h\n','',1),('#include "Render/DX9/DeviceOwnerDX9.h"\n','',1),('#include "Render/DX9/RenderSystemDX9.h"\n','',1),
                      ("WindowProc(hWnd, WM_CHAR, '@', 1)",'web_text("@")',1),
                      # The chord is only for this call, and the page's own keyboard state stays as it is.
                      ('    BYTE saved[256];\n    if (!GetKeyboardState(saved)) return;\n    BYTE chord[256]{};\n    chord[VK_CONTROL] = chord[VK_MENU] = 0x80;\n'

@@ -24,7 +24,7 @@ def project(filename, digest, edits, drop=None):
 # The worker draws every frame synchronously. Render-thread packets, profiling and optional
 # sprite paths have no owner here; queue order, states and the points where effect plugins draw are kept.
 def game_sources():
-    yield 'Renderer.h', project('Renderer.h', '7033d0f0d810f0f87ce154550f3cd12cb0bfe9c96c9bfba067c9044bbff723df', [
+    yield 'Renderer.h', project('Renderer.h', 'f441e77e8c401cc88423826aaca3fead2f2f5ade2aeea355168c5a0ed722285f', [
         (8, 8, ''),
         (16, 48, ''),  # pool membership for frame packets
         (57, 64, ''),  # effect vertex arena
@@ -41,7 +41,7 @@ def game_sources():
         (215, 219, '  PluginFrameQueues m_direct;\n'),
         (226, 229, ''),
     ])
-    yield 'Renderer.cpp', project('Renderer.cpp', 'a1c0c5b318254374678dfb190cc4a2942c970618dfd97bb858abddf51bbb6d38', [
+    yield 'Renderer.cpp', project('Renderer.cpp', '90a3a7deca479fbcffe06dcedb66b5c61ac749e9f2e49d4e11f2fdce17ff72fa', [
         (30, 30, '#include "mode_files.h"\n#include "mode_images.h"\n\nDWORD timeGetTime();\n'),
         (60, 61, '    std::FILE* file = web::openFile(filename, "wb");\n    if (!file) {\n'),
         (75, 75, ''),  # zero is BI_RGB
@@ -89,7 +89,7 @@ def game_sources():
         (732, 737, ''),
         (781, 786, ''),
     ], r'#include "(RendererCoreApi|OptimizeSwitchApi|FrameStats|Resource/Bitmap/IJL15Runtime)\.h"')
-    yield 'Queues.cpp', project('Queues.cpp', '9c574fa60262a87b7778ea1dcdb854794f5e227e529ff724442b5347e2a4944a', [
+    yield 'Queues.cpp', project('Queues.cpp', '0a643d732f0a293c58b7f4ce5c42ca48bd4802392d41bb3fa0054f846539e568', [
         (4, 5, ''),
         (28, 30, ''),
         (36, 36, ''),
@@ -111,8 +111,8 @@ def game_sources():
         (622, 673, ''),
         (746, 768, ''),
     ], r'StageScope|\btiming\.|->Mark\(')
-    yield 'RenderSystem.h', project('RenderSystem.h', '3b14f7ba64ae8c7202d38002562d362817049ee8f8119dfa21dac5a20c1c52a9', [])
-    yield 'RenderSystem.cpp', project('RenderSystem.cpp', 'bf54d5c2fdaf618aaaa36769327af62411a4ea8f47b637501e1551e49ea3f990', [
+    yield 'RenderSystem.h', project('RenderSystem.h', 'be7b6b48ea9b67583f8fd2fc58975ee8640876b5cf2d3581e7f6f8e2327ab3e7', [])
+    yield 'RenderSystem.cpp', project('RenderSystem.cpp', '2f13a55e730ffa0ecb4de516153d84cfbc14fec4bb9a29d154a781582a7b1f8e', [
         (4, 4, '#include <emscripten/html5_webgl.h>\n'),
         (23, 32, '''  // The canvas owns the size in a window and in full screen.
   this->m_fullscreen = g_configuredFullscreen != 0;
@@ -150,11 +150,11 @@ def game_sources():
   this->m_dc = nullptr;
 '''),
     ])
-    yield 'Texture.h', project('Texture.h', '7285b0295c87c0fbf6e31bead9a63562418829f91dafe05e3d9d814d39dd4538', [
+    yield 'Texture.h', project('Texture.h', '41c2f2bd0e20bf0bf7f1c5b2141f7c15ddca1263fe45cdba840ad2354f9bdd04', [
         (4, 4, '#include "Render/Textures/BitmapPixels.h"\n#include "Render/Textures/Texture.h"\n'),
         (63, 66, '  // A worker DC is a borrowed BitmapPixels over m_dib.\n  HDC m_dc = nullptr;\n  BitmapPixels m_bitmap;\n  std::vector<std::uint32_t> m_dib;\n'),
     ])
-    yield 'Texture.cpp', project('Texture.cpp', '725f3a3b6337b41b97eb6b12362f426e1fc7ad9bd809a8a822eb61daed78218d', [
+    yield 'Texture.cpp', project('Texture.cpp', '0bb6c083fbf36acb201fa20c67fc2d337111b20082844fe2b22c7a587641532a', [
         (2, 3, ''),
         (15, 31, ''),
         (196, 197, ''),

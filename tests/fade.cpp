@@ -20,7 +20,7 @@ struct ResourceMgr {
     static ResourceMgr& Instance() { static ResourceMgr instance; return instance; }
     CBitmapRes* Load(const char* path) { assert(path[0]=='r'); return &logo; }
 };
-const char* Resolve(const char* name) { return name; }
+const char* ResolveUiFileName(const char* name) { return name; }
 struct Window {
     unsigned logos=0;
     void DrawBitmapResource(int x,int y,CBitmapRes* logo) {
@@ -60,8 +60,8 @@ struct Session {
     int m_playerX=0,m_playerY=0;
     const char* m_navigationPlayerMap="probe";
     int restored=0,cleared=0;
-    void RestoreSelectionItems() {assert(phase==0);++restored;}
-    void ClearItemQuantities() {assert(restored==cleared+1);++cleared;}
+    void RestoreMailAttachments() {assert(phase==0);++restored;}
+    void ClearMailAttachments() {assert(restored==cleared+1);++cleared;}
 } g_session;
 #include "SameMapFixture.inc"
 }

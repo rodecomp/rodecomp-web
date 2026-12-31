@@ -45,7 +45,7 @@ def main():
         subprocess.run([sys.executable,'scripts/contracts.py','--gate','modes'],cwd=ROOT,check=True)
         checked.write_text(game_state())
     command=['em++','-std=c++20','-fexceptions','-Icompat/include','-Iupstream/rodecomp/Source',
-             'build/modes/SnapObject.o','build/modes/SnapRectangle.o','build/modes/WindowSnapping.o',
+             'build/modes/SnapObject.o','build/modes/WindowSnapping.o',
              'build/modes/WindowPolicy.o','build/modes/ActorNameCard.o','build/modes/ActorNameRequests.o',
              'build/modes/client_modes.o','build/modes/mode_windows.o',*LINKED_SOURCES,
              'build/modes/mode_login.o','build/modes/mode_game.o',
@@ -73,7 +73,7 @@ def main():
              'build/modes/UIChooseSellBuyWnd.o','build/modes/mode_settings.o',
              'build/modes/NLuaState.o',
              'build/modes/NavigationRoute.o','build/modes/RegistryKey.o','build/modes/UIItemWindows.o',
-             'build/modes/UIEditCtrl.o','build/modes/UIEditVariants.o','build/modes/UIScrollBar.o',
+             'build/modes/UIEditVariants.o','build/modes/UIScrollBar.o',
              'build/modes/EditTextState.o','build/modes/UIEditLinks.o','build/modes/GameModeNames.o',
              'build/modes/ModeDragState.o','build/modes/Effect.o','build/modes/PartyMemberEffects.o',
              'build/modes/TerrainPathSearch.o','build/modes/CommonObject.o',

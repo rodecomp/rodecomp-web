@@ -36,7 +36,7 @@ webgl::Resource scene,sceneDepth;
 resource nothing; // Reads as zero, for textures an effect leaves out.
 unsigned published[4];
 std::uint64_t boundIn; // The renderer's state when an effect last drew.
-struct Prepared { std::string source,technique; bool named; };
+struct Prepared { std::string source,technique; bool named; HMODULE owner; };
 std::deque<Prepared> prepared;
 
 void releaseAll() {
@@ -77,10 +77,10 @@ bool attach(const NativeWorldContext& context) {
 
 bool begin(const RenderLayerFrame&) { return true; }
 void end(const RenderLayerFrame&) {}
-bool copyTarget(const RenderLayerFrame& frame,resource destination) {
+bool copyTarget(const RenderLayerFrame& frame,resource destination,const subresource_box* box) {
     // The copy binds its own framebuffer, so the next draw binds its pass again.
     webgl::invalidate(current);
-    return CopyTargetCommon(frame,destination);
+    return CopyTargetCommon(frame,destination,box);
 }
 resource_view readDepth(const RenderLayerFrame&) { return webgl::viewOf(sceneDepth); }
 bool draw(const RenderLayerFrame&,const void* vertices,unsigned count,unsigned stride) {
@@ -182,11 +182,19 @@ bool Active() { return RendererCore_NativeApi()==NativeWorldApi_OpenGL; }
 resource_view WorldDepthDX9() { return {0}; }
 bool CreateFarTargetDX12(device*,const resource_desc&,resource_usage,resource*) { return false; }
 void ForgetVertexBinding() {}
+// WebGL keeps what the GPU still uses, so there is nothing to wait for.
+void QuiesceOpenGL(DeviceVisit visit,void* user) { if (current) visit(current,user); }
+void QuiesceDX9(DeviceVisit,void*) {}
+void QuiesceDX12(DeviceVisit,void*) {}
+void QuiesceVulkan(DeviceVisit,void*) {}
+void ForgetPrepared(HMODULE owner) { std::erase_if(prepared,[owner](const Prepared& item) { return item.owner==owner; }); }
 }
 
 void RenderLayer_PrepareProgram(const char* source,const char* technique) {
-    if (source) renderlayer::prepared.push_back({source,technique ? technique : "",technique!=nullptr});
+    if (source) renderlayer::prepared.push_back({source,technique ? technique : "",technique!=nullptr,renderlayer::Caller(nullptr)});
 }
+// Only Direct3D 12 can hand out the picture itself; as on the desktop's OpenGL, effects then read a copy.
+reshade::api::resource_view RenderLayer_ExchangeScene(const RenderLayerFrame&) { return {0}; }
 
 RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* api) {
     using namespace renderlayer;

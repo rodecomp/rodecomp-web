@@ -34,10 +34,10 @@ def generate():
         parts.append(data[node.start_byte:(last or node).end_byte] + (b';' if node.type == 'struct_specifier' else b'') + b'\n')
 
     relative, data = '', b''
-    root = source('Models/ModelMesh.h', 'b444aebebcf00ca4b4817b7b541b8185d927d4dee81f4c288bb911ee830be89c')
+    root = source('Models/ModelMesh.h', '5dbfa8a1e570f6b86b58812e35b9fbc5554c45703ca17ccbbc0ada29ca50d3d5')
     for name in ('ModelTextureVertex',):
         emit(one(root, 'struct_specifier', 'struct ' + name + ' {'))
-    root = source('World/WorldResource.cpp', '7a6a1c082e60c123fd71578b2aa2b4ae9d618f78a5c159cd76477347283e6e93')
+    root = source('World/WorldResource.cpp', 'a74f84e41ceeb8e36c01eca6c2b4f24e2897cf441d2724d2119c602c9450b193')
     emit(one(root, 'struct_specifier', 'struct WorldModelFileRecord {'))
     load = one(root, 'function_definition', 'bool C3dWorldRes::Load(')
     parts.append(b'void Settings::read(Reader& input) { constexpr int major=2, minor=1;\n')
@@ -48,9 +48,9 @@ def generate():
     wire = one(load, 'declaration', 'WorldModelFileRecord wire;')
     emit(wire, one(wire.parent, 'expression_statement', 'input.Read(&wire,'))
     parts.append(b'return wire; }\n')
-    root = source('../Utility/Math/AffineMatrix.h', '397bb631fd0d395337f3634194ff9479e321e57afe11bff5f0113a93dae7647b')
+    root = source('../Utility/Math/AffineMatrix.h', '347818e17882ba9ff041b4130fc80495c2e8c21e248607cce29fe0a4b17e3321')
     emit(one(root, 'function_definition', 'inline void vector3d::MatrixMult('))
-    root = source('Models/ModelResource.cpp', 'd399155a0eadec844e72889a9f3795bbef4b713377561a3bf4a091f0a9a4eea8')
+    root = source('Models/ModelResource.cpp', 'c37922bd1fa84aea356e365a69d77253d4c1c9534f3e4f8a7c0311a549eccf19')
     for name in ('ModelFaceRecordV1', 'ModelFaceRecord'):
         emit(one(root, 'struct_specifier', 'struct ' + name + ' '))
     load = one(root, 'function_definition', 'bool C3dModelResV1::Load(')
@@ -60,10 +60,10 @@ def generate():
     emit(one(load, 'expression_statement', 'file.Read(vertices,'))
     emit(one(load, 'for_statement', 'for (int index = 0; index < vertexCount;'))
     parts.append(b'}\n')
-    root=source('../Contents/Models/ModelQuaternion.cpp','1ca22e02905559603f35ba5a211e680f7945ff678e1398315d9025ea1c2c5ce4')
+    root=source('../Contents/Models/ModelQuaternion.cpp','bbd19b11f44dec7f60d60999e529d77401df84ec110c4dfb5fc8fe42dc6ca388')
     for prefix in ('void matrix::MakeRotation(', 'void ModelRotationKey::Interpolate('):
         emit(one(root,'function_definition',prefix))
-    root=source('../Contents/Models/ModelAnimation.cpp','496dce3237b0feb6618fe3e701f354446ab55a96db79d6d2a010be53b112f915')
+    root=source('../Contents/Models/ModelAnimation.cpp','d3b4b5612cf8785102e574ff4ad369267b4efb44688b22fb60d1e49bfa59db4c')
     rotation=one(root,'function_definition','void LegacyRotationTrack::Sample(')
     parts.append(rotation.text+b'\n')
     result = b''.join(parts)

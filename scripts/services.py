@@ -26,7 +26,7 @@ POLICY = {
     'self': ('client', 'process resource or module handle', 'DOM resources and WASM diagnostics', 'resource rights and privacy', 'missing UI resource and crash report'),
 }
 DYNAMIC = re.compile(r'\b(LoadLibrary(?:Ex)?[AW]?|GetProcAddress|GetModuleHandle(?:Ex)?[AW]?|dlopen|dlsym|NSLinkModule|NSLookupSymbolInModule)\s*\(')
-FAMILIES = {'UnhandledExceptionHandler.cpp': 'dbghelp', 'ImeHelper.cpp': 'IMESCHLP',
+FAMILIES = {'UnhandledExceptionHandler.cpp': 'dbghelp', 'SecureGamePack.cpp': 'IMESCHLP',
             'CheckGDISchedule.cpp': 'GDI32', 'Connection.cpp': 'ws2_32', 'CURLMgr.cpp': 'libcurl',
             'EmbedFont.cpp': 't2embed', 'KeyboardSecurity.cpp': 'SCSKAppLink', 'MilesRuntime.h': 'Mss32', 'loadlib.c': 'Lua'}
 FORMATS = ('rsm', 'rsm2', 'gr2', 'rsw', 'grf', 'bik')

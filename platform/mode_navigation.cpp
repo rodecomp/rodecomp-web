@@ -22,7 +22,7 @@ int decodeNumber(std::string_view value) {
 
 int CTagMgr::DecodeNavigationNumber(std::string value) {return decodeNumber(value);}
 
-int CTagMgr::ItemLinkMessageId(const std::string& text) {
+int CTagMgr::GetLinkedItemId(const std::string& text) {
     constexpr std::string_view delimiters="!#$%&'()*+,-/";
     // ExtractInnerItemLink removes the markup. Six item metadata bytes
     // precede the base-62 identifier in the remaining payload.

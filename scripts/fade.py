@@ -6,7 +6,7 @@ from structural import _parse, _walk
 
 def generate():
     source=(ROOT/'upstream/rodecomp/Source/Client/Mode/ModeFadeOut.cpp').read_bytes()
-    if sha256(source).hexdigest()!='0d069e8d24151f7f60d9e9744527295632679f1c3e875fdd017d8cb67b789888':
+    if sha256(source).hexdigest()!='601e72d742bbf362fecca95c36146874163f27c765ffa0125b518e5516240c6c':
         raise ValueError('fn_17847: fade or exit logic changed')
     root=_parse(source)
     fn,=[n for n in root.named_children if n.type=='function_definition']
@@ -26,7 +26,7 @@ def generate():
     packet,=[n for n in nodes if n.type=='struct_specifier' and n.text.startswith(b'struct MapMovePacket {')]
     move,=[n for n in nodes if n.type=='function_definition' and n.text.startswith(b'void CGameMode::ReceiveMapMove(')]
     if (sha256(packet.text).hexdigest()!='16490ef85337136771d6490f8e9b591ad661c81300a83ca72dd96368e7d45b2a' or
-        sha256(move.text).hexdigest()!='5b21f4a8a9cbecb3236768aedfd2aa227f847a2dd365d6937cdad1453ef35d98'):
+        sha256(move.text).hexdigest()!='633d08cb5a7de1c91886cb03b13a7131dbfcbabaf9bb531ad36f114c0cbe09c9'):
         raise ValueError('fn_21776: map packet or continuation changed')
     body=move.child_by_field_name('body')
     replay,branch=[n for n in body.named_children if n.type=='if_statement']

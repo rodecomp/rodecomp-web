@@ -50,7 +50,7 @@ int main() {
     assert(localized.compactCompositionLayout && localized.loginGridY == 0);
     localized.retainedWindows.emplace(42, nullptr);
     localized.windowHistory.push_back(42);
-    localized.Shutdown();
+    localized.DestroyAllWindows();
     assert(localized.retainedWindows.empty());
     assert(!localized.windowHistory.empty() && localized.windowHistory.front() == 42);
     assert(localized.windowVisibilityState == WINDOW_VISIBILITY_UNINITIALIZED);

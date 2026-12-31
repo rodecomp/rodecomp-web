@@ -9,12 +9,12 @@ from structural import CPP, Parser, _parse, _walk
 
 # Review the preflight in Decode.cpp whenever the upstream read/allocation contract changes.
 PINS = {
-    'Resource/Sprites/ActionResource.h': '07ec3eef1d9e74ccc9569ac129e3d5e2fdfdc003842bf40e606fdd11e5043827',
-    'Resource/Sprites/ActionResource.cpp': '5b952421bc6676b09d98c9f19d42d5ac7bc8f3f7b7db119b39e2f4d177b2d4a8',
-    'Resource/Sprites/SpriteResource.cpp': '1324b52886690ee1d4828d1e4eb79075309560dc6acbe8f2744a43a1eb33bf62',
-    'Resource/Sprites/SpriteEncoding.cpp': '0fb705de325a25aeabdb6779174d18c603ce85a0bb6a6ca101d521bf74336966',
-    'Render/Textures/SpriteAtlas.cpp': 'a079bac760a69c5d9aaef3bd408a626fac90171b70c0ffc7444b14921ff99369',
-    'Resource/Bitmap/BitmapImage.cpp': '49ae5e03b220daaf32b48f23ba183c8e72e755773901106355711dfce8d74477',
+    'Resource/Sprites/ActionResource.h': '4404dc5c8d00e1fe2ff06f07512372598b689a30eeff3226e0f61c3df60ebe8e',
+    'Resource/Sprites/ActionResource.cpp': '1a182d9c755ed06ea709f6f57e75c98b2c7a1eae66b9b07dbf51c3916dbafa2e',
+    'Resource/Sprites/SpriteResource.cpp': 'e3265da22538f99cc6bf55526f1155f0926df68168762f8e2cd5414ecd8900b7',
+    'Resource/Sprites/SpriteEncoding.cpp': '37fa6dc78b1925c2bd0733a37bacde1d018b57d6463beccccab7295e80574270',
+    'Render/Textures/SpriteAtlas.cpp': '2d08283f18255b032d03e536968db113fa8b812e67a1567b139a2a361b057eb7',
+    'Resource/Bitmap/BitmapImage.cpp': 'f1b4bb6060bd4a1965265e228464ce0bf1901bb71d0a51884364308a3962cdf4',
 }
 
 

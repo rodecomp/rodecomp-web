@@ -8,7 +8,7 @@ from audit import save
 PINS = {
     'ModeMgr': ('fn_17846','501b29cfea7d4fd02f1ef0996be01d4186af96e9014bf9009da50036d6a0329e'),
     'LoginMode': ('fn_22304','d9d29de258e9df2bd177fe0e7b06b8e02e6abe2a394c8abdc3510d5f76dd50b1'),
-    'GameMode': ('fn_21322','e2d979944d897fcba75ebaa02beb72d48149be5760e997e64d648b79fea95159'),
+    'GameMode': ('fn_21322','d0bc56ccaa551ca731e2edcaf613b360580b514f49c4e6606da78a3a8d0609c0'),
 }
 
 
@@ -31,7 +31,7 @@ DEFINITIONS = {
         'fn_08213':'41295e57d9f96db1e97b8130c4d19b6f6873b06d1aa53142a66b2aa360880d27',
         'fn_08215':'59bd43aa75b4590e9de621a85d4b5dcc168ebccf1589dc4e194e671a7e3b20f3'},
     'Utility/Text/TextTokens': {'gl_24543':'92886976fd5eff8bc22b21f4aabdb87fe460f1583ae6c47df0333808c01c65bb'},
-    'UI/Window/WindowRegistration': {'fn_17219':'57dc3b636a6f6e89fba120608fb34fc410d610d5a8fa12bc332b935e5f8c6192'},
+    'UI/Window/WindowRegistration': {'fn_17219':'de2e1f699b74f9554c409388c75552708d7d99e9d696e3ddb29dec01088457f1'},
 }
 
 
@@ -143,7 +143,7 @@ def main():
         generated[name]=transform(source.read_bytes(),name)
     methods,origins=definitions()
     manager=(ROOT/'upstream/rodecomp/Source/Client/Mode/ModeMgr.cpp').read_bytes()
-    if sha256(manager).hexdigest()!='f51fe958b6b69a7f881fcfa8397172361c93498db16f884ad7db98a3e4901c52':
+    if sha256(manager).hexdigest()!='2ef2ddf5c9a0192fd88da16c922159b79b620c0229af9f1172463fd230dd2528':
         raise ValueError('Review manager globals and base virtual definitions')
     code,mapping=generated['ModeMgr']
     first,last=mapping['original']

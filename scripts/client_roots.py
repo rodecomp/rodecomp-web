@@ -31,7 +31,7 @@ EXCLUDED={
             'GetModuleBaseNameA','RagexeModule','RagexeProcess','SakexeModule','SakexeProcess',
             'RagexereModule','RagexereProcess','RagtestexeProcess','SaktestexeProcess')},
         **dict.fromkeys(('RemovePath','RestartFromCommandLine','ApplyAiPatch','ExitForProtectionCheck',
-                         'AcquireInstanceMutex','StartClientProcess','ReplaceClientExecutable','UpdateDataPak'),PATCHER),
+                         'AcquireInstanceMutex','StartProgramWithLaunchArguments','ReplaceClientExecutable','UpdateDataPak'),PATCHER),
         'DestroyApplicationWindow':'closes the desktop window, which the page owns',
         **dict.fromkeys(('IsApplicationActive','IsWindows9x'),UNUSED),
         'InitApp':STARTUP,'WinMain':STARTUP},
