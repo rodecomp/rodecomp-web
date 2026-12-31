@@ -1,6 +1,7 @@
 #pragma once
 #include "RendererWebGL/WebGLDevice.h"
 
+using LONGLONG = std::int64_t;
 // D3D9 wire values index RendererCore's fixed state blocks and feed its shader keys.
 inline constexpr HRESULT E_INVALIDARG = -2147024809;
 enum D3DRENDERSTATETYPE {

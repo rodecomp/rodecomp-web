@@ -20,6 +20,7 @@ def main():
                         '-msimd128', '-msse2', '-Ibuild/corebridge',
                         '-I.', '-Irenderer', '-Irenderer/RendererWebGL/include', '-Icompat/include',
                         '-I'+GRAPHICS, '-I'+GRAPHICS+'/RendererCore', 'build/corebridge/RenderDevice.cpp',
+                        '-Iupstream/rodecomp/Source', '-Iplatform', '-include', 'platform/mode_edit.h', 'build/corebridge/NativeWorld.cpp',
                         'renderer/RendererWebGL/WebGLDevice.cpp', 'tests/corebridge/render.cpp',
                         '-sMIN_WEBGL_VERSION=2', '-sMAX_WEBGL_VERSION=2', '-sASSERTIONS=1',
                         '-sMODULARIZE=1', '-sEXIT_RUNTIME=1', '-o', (out/'test.js').relative_to(ROOT).as_posix()], cwd=ROOT, check=True)

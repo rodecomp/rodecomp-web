@@ -50,6 +50,15 @@ async function start({canvas,content,folder,stream:streamed,windowState,plugins,
         files.find=path => rooms.get(path) ?? find(path);
         files.place=path => rooms.has(path) ? null : place(path); // Nothing to download.
     }
+    // Files that plugins have inside their DLL on the desktop: {plugin: {id: bytes}}.
+    const resources={};
+    await Promise.all(['DamageDigits','EnhancedWater','TorchFire'].filter(name => name in (plugins ?? {})).map(async name => {
+        const response=await fetch(name+'.bin');
+        if (!response.ok) throw new Error(`${name}.bin: HTTP ${response.status}`);
+        const bytes=new Uint8Array(await response.arrayBuffer()), length=new DataView(bytes.buffer).getUint32(0,true), files=resources[name]={};
+        let at=4+length;
+        for (const [id,size] of JSON.parse(new TextDecoder().decode(bytes.subarray(4,at)))) files[id]=bytes.subarray(at,at+=size);
+    }));
     const fonts=await createText([fetchSync('/font')]);
     const decoders=new Map([[949,'euc-kr'],[129,'euc-kr'],[65001,'utf-8'],[1252,'windows-1252'],[0,'windows-1252']]
         .map(([page,name]) => [page,new TextDecoder(name)]));
@@ -62,7 +71,7 @@ async function start({canvas,content,folder,stream:streamed,windowState,plugins,
         return encodeScreenshot(pixels,width,height,{bottomUp:false});
     };
     client=await Module({
-        canvas, sound, gameStream:connection, plugins, preview:scene,
+        canvas, sound, gameStream:connection, plugins, resources, preview:scene,
         preRun:[module => {
             for (const root of ['archive','loose']) {
                 module.FS.mkdir('/'+root);

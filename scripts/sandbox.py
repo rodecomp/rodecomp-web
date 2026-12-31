@@ -13,7 +13,7 @@ IMAGE = 'emscripten/emsdk@sha256:90b757eb11fa9a0e3ce4d2d9f76d932a56018e4accc37b5
 def snapshot():
     pins = json.loads((ROOT / 'upstream.lock').read_text())
     result = {}
-    for key, name in [('game', 'rodecomp'), ('plugins', 'rodecomp-plugins'), ('scenes', 'rodecomp-scenes')]:
+    for key, name in [('game', 'rodecomp'), ('plugins', 'rodecomp-plugins'), ('scenes', 'rodecomp-scenes'), ('reshade', 'reshade')]:
         repo = ROOT / 'upstream' / name
 
         def git(*args):
@@ -39,7 +39,7 @@ def source_mount(pins):
     """Copy the pinned sources once: reading them through a desktop bind mount dominates builds."""
     if sys.platform == 'linux':
         return []
-    volume = 'rodecomp-web-' + '-'.join(pins[key]['tree'][:16] for key in ('game', 'plugins', 'scenes'))
+    volume = 'rodecomp-web-' + '-'.join(pins[key]['tree'][:12] for key in ('game', 'plugins', 'scenes', 'reshade'))
     subprocess.run(['docker', 'run', '--rm', '--network=none', '-v', f'{ROOT / "upstream"}:/in:ro',
                     '-v', f'{volume}:/out', IMAGE, 'sh', '-ec', '''
         exec 9>/out/.lock

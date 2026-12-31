@@ -1,5 +1,6 @@
 #include "WebGLDevice.h"
 #include "Shaders.h"
+#include <RendererCore/NativeWorld.h>
 #include <emscripten/html5_webgl.h>
 #include <algorithm>
 #include <climits>
@@ -20,7 +21,7 @@ struct Image {
     GLuint color = 0, framebuffer = 0, depth = 0;
 
     void destroy() {
-        if (depth) glDeleteRenderbuffers(1, &depth);
+        if (depth) glDeleteTextures(1, &depth);
         if (framebuffer) glDeleteFramebuffers(1, &framebuffer);
         if (color) glDeleteTextures(1, &color);
         color = framebuffer = depth = 0;
@@ -42,10 +43,13 @@ struct Image {
         if (!target) return true;
         attach();
         if (scene) {
-            glGenRenderbuffers(1, &depth);
-            glBindRenderbuffer(GL_RENDERBUFFER, depth);
-            glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT24, w, h);
-            glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, depth);
+            // A texture, because effect plugins read it. The stencil is theirs.
+            glGenTextures(1, &depth);
+            glBindTexture(GL_TEXTURE_2D, depth);
+            glTexStorage2D(GL_TEXTURE_2D, 1, GL_DEPTH24_STENCIL8, w, h);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+            glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_TEXTURE_2D, depth, 0);
         }
         auto status = glCheckFramebufferStatus(GL_FRAMEBUFFER);
         if (glGetError() == GL_NO_ERROR && status == GL_FRAMEBUFFER_COMPLETE) return true;
@@ -83,13 +87,17 @@ GLenum blend(UINT value, bool source, bool target) {
     return factors[value];
 }
 
-struct Device final : NativeDevice {
+struct Device final : NativeDevice, NativeWorldDevice {
     EMSCRIPTEN_WEBGL_CONTEXT_HANDLE context = 0;
     Image scene{}, white{1,1};
     GLint limit = 0;
     GLuint program = 0, vao = 0, buffers[3]{}, samplers[8]{};
     UINT lastKey = ~0u;
     bool initialized = false;
+    // An effect plugin's state is bound. Kept until this renderer draws again, so that a run of effect draws
+    // binds its state once. NativeWorldContext::queue changes whenever it was replaced.
+    bool foreign = false;
+    uint64_t generation = 0, bindings = 0;
     std::unordered_map<void*, Texture> textures;
     Pixels scratch;
     std::vector<GLuint> wide;
@@ -148,6 +156,7 @@ struct Device final : NativeDevice {
         glDisable(GL_SAMPLE_ALPHA_TO_COVERAGE);
         glDisable(GL_SAMPLE_COVERAGE);
         glColorMask(true,true,true,true);
+        glStencilMask(~0u);
         glFrontFace(GL_CCW);
         glDepthRangef(0,1);
         glClearDepthf(1);
@@ -165,13 +174,42 @@ struct Device final : NativeDevice {
         glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, buffers[1]);
         glBindBufferBase(GL_UNIFORM_BUFFER, 0, buffers[2]);
         lastKey = ~0u;
+        foreign = false;
+        ++bindings;
         scene.bind();
+    }
+    void own() {
+        if (foreign) baseline();
     }
     void BindQueueContext(QueueContext&) override {
         if (active()) baseline();
     }
+    NativeWorldApi WorldApi() const override { return NativeWorldApi_OpenGL; }
+    bool BeginWorldCallback(NativeWorldContext& c) override {
+        if (!active()) return false;
+        c.api = NativeWorldApi_OpenGL;
+        c.width = scene.w;
+        c.height = scene.h;
+        c.frameCount = 1;
+        c.device = generation;
+        c.queue = bindings;
+        c.list = scene.framebuffer;
+        c.scene = c.sceneView = scene.color;
+        c.sceneFormat = GL_RGBA8;
+        c.depth = c.depthView = scene.depth;
+        c.depthFormat = GL_DEPTH24_STENCIL8;
+        return true;
+    }
+    void EndWorldCallback() override { foreign = true; }
+    bool CallbackTexture(GpuResource* texture, uint64_t& image, uint64_t& view) override {
+        auto* t = texture ? lookup(*texture) : nullptr;
+        if (texture && !t) return false;
+        image = view = t ? t->image.color : white.color;
+        return true;
+    }
     HRESULT Initialize(HWND, UINT w, UINT h, const char*, bool) override {
         shutdown();
+        ++generation;
         context = emscripten_webgl_get_current_context();
         if (!context || emscripten_is_webgl_context_lost(context)) return E_FAIL;
         GLint maxRender, viewport[2], range[2], precision;
@@ -215,6 +253,7 @@ struct Device final : NativeDevice {
         if (!active()) return E_FAIL;
         if (!w || !h || (w == scene.w && h == scene.h)) return S_OK;
         if (!fits(w,h)) return E_FAIL;
+        own();
         Image next{w,h};
         if (!next.allocate(true,true)) {
             scene.bind();
@@ -232,6 +271,7 @@ struct Device final : NativeDevice {
     }
     HRESULT Present(bool) override {
         if (!active()) return E_FAIL;
+        own();
         int w,h;
         if (emscripten_webgl_get_drawing_buffer_size(context,&w,&h) != EMSCRIPTEN_RESULT_SUCCESS) return E_FAIL;
         glBindFramebuffer(GL_READ_FRAMEBUFFER, scene.framebuffer);
@@ -252,6 +292,7 @@ struct Device final : NativeDevice {
         // Monotonic generation tokens, never GL names or recyclable object addresses.
         static uintptr_t generation = 0;
         if (!active() || resource.native || generation == UINTPTR_MAX || !fits(resource.width,resource.height)) return false;
+        own();
         Image image{resource.width,resource.height};
         bool ok = image.allocate(target);
         if (target) scene.bind();
@@ -275,12 +316,15 @@ struct Device final : NativeDevice {
         auto* out = t->rgba.data() + y*resource.width + x;
         for (UINT row=0; row<h; ++row)
             std::transform(pixels+row*pitch, pixels+row*pitch+w, out+row*resource.width, swapRB);
-        if (active()) t->image.upload(out,x,y,w,h);
+        if (!active()) return;
+        own();
+        t->image.upload(out,x,y,w,h);
     }
     void CopyTexture(GpuResource& dst, GpuResource& src) override {
         auto* a = lookup(src);
         auto* b = lookup(dst);
         if (!a || !b || a == b || !active()) return;
+        own();
         UINT w = std::min(src.width,dst.width), h = std::min(src.height,dst.height);
         a->image.attach();
         b->image.attach();
@@ -299,6 +343,7 @@ struct Device final : NativeDevice {
     }
     Pixels ReadScene() override {
         if (!active()) return {};
+        own();
         scene.bind();
         Pixels data(scene.w*scene.h);
         glReadPixels(0,0,scene.w,scene.h,GL_RGBA,GL_UNSIGNED_BYTE,data.data());
@@ -307,6 +352,7 @@ struct Device final : NativeDevice {
     }
     void WriteScene(const DWORD* data) override {
         if (!active() || !data) return;
+        own();
         scratch.resize(scene.w*scene.h);
         std::transform(data,data+scratch.size(),scratch.begin(),swapRB);
         scene.upload(scratch.data(),0,0,scene.w,scene.h);
@@ -314,6 +360,7 @@ struct Device final : NativeDevice {
     void Blit(GpuResource& source, const RECT& from, const RECT& to) override {
         auto* t = lookup(source);
         if (!active() || !t) return;
+        own();
         t->image.attach();
         glBindFramebuffer(GL_READ_FRAMEBUFFER,t->image.framebuffer);
         glBindFramebuffer(GL_DRAW_FRAMEBUFFER,scene.framebuffer);
@@ -324,13 +371,14 @@ struct Device final : NativeDevice {
     void Clear(GpuResource* target, bool color, bool depth, DWORD argb) override {
         auto* im = destination(target);
         if (!active() || !im) return;
+        own();
         im->bind();
         if (color) glClearColor(((argb>>16)&255)/255.f, ((argb>>8)&255)/255.f, (argb&255)/255.f, (argb>>24)/255.f);
         if (depth && !target) {
             glDepthMask(true);
             lastKey = ~0u;
         }
-        glClear((color ? GL_COLOR_BUFFER_BIT : 0) | (depth && !target ? GL_DEPTH_BUFFER_BIT : 0));
+        glClear((color ? GL_COLOR_BUFFER_BIT : 0) | (depth && !target ? GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT : 0));
         if (target) scene.bind();
     }
     void pipeline(UINT key, bool target) {
@@ -365,6 +413,7 @@ struct Device final : NativeDevice {
         if (!active() || !im || !vertices || !count || !vertexCount || stride < uv1+8 || stride > 255 || stride%4 ||
             vertexCount > INT_MAX/stride || count > INT_MAX/4 || (!indices && count > vertexCount) ||
             topology < 1 || topology > 5 || c.targetWidth != im->w || c.targetHeight != im->h) return;
+        own();
         bool expand = false;
         if (indices) {
             for (UINT i=0; i<count; ++i) {

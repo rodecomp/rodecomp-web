@@ -40,7 +40,7 @@ def bundle():
         out.mkdir()
         run('em++','-std=c++20','-O2','-fexceptions','-fdeclspec','-msimd128','-msse2',
             '-I.','-Ibuild/corebridge','-Ibuild/codec','-Irenderer','-Irenderer/RendererWebGL/include','-Icompat/include',
-            'build/corebridge/RenderDevice.cpp',
+            'build/corebridge/RenderDevice.cpp','build/corebridge/NativeWorld.cpp','-include','platform/mode_edit.h',
             '-I'+GRAPHICS,'-I'+GRAPHICS+'/RendererCore','-Ibuild/viewer-text','-Iupstream/rodecomp/Source',
             '-Ibuild/projection','web/scene.cpp','platform/ground/Ground.cpp','platform/world/World.cpp',
             'compat/angles/ClientAngles.cpp',

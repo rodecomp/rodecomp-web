@@ -1,0 +1,20 @@
+name = "RenderLayer"
+category = "Graphics"
+version = "0.8.4"
+description = "Base plugin: lets graphics effect plugins work the same way on every renderer. It draws nothing itself."
+# Takes the place of the desktop plugin of this name and version, and uses these of its sources and ReShade's.
+replaces = "0.8.4"
+sources = [
+  "Program.cpp",
+  "RenderLayerApi.cpp",
+  "ThirdParty/reshade/source/effect_codegen_glsl.cpp",
+  "ThirdParty/reshade/source/effect_expression.cpp",
+  "ThirdParty/reshade/source/effect_lexer.cpp",
+  "ThirdParty/reshade/source/effect_parser_exp.cpp",
+  "ThirdParty/reshade/source/effect_parser_stmt.cpp",
+  "ThirdParty/reshade/source/effect_preprocessor.cpp",
+  "ThirdParty/reshade/source/effect_symbol_table.cpp",
+]
+
+[vendor]
+includes = ["ThirdParty/reshade/include", "ThirdParty/reshade/source"]

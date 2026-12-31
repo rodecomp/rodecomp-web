@@ -3,6 +3,8 @@
 A plugin is a folder with a plugin.toml: the desktop ones in upstream/rodecomp-plugins and the ones
 written for this client in platform/plugins/web. Nothing else lists them. manifests.json in the
 output names the linked ones, in load order, and says why each of the others was left out.
+One written for this client takes the place of the desktop one of its name with `replaces`, the version
+it was written for. Its `sources` name the files it takes from that one's folder and from ThirdParty.
 
 Needs the objects of scripts/contracts.py --gate modes. The linker's --wrap option
 sends all calls of a hooked function to a generated stub, which calls through the slot. The slot
@@ -26,7 +28,7 @@ PLUGINS=ROOT/'upstream/rodecomp-plugins/Plugins'
 WEB=ROOT/'platform/plugins/web' # Plugins written for this client only.
 OUT=ROOT/'build/modes/plugins'
 # platform/plugins/host.cpp provides the functions of these, so others may depend on them.
-PROVIDED={'SleepDelays':'the browser paces the frames','GrfsEmbedded':'the page already opens the archives that DATA.INI lists'}
+PROVIDED={'SleepDelays':'the browser paces the frames','BenchmarkScene':'the previews already have it','GrfsEmbedded':'the page already opens the archives that DATA.INI lists'}
 MANAGER=PLUGINS.parent/'tools/plugin-manager/crates' # The desktop plugin manager, whose list and words the dashboard uses.
 # Recommended here besides the manager's own list: they make the game faster in a browser as well.
 FASTER=('ActorInstances','FastItemTable','ResourceNameCache','UiDrawCache')
@@ -36,6 +38,21 @@ READABLE=('TranslateText',)
 FIXED={('ClientInfo','FixedServer'):'127.0.0.1:6900'}
 # The parts of the manager's window texts that the dashboard shows.
 WINDOW=('category','common','dep','details','list','listedit','menu','overview','preview','recommended','run','setting','status','top')
+# Changes to desktop sources that nothing around them can provide: {file: [(old, new)]}. Each old text must be there exactly once.
+EDITS={'Graphics/Grass/GrassMap.cpp':[
+    # The client has one thread, so the worker builds one chunk of grass after each frame that asks for some. It has no disk cache.
+    ('#include <share.h>\n',''),
+    ('_wfsopen(path, L"rb", _SH_DENYWR)','_wfopen(path, L"rb")'),
+    ('_wfsopen(path, L"wb", _SH_DENYRW)','_wfopen(path, L"wb")'),
+    ('if (!CreateDirectoryW(path.c_str(), nullptr) && GetLastError() != ERROR_ALREADY_EXISTS) return {};',''),
+    ('      for (;;) {\n        Request job;','      do {\n        Request job;'),
+    ('          c.wake.wait(lock, [&] { return c.stop || (!c.collecting && !c.queue.empty()); });\n          if (c.stop) return;\n',
+     '          if (c.stop || c.collecting || c.queue.empty()) return;\n'),
+    ('        if (disk && !loaded) Store(path, job.key, chunk.get());\n      }\n','        if (disk && !loaded) Store(path, job.key, chunk.get());\n      } while (false);\n'),
+    ('    if (!c.worker.joinable()) c.worker = std::thread(Work);\n    c.wake.notify_one();\n','    Work();\n')]}
+# Globals that several plugins have under one name, which is no conflict between DLLs.
+PRIVATE=('g_host',)
+THIRD_PARTY={'ThirdParty/reshade/':'upstream/reshade/'} # What a plugin's manifest calls a library: where it is here.
 NM='/emsdk/upstream/bin/llvm-nm'
 LIBRARIES=Path('/emsdk/upstream/emscripten/cache/sysroot/lib/wasm32-emscripten')
 VALUES={0x7f:'i32',0x7e:'i64',0x7d:'f32',0x7c:'f64'}
@@ -144,13 +161,32 @@ def native_name(decorated):
     if found:=re.fullmatch(r'\?\?([01])(\w+)@@[QU]AE@XZ',decorated): return f"_ZN{part(found[2])}{'CD'[int(found[1])]}2Ev"
     if found:=re.fullmatch(r'\?\?0(\w+)@@QAE@(H+)@Z',decorated): return f"_ZN{part(found[1])}C2E{'i'*len(found[2])}"
     if found:=re.fullmatch(r'\?(\w+)@@YA.*XZ',decorated): return f'_Z{part(found[1])}v'
+    if found:=re.fullmatch(r'\?(\w+)@\?\$(\w+)@[VU](\w+)@@@@SA.*XZ',decorated): return f'_ZN{part(found[2])}I{part(found[3])}E{part(found[1])}Ev'
     if found:=re.fullmatch(r'\?(\w+)@(\w+)@@[QU]AE.*XZ',decorated): return f'_ZN{part(found[2])}{part(found[1])}Ev'
     return None
 
 
+def virtual_function(symbol):
+    """The function that ro::VirtualTarget<&Class::Function>::target names inside its template argument, or None."""
+    found=re.fullmatch(r'_ZN2ro13VirtualTargetIXadL(_Z\w+)EEE6targetE',symbol)
+    if not found: return None
+    # A repeated type is written as its place among the parts of the name, in base 36. Here ro and VirtualTarget come first.
+    digits='0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ'
+    def place(match):
+        value=int(match[1],36)-2
+        return 'S_' if value<0 else f"S{digits[value//36] if value>35 else ''}{digits[value%36]}_"
+    return re.sub(r'S([0-9A-Z]+)_',place,found[1])
+
+
+def third_party(path):
+    """Where a library's folder or file is here, or None."""
+    return next((here+path[len(name):] for name,here in THIRD_PARTY.items() if path.startswith(name)),None)
+
+
 def unsupported(manifest,text):
     """Why the browser cannot run a plugin, as far as its manifest and source tell, or None."""
-    if 'rust' in manifest or 'vendor' in manifest: return 'it brings a library built for Windows'
+    vendor=manifest.get('vendor',{})
+    if 'rust' in manifest or vendor.keys()-{'includes'} or not all(map(third_party,vendor.get('includes',[]))): return 'it brings a library built for Windows'
     if re.search(r'\bHookSystem\(',text): return 'it changes a Windows function'
     for key,setting in manifest.get('settings',{}).items():
         if 'path' in (setting['type'],setting.get('of')) and setting.get('kind')=='directory': return f'its setting {key} names a folder on the PC'
@@ -166,13 +202,23 @@ def discover():
     for path in (*PLUGINS.glob('*/*/plugin.toml'),*WEB.glob('*/plugin.toml')):
         manifest=tomllib.loads(path.read_text(encoding='utf-8'))
         name,settings=manifest['name'],manifest.get('settings',{})
+        replaced=found.pop(name,None) if 'replaces' in manifest else None
         if name!=path.parent.name or name in found: raise ValueError(f'{path}: the name must be its folder and unique')
+        if 'replaces' in manifest and (not replaced or replaced['manifest']['version']!=manifest['replaces']):
+            raise ValueError(f'{path}: review the desktop plugin, which is not version {manifest["replaces"]}')
         for key,setting in settings.items():
             if why:=plugin_toml.check_declaration(setting,False): raise ValueError(f'{name}.{key}: {why}')
         if why:=plugin_toml.check_conditions(settings): raise ValueError(f'{name}: {why}')
-        sources=sorted(path.parent.glob('*.cpp'))
+        folders=[path.parent.relative_to(ROOT).as_posix(),*(replaced['folders'] if replaced else [])]
+        sources=[*sorted(path.parent.glob('*.cpp')),*(ROOT/(third_party(source) or f'{folders[1]}/{source}') for source in manifest.get('sources',[]))]
         text='\n'.join(source.read_text(encoding='utf-8') for source in sources)
-        found[name]=dict(manifest=manifest,folder=path.parent.relative_to(ROOT).as_posix(),sources=[source.name for source in sources],
+        resources={int(number):path.parent/file for script in path.parent.glob('*.rc')
+                   for number,file in re.findall(r'^(\d+) RCDATA "([^"]+)"',script.read_text(encoding='utf-8'),re.M)}
+        found[name]=dict(manifest=manifest,folders=folders,sources=[source.relative_to(ROOT).as_posix() for source in sources],
+                         includes=[third_party(include) for include in manifest.get('vendor',{}).get('includes',[]) if third_party(include)],
+                         resources={number:file.relative_to(ROOT).as_posix() for number,file in sorted(resources.items()) if file.is_file()},
+                         # What it asks other plugins' DLLs for.
+                         asks=sorted(set(re.findall(r'\bGetProcAddress\([^;]*?"(\w+)"',text))),
                          named=sorted(set(re.findall(r'(?:HookNamed\(\s*host,|->Resolve\()\s*"([^"]+)"',text))),
                          # Others look these up in the DLL, so several plugins use the same names.
                          exports=sorted(set(re.findall(r'^RO_PLUGIN_EXPORT\b[^(\n]*?(\w+)\(',text,re.M))-{'RoPlugin_Init'}),
@@ -289,15 +335,22 @@ def stubs(points,types,complete):
     return '\n'.join(lines)+'\n'
 
 
-def table(linked,named):
+def table(linked,named,shared,modules):
     """The linked plugins, as host.cpp declares them. needs holds plugin names, each followed by a comma."""
     units=','.join(f'{{"{name}","{manifest["version"]}","{"".join(other+"," for other in manifest.get("dependencies",{}) if other not in PROVIDED)}",RoPlugin_Init_{name}}}'
                    for name,manifest in linked.items())
     names=','.join(f'{{{json.dumps(decorated)},{json.dumps(name)}}}' for decorated,name in named.items())
+    functions=','.join(f'{{"{plugin}","{name}",{symbol}}}' for plugin,name,symbol in shared)
+    handles=','.join(f'{{"{name}",&web_module_{name}}}' for name in modules)
     return '\n'.join([
         '#include "RoPlugin.h"','#include <span>',
         'struct PluginUnit { const char* name; const char* version; const char* needs; bool (*init)(const RoHostApi*); };',
         'struct NamedFunction { const char* decorated; const char* name; };',
+        'struct SharedFunction { const char* plugin; const char* name; void (*function)(); };','struct PluginModule { const char* plugin; void* handle; };',
+        'extern const std::span<const SharedFunction> sharedFunctions;','extern const std::span<const PluginModule> pluginModules;',
+        *(f'extern "C" void {symbol}();' for _,_,symbol in shared),*(f'extern "C" {{ int web_module_{name}; }}' for name in modules),
+        f'static constexpr SharedFunction shared[]={{{functions or "{}"}}};',f'static constexpr PluginModule modules[]={{{handles or "{}"}}};',
+        f'const std::span<const SharedFunction> sharedFunctions(shared,{len(shared)});',f'const std::span<const PluginModule> pluginModules(modules,{len(modules)});',
         'extern const std::span<const PluginUnit> pluginUnits;','extern const std::span<const NamedFunction> namedFunctions;',
         *(f'extern "C" bool RoPlugin_Init_{name}(const RoHostApi*);' for name in linked),
         f'static constexpr PluginUnit units[]={{{units}}};',f'static constexpr NamedFunction named[]={{{names or "{}"}}};',
@@ -327,14 +380,35 @@ def shared_inputs():
     return shared.hexdigest()
 
 
+def adapt_sources():
+    """Write the changed copies of EDITS. Returns {source: its copy}."""
+    copies={}
+    for path,edits in EDITS.items():
+        source=PLUGINS/path
+        text=source.read_text(encoding='utf-8')
+        for old,new in edits:
+            if text.count(old)!=1: raise ValueError(f'{path}: expected {old!r} once, found it {text.count(old)} times')
+            text=text.replace(old,new)
+        copy=OUT/'adapted'/path
+        copy.parent.mkdir(parents=True,exist_ok=True)
+        if not copy.is_file() or copy.read_text(encoding='utf-8')!=text: copy.write_text(text,encoding='utf-8')
+        copies[source.relative_to(ROOT).as_posix()]=copy.relative_to(ROOT).as_posix()
+    return copies
+
+
 def compile_plugins(plugins,shared):
     """Compile each source that is not up to date. Returns {plugin: first error or None}."""
+    adapted=adapt_sources()
     def compile_source(job):
         name,source=job
         plugin,output=plugins[name],OUT/f'{name}-{Path(source).stem}.o'
-        command=compile_unit(f"{plugin['folder']}/{source}",output,'-w','-include','platform/mode_edit.h','-include','platform/mode_settings.h',
-            '-include','atlconv.h','-include','platform/plugins/access.h',f"-I{plugin['folder']}",
-            *(f"-I{plugins[other]['folder']}" for other in needed(plugins,name)),f'-D{name.upper()}_EXPORTS',
+        used=[plugin,*(plugins[other] for other in needed(plugins,name))]
+        command=compile_unit(adapted.get(source,source),output,'-w','-include','platform/mode_edit.h','-include','platform/mode_settings.h',
+            '-include','atlconv.h','-include','platform/plugins/access.h',*(f'-I{folder}' for other in used for folder in other['folders']),
+            *(f'-I{folder}' for other in used for folder in other['includes']),'-Iupstream/rodecomp-plugins/Plugins/Graphics',
+            '-Iupstream/rodecomp-plugins/Plugins/SDK', # After the adapted RoPlugin.h of compile_unit.
+            f'-D{name.upper()}_EXPORTS',
+            f'-D__ImageBase=web_module_{name}',*(f'-D{item}={item}_{name}' for item in PRIVATE),
             *(f'-D{export}={export}_{name}' for export in ('RoPlugin_Init',*plugin['exports'])))
         key=sha256(json.dumps([shared,command]).encode()).hexdigest()
         record=output.with_suffix('.json')
@@ -377,6 +451,13 @@ def compile_scenes(shared):
     with ThreadPoolExecutor(os.cpu_count()) as pool: return list(pool.map(compile_source,jobs))
 
 
+def packed(files):
+    """Files in one: the length of a JSON list of [id, size], that list, then the files."""
+    bodies=[(number,path.read_bytes()) for number,path in files.items()]
+    head=json.dumps([[number,len(body)] for number,body in bodies]).encode()
+    return len(head).to_bytes(4,'little')+head+b''.join(body for _,body in bodies)
+
+
 def build():
     """Run on the host: find the plugins, then compile in the container."""
     from sandbox import run
@@ -384,6 +465,8 @@ def build():
     plugins=discover()
     page=dict(recommended=recommend(plugins),texts=translations(plugins),window=window_texts(),previews=preview_scenes.catalog(plugins))
     (OUT/'rooms.bin').write_bytes(preview_scenes.rooms())
+    for name,plugin in plugins.items():
+        if plugin['resources']: (OUT/f'{name}.bin').write_bytes(packed({number:ROOT/path for number,path in plugin['resources'].items()}))
     media=preview_scenes.media(plugins)
     page['previews']['media']=list(media)
     (OUT/'media.json').write_text(json.dumps(media,ensure_ascii=False),encoding='utf-8')
@@ -408,10 +491,10 @@ def inside():
     types={}
     for path in game: types.update((name,entry) for name,entry in read_object(path)[0].items() if entry[2])
     known=symbols(game)[0]|symbols(sorted(LIBRARIES.glob('*.a')))[0]
-    # The linker and the JavaScript side provide the rest of what a C name may mean here.
-    def absent(name): return name not in known and f'__em_js__{name}' not in known and not re.match(r'__|_?emscripten_|invoke_',name)
+    # The linker, the table and the JavaScript side provide the rest of what a C name may mean here.
+    def absent(name): return name not in known and not name.startswith('web_module_') and f'__em_js__{name}' not in known and not re.match(r'__|_?emscripten_|invoke_',name)
 
-    linked,left,points,named,objects={},{},{},{},[]
+    linked,left,points,named,objects,given={},{},{},{},[],{}
     def link(name,plugin):
         """Add a plugin to the build. Returns why that is impossible, or None."""
         if plugin['reason'] or errors.get(name): return plugin['reason'] or errors[name]
@@ -419,6 +502,7 @@ def inside():
             if other not in linked and other not in PROVIDED: return f'it needs {other}'
         paths=[OUT/f'{name}-{Path(source).stem}.o' for source in plugin['sources']]
         if why:=add(paths,plugin['named']): return why
+        given[name]=symbols(paths)[0]
         linked[name]=plugin['manifest']
         return None
     def add(paths,decorations):
@@ -430,10 +514,9 @@ def inside():
             if function not in types: return f'it needs {decorated}, which this client does not have'
             hooks.setdefault(function,None)
         for symbol in sorted(used):
-            # ro::VirtualTarget<&Class::Function>::target names the function inside the template argument.
-            if found:=re.fullmatch(r'_ZN2ro13VirtualTargetIXadL(_Z\w+)EEE6targetE',symbol):
-                if found[1] not in types: return f'it hooks {shown(found[1])}, which this client does not have'
-                hooks[found[1]]=symbol
+            if function:=virtual_function(symbol):
+                if function not in types: return f'it hooks {shown(function)}, which this client does not have'
+                hooks[function]=symbol
             elif absent(symbol) and f'__em_js__{symbol}' not in defined: return f'it needs {shown(symbol)}, which this client does not have'
         if wide:=[function for function in hooks if any('?' in part for part in types[function][:2])]: return f'it hooks {shown(wide[0])}, whose parameters are not supported'
         # A second copy of an inline function is normal. Of anything else it would stop the link.
@@ -448,7 +531,12 @@ def inside():
     for name,plugin in plugins.items():
         if why:=link(name,plugin): left[name]=why
     if why:=add(scenes,['?GetRenderSystemHolder@@YAPAURenderSystemHolder@@XZ']): raise ValueError(f'The preview scenes cannot be linked: {why}')
-    (OUT/'table.cpp').write_text(table(linked,named),encoding='utf-8')
+    scene='\n'.join(path.read_text(encoding='utf-8') for path in sorted((preview_scenes.OUT/preview_scenes.FOLDER).glob('*')) if path.suffix in ('.cpp','.h'))
+    asked={name for plugin in linked for name in plugins[plugin]['asks']}|set(re.findall(r'(?:GetProcAddress\([^;]*?|k\w*Export\[\] = )"(\w+)"',scene))
+    shared=[(plugin,name,symbol) for plugin in linked for name in sorted(asked)
+            for symbol in (name,f'{name}_{plugin}') if symbol in given[plugin]]
+    modules=[name for name in linked if any(symbol==f'web_module_{name}' for path in plugins[name]['sources'] for symbol in symbols([OUT/f'{name}-{Path(path).stem}.o'])[1])]
+    (OUT/'table.cpp').write_text(table(linked,named,shared,modules),encoding='utf-8')
     subprocess.run(compile_unit(OUT/'table.cpp',OUT/'table.o'),cwd=ROOT,check=True)
     # A constructor has a second name here, for complete objects. MSVC has one function, so both share a slot.
     complete={name.replace('C2E','C1E'):name for name in named.values() if 'C2E' in name and name.replace('C2E','C1E') in types}

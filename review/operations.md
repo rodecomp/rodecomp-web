@@ -238,6 +238,17 @@ A trial build loaded FastItemTable (2 KB) and UiDrawCache (16 KB) from their own
 
 Times are medians of five alternating runs with the speed plugins off. Runs of the same build differed by up to 2 seconds, so they show no clear difference. The timed trial build had its plugins linked in, and two plugin files were tried only in Chromium. Speed in the game was not measured. The trial also needed a hand-made fix to the generated loader, for browser functions without a recorded type.
 
+## Graphics effects on WebGL (2026-12-31)
+
+RenderLayer now runs on WebGL 2, and 112 plugins are linked instead of 95. New are RenderLayer, GraphicsCore, EnhancedWater, Grass, Foliage, Trees, Critters, LitWindows, TorchFire, RealTimeShadows, Antialiasing, PostProcessing, DayNightCycle, DeathGrayscale, SmoothSprites, SmoothMapAnimations and DamageDigits.
+
+- **Shaders:** all 136 translated effect programs compiled and linked in Chromium and Firefox.
+- **In game:** twelve effects together on `prt_fild08` in both browsers, without page errors.
+- **Previews:** the 14 of them with a live scene loaded and kept drawing in both browsers. In Chromium, the pictures of Grass, Critters, LitWindows and DayNightCycle showed no difference between the two sides. For LitWindows and DayNightCycle, the scenes set the time of day through a function that the pinned plugin versions do not have. The cause for Grass and Critters is not confirmed.
+- **Not done yet:** a comparison with the Windows client, and the cost of each effect. The game ran at about 180 frames per second with and without them, which looks like the limit of the display.
+
+Window text now takes its letter sizes from a table measured with Windows' own text drawing. In Firefox the weight and zeny line of the basic information window fits with `1678 / 32400` and `1,587,901,269`.
+
 ## HTTPS and version selection
 
 Use `python scripts/https_viewer.py --cert <certificate-chain> --key <private-key>` on a trusted development machine. Supply a certificate valid for 127.0.0.1. Keep keys outside build output and source control. Open `https://127.0.0.1:9443/`. Only the public viewer directory is served. `python scripts/check_https.py` uses a temporary test certificate and OpenSSL CLI to verify the TLS endpoint, MIME types, CSP, cache and origin constraints. The controller checks the certificate separately; the isolated browser test accepts the temporary certificate. Do not disable browser validation for deployment.

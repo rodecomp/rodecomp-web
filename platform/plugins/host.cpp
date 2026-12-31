@@ -3,6 +3,7 @@
 #include "RoPlugin.h"
 #include "Render/DX7/DeviceOwnerDX7.h"
 #include "atlconv.h"
+#include "mode_files.h"
 #include <cstdarg>
 #include <cstdio>
 #include <cstdlib>
@@ -23,10 +24,14 @@ struct HookPoint {
 };
 struct PluginUnit { const char* name; const char* version; const char* needs; bool (*init)(const RoHostApi*); };
 struct NamedFunction { const char* decorated; const char* name; };
+struct SharedFunction { const char* plugin; const char* name; void (*function)(); }; // One that other plugins look up.
+struct PluginModule { const char* plugin; void* handle; }; // The __ImageBase of a plugin that uses it.
 extern "C" const HookPoint web_hook_points[];
 extern "C" const unsigned web_hook_count;
 extern const std::span<const PluginUnit> pluginUnits;
 extern const std::span<const NamedFunction> namedFunctions;
+extern const std::span<const SharedFunction> sharedFunctions;
+extern const std::span<const PluginModule> pluginModules;
 
 // Module.plugins holds the plugins that are on, each with all its settings: {ActorLookup:{Verify:false}}.
 EM_JS(int,pluginOn,(const char* plugin),{ return UTF8ToString(plugin) in (Module['plugins'] ?? {}) ? 1 : 0; });
@@ -35,6 +40,20 @@ EM_JS(char*,pluginSetting,(const char* plugin,const char* key,int index),{
     let value=Module['plugins']?.[UTF8ToString(plugin)]?.[UTF8ToString(key)];
     if (index>=0) value=value?.[index];
     return value===undefined ? 0 : stringToNewUTF8(String(typeof value==='boolean' ? Number(value) : value));
+});
+// Its settings as the desktop's settings file has them. The caller frees the text.
+EM_JS(char*,pluginManifest,(const char* plugin),{
+    const settings=Object.entries(Module['plugins'][UTF8ToString(plugin)]);
+    return stringToNewUTF8(settings.map(([key,value]) => `[settings.${key}]\ndefault = ${JSON.stringify(value)}\n`).join('\n'));
+});
+// A file inside a plugin's DLL, copied once into the client's memory. Null when there is none.
+EM_JS(void*,pluginResource,(const char* plugin,int id,DWORD* size),{
+    const file=Module['resources']?.[UTF8ToString(plugin)]?.[id];
+    if (!file) return 0;
+    const memory=_malloc(file.length);
+    HEAPU8.set(file,memory);
+    HEAPU32[size>>2]=file.length;
+    return memory;
 });
 EM_JS(int,pluginSettingCount,(const char* plugin,const char* key),{
     const value=Module['plugins']?.[UTF8ToString(plugin)]?.[UTF8ToString(key)];
@@ -138,6 +157,51 @@ const RoHostApi* webPluginApi() { return &api; }
 bool webPluginLoaded(const char* name) { return loaded.contains(name); }
 HMODULE webStartingPlugin() { return const_cast<PluginUnit*>(starting); }
 
+HMODULE webPluginModule(const char* name) {
+    std::string_view wanted=name;
+    if (wanted.ends_with(".dll")) wanted.remove_suffix(4);
+    for (const auto& unit:pluginUnits) if (wanted==unit.name) return pluginOn(unit.name) ? reinterpret_cast<HMODULE>(const_cast<PluginUnit*>(&unit)) : nullptr;
+    return nullptr;
+}
+INT (*webPluginFunction(HMODULE module,const char* name))() {
+    const auto* unit=reinterpret_cast<const PluginUnit*>(module);
+    if (unit<pluginUnits.data() || unit>=pluginUnits.data()+pluginUnits.size()) return GetProcAddress(module,name);
+    for (const auto& item:sharedFunctions)
+        if (!std::strcmp(item.plugin,unit->name) && !std::strcmp(item.name,name)) return reinterpret_cast<INT (*)()>(item.function);
+    return nullptr;
+}
+
+BOOL GetModuleHandleExW(DWORD,const wchar_t*,HMODULE* module) {
+    *module=reinterpret_cast<HMODULE>(const_cast<PluginUnit*>(pluginUnits.data()));
+    return TRUE;
+}
+DWORD GetModuleFileNameW(HMODULE,wchar_t* path,DWORD capacity) {
+    constexpr std::wstring_view name=L"plugins\\Plugin.dll"; // Only its folder is used.
+    if (capacity<=name.size()) return capacity;
+    *std::copy(name.begin(),name.end(),path)=0;
+    return static_cast<DWORD>(name.size());
+}
+BOOL MoveFileExW(const wchar_t* from,const wchar_t* to,DWORD) {
+    const std::string source(ATL::CW2AEX<>(from,CP_ACP)), target(ATL::CW2AEX<>(to,CP_ACP));
+    return std::rename(web::writablePath(source).c_str(),web::writablePath(target).c_str())==0;
+}
+BOOL DeleteFileW(const wchar_t* path) { return DeleteFileA(ATL::CW2AEX<>(path,CP_ACP)); }
+
+struct Resource { DWORD size; void* bytes; };
+void* FindResourceW(HMODULE module,const wchar_t* id,const wchar_t*) {
+    static std::map<std::pair<const char*,int>,Resource> resources;
+    for (const auto& item:pluginModules) {
+        if (item.handle!=reinterpret_cast<void*>(module)) continue;
+        const int number=static_cast<int>(reinterpret_cast<std::uintptr_t>(id));
+        const auto [found,added]=resources.try_emplace({item.plugin,number});
+        if (added) found->second.bytes=pluginResource(item.plugin,number,&found->second.size);
+        return found->second.bytes ? &found->second : nullptr;
+    }
+    return nullptr;
+}
+DWORD SizeofResource(HMODULE,void* resource) { return static_cast<const Resource*>(resource)->size; }
+void* LockResource(void* resource) { return static_cast<const Resource*>(resource)->bytes; }
+
 int DeviceOwnerDX7::RestoreLostSurfaces() { return 0; }
 
 // The browser paces frames, so the game's own frame sleep does not exist here.
@@ -152,6 +216,12 @@ extern "C" EMSCRIPTEN_KEEPALIVE void web_start_plugins() {
         for (size_t end;missing.empty() && (end=needs.find(','))!=needs.npos;needs.remove_prefix(end+1))
             if (!loaded.contains(needs.substr(0,end))) missing=needs.substr(0,end);
         if (!missing.empty()) { log("%s %s: failed, needs %.*s",unit.name,unit.version,static_cast<int>(missing.size()),missing.data()); continue; }
+        if (std::FILE* file=web::openFile(("plugins\\"+std::string(unit.name)+".toml").c_str(),"wb")) {
+            char* text=pluginManifest(unit.name);
+            std::fputs(text,file);
+            std::free(text);
+            std::fclose(file);
+        }
         starting=&unit;
         const bool started=unit.init(&api);
         starting=nullptr;

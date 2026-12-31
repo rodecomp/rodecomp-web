@@ -11,5 +11,9 @@
   },
   "scenes": {
     "sha": "7bf808af55bd784ee53e809006d904879950bc86"
+  },
+  "reshade": {
+    "url": "https://github.com/crosire/reshade.git",
+    "sha": "e613e4daccf26a12c80d95603cc6a8a0cb11e67c"
   }
 }
