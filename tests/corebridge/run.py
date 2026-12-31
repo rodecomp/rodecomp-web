@@ -13,14 +13,14 @@ GRAPHICS = 'upstream/rodecomp-plugins/Plugins/Graphics'
 
 
 def main():
-    subprocess.run([sys.executable, 'renderer/CoreBridge/generate.py'], cwd=ROOT, check=True)
     with TemporaryDirectory(dir=ROOT/'build') as temp:
         out = Path(temp)
         subprocess.run([sys.executable, 'scripts/sandbox.py', 'em++', '-std=c++20', '-O1', '-fdeclspec',
-                        '-msimd128', '-msse2', '-Ibuild/corebridge',
-                        '-I.', '-Irenderer', '-Irenderer/RendererWebGL/include', '-Icompat/include',
-                        '-I'+GRAPHICS, '-I'+GRAPHICS+'/RendererCore', 'build/corebridge/RenderDevice.cpp',
-                        '-Iupstream/rodecomp/Source', '-Iplatform', '-include', 'platform/mode_edit.h', 'build/corebridge/NativeWorld.cpp',
+                        '-msimd128', '-msse2', '-DRENDERERCORE_EXPORTS', '-Iplatform/plugins',
+                        '-I.', '-Irenderer', '-Icompat/include',
+                        '-I'+GRAPHICS, '-I'+GRAPHICS+'/RendererCore', GRAPHICS+'/RendererCore/RenderDevice.cpp',
+                        '-Iupstream/rodecomp/Source', '-Iplatform', '-include', 'renderer/CoreBridge/Windows.h',
+                        GRAPHICS+'/RendererCore/NativeWorld.cpp', 'renderer/CoreBridge/Device.cpp',
                         'renderer/RendererWebGL/WebGLDevice.cpp', 'tests/corebridge/render.cpp',
                         '-sMIN_WEBGL_VERSION=2', '-sMAX_WEBGL_VERSION=2', '-sASSERTIONS=1',
                         '-sMODULARIZE=1', '-sEXIT_RUNTIME=1', '-o', (out/'test.js').relative_to(ROOT).as_posix()], cwd=ROOT, check=True)

@@ -232,7 +232,7 @@ BOOL MessageBeep(UINT) { pageBeep(); return TRUE; }
 
 // The page finds out the player's keyboard layout. It knows the places whose key depends on that, not Enter or Shift.
 EM_JS(UINT,keyAt,(UINT scan),{ return Module['keyAt']?.(scan) ?? 0; });
-UINT MapVirtualKeyA(UINT scan,UINT type) { return type==MAPVK_VSC_TO_VK_EX ? keyAt(scan) : 0; }
+UINT MapVirtualKeyA(UINT scan,UINT type) { constexpr UINT scanToKey=3; return type==scanToKey ? keyAt(scan) : 0; }
 static double cursorX,cursorY;
 extern "C" EMSCRIPTEN_KEEPALIVE void web_mouse_move(double x,double y) { cursorX+=x; cursorY+=y; }
 BOOL GetClientRect(HWND,RECT* area) {

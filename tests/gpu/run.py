@@ -34,7 +34,8 @@ Module.postRun = [() => {
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     subprocess.run([sys.executable, 'scripts/sandbox.py', 'em++', '-std=c++20', '-fdeclspec',
-                    '-Irenderer', '-Irenderer/RendererWebGL/include', '-Icompat/include',
+                    '-I.', '-Irenderer', '-Icompat/include', '-Iplatform',
+                    '-DRENDERERCORE_EXPORTS', '-include', 'renderer/CoreBridge/Windows.h', '-Iupstream/rodecomp/Source',
                     f'-I{GRAPHICS}', f'-I{GRAPHICS}/RendererCore', '-sMIN_WEBGL_VERSION=2',
                     '-sMAX_WEBGL_VERSION=2', '-sASSERTIONS=1', '-sENVIRONMENT=web',
                     'renderer/RendererWebGL/WebGLDevice.cpp', 'tests/gpu/pixels.cpp',

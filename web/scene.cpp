@@ -36,7 +36,7 @@ struct CRendererDX9 : CRenderer {
         constexpr uint16_t indices[]={0,1,2,2,1,3};
         device->state.SetTexture(0,primitive->texture);
         device->state.SetTexture(1,primitive->lightmap);
-        device->Draw(D3DPT_TRIANGLELIST,2,primitive->vertices,4,sizeof(LightmappedVertex),indices,6,true);
+        device->Draw(PRIM_TRIANGLELIST,2,primitive->vertices,4,sizeof(LightmappedVertex),indices,6,true);
     }
 };
 CRendererDX9 renderer;
@@ -78,23 +78,23 @@ float Scene::draw(RenderDevice& device,unsigned width,unsigned height,float panX
         dst.u=src.u; dst.v=src.v;
     };
     auto& state=device.state;
-    state.SetRenderState(D3DRS_ZENABLE,TRUE);
-    state.SetRenderState(D3DRS_ALPHABLENDENABLE,FALSE);
-    state.SetTextureStageState(1,D3DTSS_COLOROP,D3DTOP_MODULATE);
+    state.SetRenderState(RS_ZENABLE,TRUE);
+    state.SetRenderState(RS_ALPHABLENDENABLE,FALSE);
+    state.SetTextureStageState(1,TSS_COLOROP,STAGEOP_MODULATE);
     renderer.device=&device;
     ++renderer.frame;
     const int rect[]={0,0,int(geometry.width)-1,int(ground.rows/2)-1};
     geometry.DrawLit(view,rect,true);
     renderer.device=nullptr;
     state.SetTexture(0,geometry.tiles.front().texture);
-    state.SetTextureStageState(1,D3DTSS_COLOROP,D3DTOP_DISABLE);
+    state.SetTextureStageState(1,TSS_COLOROP,STAGEOP_DISABLE);
     state.SetTexture(1,nullptr);
     if (world.duration) world.sample(int(std::fmod(time,world.duration)),pose);
     const auto& mesh=world.duration ? pose : world.triangles;
     for (size_t i=0;i<mesh.size();i+=3) {
         RenderVertex face[3];
         for (int j=0;j<3;j++) project(face[j],mesh[i+j]);
-        device.Draw(D3DPT_TRIANGLELIST,1,face,3,sizeof(face[0]),nullptr,0,false);
+        device.Draw(PRIM_TRIANGLELIST,1,face,3,sizeof(face[0]),nullptr,0,false);
     }
     RenderVertex actor;
     const float origin[]={0,-.1f,0};

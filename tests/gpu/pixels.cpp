@@ -24,7 +24,7 @@ void quad(DWORD color, UINT key=0, float z=.5f, GpuResource* target=nullptr,
     Vertex vertices[] = {{-.5f,-.5f,z,.25f,color,0,0,0,1,1}, {x,-.5f,z,.25f,color,0,1,0,0,1},
                          {-.5f,y,z,.25f,color,0,0,1,1,0}, {x,y,z,.25f,color,0,1,1,0,0}};
     constexpr uint16_t indices[] = {0,1,2,2,1,3};
-    device->Draw(target,D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST,6,vertices,4,sizeof(Vertex),indices,key,constants,a,b);
+    device->Draw(target,TOPOLOGY_TRIANGLELIST,6,vertices,4,sizeof(Vertex),indices,key,constants,a,b);
 }
 void check(size_t index,DWORD expected) {
     auto pixels=device->ReadScene();
@@ -54,7 +54,7 @@ void addressing(GpuResource& texture) {
                          {-.5f,3.5f,.5f,1,white,0,0,0}, {3.5f,3.5f,.5f,.25f,white,0,1,0}};
     auto draw = [&](UINT mode) {
         constants.address[0]=mode;
-        device->Draw(nullptr,D3D_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP,4,vertices,4,sizeof(Vertex),nullptr,
+        device->Draw(nullptr,TOPOLOGY_TRIANGLESTRIP,4,vertices,4,sizeof(Vertex),nullptr,
                      0,constants,&texture,nullptr);
     };
     draw(3);
@@ -68,7 +68,7 @@ void addressing(GpuResource& texture) {
     std::vector<Vertex> large(65536);
     large.back()={0,0,.25f,1,blue,0,0,0};
     const uint16_t index=65535;
-    device->Draw(nullptr,D3D_PRIMITIVE_TOPOLOGY_POINTLIST,1,large.data(),large.size(),sizeof(Vertex),
+    device->Draw(nullptr,TOPOLOGY_POINTLIST,1,large.data(),large.size(),sizeof(Vertex),
                  &index,0,DrawConstants{4,4},nullptr,nullptr);
     check(0,blue);
     constants.address[0]=3;
@@ -81,7 +81,7 @@ void glyph(GpuResource& texture) {
     constants.stage[0][0]=constants.stage[0][3]=4;
     constants.stage[0][1]=constants.stage[0][4]=2;
     device->Clear(nullptr,true,false,0);
-    constexpr UINT over=keyBlend|D3DBLEND_SRCALPHA|(D3DBLEND_INVSRCALPHA<<keyDstShift);
+    constexpr UINT over=keyBlend|BLEND_SRCALPHA|(BLEND_INVSRCALPHA<<keyDstShift);
     quad(red,over,.5f,nullptr,&texture);
     check(0,0); check(3,0x10400000); check(12,0x40800000); check(15,red);
     glDisable(GL_BLEND);
@@ -94,7 +94,7 @@ void glyph(GpuResource& texture) {
     check(12,0x60408000);
 }
 
-constexpr UINT additive = keyBlend | D3DBLEND_SRCALPHA | (D3DBLEND_DESTALPHA<<keyDstShift);
+constexpr UINT additive = keyBlend | BLEND_SRCALPHA | (BLEND_DESTALPHA<<keyDstShift);
 void effects(UINT size) {
     constants={float(size),float(size)};
     for (DWORD background : {0x00101010u,0x00b0b0b0u}) {

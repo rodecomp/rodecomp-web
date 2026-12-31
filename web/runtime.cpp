@@ -20,7 +20,7 @@ struct Command {
     TextureRef texture;
     Vertex vertices[4];
     const uint16_t* indices;
-    unsigned vertexCount=4, indexCount=6, primitiveType=D3DPT_TRIANGLELIST;
+    unsigned vertexCount=4, indexCount=6, primitiveType=PRIM_TRIANGLELIST;
 };
 struct Texture { TextureRef gpu; int x=0,y=0; };
 struct Input { uint32_t kind; float x,y; };
@@ -141,9 +141,9 @@ int web_step(double time) {
     device->Clear(true,true,0xff142035);
     auto& state=device->state;
     state.Begin();
-    state.SetRenderState(D3DRS_CULLMODE,D3DCULL_NONE);
-    state.SetSamplerState(0,D3DSAMP_ADDRESSU,D3DTADDRESS_CLAMP);
-    state.SetSamplerState(1,D3DSAMP_ADDRESSU,D3DTADDRESS_CLAMP);
+    state.SetRenderState(RS_CULLMODE,CULL_NONE);
+    state.SetSamplerState(0,SAMP_ADDRESSU,ADDRESS_CLAMP);
+    state.SetSamplerState(1,SAMP_ADDRESSU,ADDRESS_CLAMP);
     if (!textures.empty()) {
         const float side=std::min(width,height)*.75f*zoom;
         const float cx=width*.5f+panX,cy=height*.5f+panY;
@@ -153,21 +153,21 @@ int web_step(double time) {
         const float scale=side/(showMap ? 48 : 12);
         Command list[]={quad(diffuse,cx-side/2,cy-side/2,side),
                         quad(actor,cx+actor.x*scale,cy+actor.y*scale,actor.gpu->width*scale)};
-        state.SetRenderState(D3DRS_ZENABLE,FALSE);
-        state.SetRenderState(D3DRS_ALPHABLENDENABLE,TRUE);
-        state.SetRenderState(D3DRS_SRCBLEND,D3DBLEND_SRCALPHA);
-        state.SetRenderState(D3DRS_DESTBLEND,D3DBLEND_INVSRCALPHA);
+        state.SetRenderState(RS_ZENABLE,FALSE);
+        state.SetRenderState(RS_ALPHABLENDENABLE,TRUE);
+        state.SetRenderState(RS_SRCBLEND,BLEND_SRCALPHA);
+        state.SetRenderState(RS_DESTBLEND,BLEND_INVSRCALPHA);
         auto draw=[&](size_t i,auto* v,unsigned nv,const uint16_t* indices,unsigned count) {
             state.SetTexture(0,list[i].texture.get());
-            device->Draw(D3DPT_TRIANGLELIST,count/3,v,nv,sizeof(Vertex),indices,count,false);
+            device->Draw(PRIM_TRIANGLELIST,count/3,v,nv,sizeof(Vertex),indices,count,false);
         };
         if (showMap) {
-            state.SetRenderState(D3DRS_ZENABLE,TRUE);
-            state.SetRenderState(D3DRS_ZWRITEENABLE,FALSE);
+            state.SetRenderState(RS_ZENABLE,TRUE);
+            state.SetRenderState(RS_ZWRITEENABLE,FALSE);
             for (auto& vertex:list[1].vertices) vertex.z=depth;
             draw(1,list[1].vertices,4,list[1].indices,6);
-            state.SetRenderState(D3DRS_ZWRITEENABLE,TRUE);
-            state.SetRenderState(D3DRS_ZENABLE,FALSE);
+            state.SetRenderState(RS_ZWRITEENABLE,TRUE);
+            state.SetRenderState(RS_ZENABLE,FALSE);
             list[0]=quad(textures.back(),8,8,128);
             list[0].vertices[2].y=list[0].vertices[3].y=39.5f;
             draw(0,list[0].vertices,4,list[0].indices,6);

@@ -32,15 +32,15 @@ def bundle():
     subprocess.run([sys.executable,'compat/src/generate_cp949.py'],cwd=ROOT,check=True)
     for module in ('codec','ground','world'):
         subprocess.run([sys.executable, f'platform/{module}/generate.py'], cwd=ROOT, check=True)
-    subprocess.run([sys.executable,'renderer/CoreBridge/generate.py'],cwd=ROOT,check=True)
     manifest = json.loads((BUILD / 'fixtures'/FIXTURE/'manifest.json').read_text())
     if manifest['id']!=FIXTURE: raise ValueError('Fixture identity mismatch')
     with tempfile.TemporaryDirectory(dir=BUILD) as temp:
         out = Path(temp) / 'public'
         out.mkdir()
         run('em++','-std=c++20','-O2','-fexceptions','-fdeclspec','-msimd128','-msse2',
-            '-I.','-Ibuild/corebridge','-Ibuild/codec','-Irenderer','-Irenderer/RendererWebGL/include','-Icompat/include',
-            'build/corebridge/RenderDevice.cpp','build/corebridge/NativeWorld.cpp','-include','platform/mode_edit.h',
+            '-DRENDERERCORE_EXPORTS','-I.','-Ibuild/codec','-Irenderer','-Icompat/include','-Iplatform/plugins',
+            GRAPHICS+'/RendererCore/RenderDevice.cpp',GRAPHICS+'/RendererCore/NativeWorld.cpp','renderer/CoreBridge/Device.cpp',
+            '-include','renderer/CoreBridge/Windows.h',
             '-I'+GRAPHICS,'-I'+GRAPHICS+'/RendererCore','-Ibuild/viewer-text','-Iupstream/rodecomp/Source',
             '-Ibuild/projection','web/scene.cpp','platform/ground/Ground.cpp','platform/world/World.cpp',
             'compat/angles/ClientAngles.cpp',

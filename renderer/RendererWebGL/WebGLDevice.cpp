@@ -79,8 +79,8 @@ struct Texture {
 GLenum blend(UINT value, bool source, bool target) {
     value = OpaqueBlend(value, target);
     if (!value) return source ? GL_ONE : GL_ZERO;
-    if (value == D3DBLEND_BOTHSRCALPHA) return source ? GL_SRC_ALPHA : GL_ONE_MINUS_SRC_ALPHA;
-    if (value == D3DBLEND_BOTHINVSRCALPHA) return source ? GL_ONE_MINUS_SRC_ALPHA : GL_SRC_ALPHA;
+    if (value == BLEND_BOTHSRCALPHA) return source ? GL_SRC_ALPHA : GL_ONE_MINUS_SRC_ALPHA;
+    if (value == BLEND_BOTHINVSRCALPHA) return source ? GL_ONE_MINUS_SRC_ALPHA : GL_SRC_ALPHA;
     constexpr GLenum factors[] = {0, GL_ZERO, GL_ONE, GL_SRC_COLOR, GL_ONE_MINUS_SRC_COLOR,
         GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_DST_ALPHA, GL_ONE_MINUS_DST_ALPHA, GL_DST_COLOR,
         GL_ONE_MINUS_DST_COLOR, GL_SRC_ALPHA_SATURATE, 0, 0, GL_CONSTANT_COLOR, GL_ONE_MINUS_CONSTANT_COLOR};
@@ -404,7 +404,7 @@ struct Device final : NativeDevice, NativeWorldDevice {
             glCullFace(cull == 2 ? GL_FRONT : GL_BACK);
         } else glDisable(GL_CULL_FACE);
     }
-    void Draw(GpuResource* target, D3D_PRIMITIVE_TOPOLOGY topology, UINT count, const void* vertices,
+    void Draw(GpuResource* target, DrawTopology topology, UINT count, const void* vertices,
               UINT vertexCount, UINT stride, const uint16_t* indices, UINT key, const DrawConstants& c,
               GpuResource* first, GpuResource* second) override {
         constexpr GLenum modes[] = {0, GL_POINTS, GL_LINES, GL_LINE_STRIP, GL_TRIANGLES, GL_TRIANGLE_STRIP};

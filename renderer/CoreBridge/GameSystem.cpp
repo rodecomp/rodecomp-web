@@ -1,6 +1,6 @@
 #include "platform/mode_renderer.h"
 #include "CoreBridge/Bridge.h"
-#include "build/corebridge/RenderSystem.h"
+#include <RendererCore/RenderSystem.h>
 #include "Render/DeviceContext/DCSurface.h"
 #include "Render/DX7/RenderSystemDX7.h"
 #include "Contents/Configuration/ServiceOptions.h"

@@ -31,7 +31,20 @@ PLUGINS=ROOT/'upstream/rodecomp-plugins/Plugins'
 WEB=ROOT/'platform/plugins/web' # Plugins written for this client only.
 OUT=ROOT/'build/modes/plugins'
 # platform/plugins/host.cpp provides the functions of these, so others may depend on them.
-PROVIDED={'SleepDelays':'the browser paces the frames','BenchmarkScene':'the previews already have it','PreviewScene':'the previews already have it','GrfsEmbedded':'the page already opens the archives that DATA.INI lists'}
+PROVIDED={'RendererCore':'the client already draws with it, on WebGL','SleepDelays':'the browser paces the frames','BenchmarkScene':'the previews already have it','PreviewScene':'the previews already have it','GrfsEmbedded':'the page already opens the archives that DATA.INI lists'}
+# Reviewed plugins that have no use or no way to work in a browser. The dashboard shows these reasons.
+OUTSIDE={**dict.fromkeys(('RendererDX12','RendererOpenGL','RendererVulkan'),'the browser client draws with WebGL'),
+         **dict.fromkeys(('DX12Diagnostics','RenderDocCapture','Upscaler'),'it only works with DirectX 12'),
+         'VSync':'the browser shows each frame when the screen is ready','LiveResolution':'the page sets the size of the game itself',
+         'WindowFrame':'the game has no window of its own in a browser','WindowIcon':'the game has no window of its own in a browser',
+         'AllowMultipleInstances':'every tab can already run its own game','RelaunchOnRestart':'reloading the page starts the game again',
+         'ProcessPriority':'a page cannot change the priority of its process','ExtraDlls':'a browser cannot load Windows libraries',
+         'KafraArchives':'its archive library is built for Windows','FastObsoleteCheck':'the browser client has no updater for archives',
+         'GrfSlashCommand':'archives cannot be added while the game runs here','ResourcePrefetch':'it reads ahead on threads, which the browser client does not have',
+         'EffectParticlePool':'it replaces the memory functions of Windows','TextWidthCache':'the browser client already remembers measured texts',
+         'SystemTweaks':'it is about the Windows registry, debuggers and Wine','VideoRecorder':'it uses the video encoder of Windows and a folder on the PC',
+         'GameControl':'it is a local server that lets other programs control the game','PerfMonitor':'it is a local server that measures the Windows client',
+         'MapDebug':'it needs GameControl','WebServices':'the browser client has no connection to the web service of a server'}
 MANAGER=PLUGINS.parent/'tools/plugin-manager/crates' # The desktop plugin manager, whose list and words the dashboard uses.
 # Recommended here besides the manager's own list: they make the game faster in a browser as well.
 FASTER=('ActorInstances','FastItemTable','ResourceNameCache','UiDrawCache')
@@ -281,7 +294,7 @@ def discover():
                          named=sorted({*re.findall(r'(?:HookNamed\(\s*host,|->Resolve\()\s*"([^"]+)"',text),*system_functions(text)}),
                          # Others look these up in the DLL, so several plugins use the same names.
                          exports=sorted(set(re.findall(r'^RO_PLUGIN_EXPORT\b[^(\n]*?(\w+)\(',text,re.M))-{'RoPlugin_Init'}),
-                         reason=PROVIDED.get(name) or unsupported(manifest,text))
+                         reason=PROVIDED.get(name) or OUTSIDE.get(name) or unsupported(manifest,text))
     order,path={},[]
     def visit(name):
         if name in order: return

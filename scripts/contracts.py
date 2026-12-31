@@ -12,7 +12,7 @@ from sandbox import ROOT, BUILD, IMAGE, snapshot
 GATES={
     'adapters':[['-m','unittest','discover','-s','tests','-p','test_structural.py']],
     'platform':[['tests/platform/run.py'],['scripts/abi_review.py'],['scripts/layouts.py'],['tests/layouts/test_review.py']],
-    'modes':[['compat/src/generate_cp949.py'],['renderer/CoreBridge/generate.py'],['gateway/parser.py'],['scripts/modes.py'],['scripts/mode_mouse.py'],['scripts/session_headers.py'],['scripts/mode_session.py'],['scripts/mode_windows.py'],['scripts/mode_factory.py'],['scripts/window_lifetimes.py'],['scripts/mode_resources.py'],['scripts/mode_login.py'],['scripts/mode_game.py'],['scripts/mode_records.py'],['scripts/mode_language.py'],['scripts/mode_navigation.py'],['scripts/world_steps.py'],['scripts/fade.py'],['scripts/sandbox.py','sh','-ec',
+    'modes':[['compat/src/generate_cp949.py'],['gateway/parser.py'],['scripts/modes.py'],['scripts/mode_mouse.py'],['scripts/session_headers.py'],['scripts/mode_session.py'],['scripts/mode_windows.py'],['scripts/mode_factory.py'],['scripts/window_lifetimes.py'],['scripts/mode_resources.py'],['scripts/mode_login.py'],['scripts/mode_game.py'],['scripts/mode_records.py'],['scripts/mode_language.py'],['scripts/mode_navigation.py'],['scripts/world_steps.py'],['scripts/fade.py'],['scripts/sandbox.py','sh','-ec',
         '''em++ -std=c++20 -Ibuild/modes tests/mode_steps.cpp -o build/modes/test.js
         node build/modes/test.js
         em++ -std=c++20 -O1 -fexceptions -Ibuild/modes -sASYNCIFY=1 -sEXIT_RUNTIME=1 tests/fade.cpp -o build/modes/fade.js
@@ -79,8 +79,10 @@ GATES={
         mode_compile -Ibuild/platform -c compat/src/path_encoding.cpp -o build/modes/path_encoding.o
         mode_compile -c platform/mode_codepage.cpp -o build/modes/mode_codepage.o
         mode_compile -c platform/mode_images.cpp -o build/modes/mode_images.o
-        for unit in build/corebridge/RenderSystem build/corebridge/Surface build/corebridge/Texture build/corebridge/Renderer build/corebridge/Queues build/corebridge/RenderDevice build/corebridge/NativeWorld renderer/CoreBridge/GameSystem renderer/RendererWebGL/WebGLDevice; do
-            mode_compile -I. -Ibuild/corebridge -Irenderer -Irenderer/RendererWebGL/include -Iupstream/rodecomp-plugins/Plugins/Graphics -Iupstream/rodecomp-plugins/Plugins/Graphics/RendererCore -Iplatform -include platform/mode_edit.h -msimd128 -msse2 -c $unit.cpp -o build/modes/core_${unit##*/}.o
+        # RendererCore's shared files, as the desktop client has them: plugins see every member there. renderer/CoreBridge has the browser's part.
+        core=upstream/rodecomp-plugins/Plugins/Graphics/RendererCore
+        for unit in $core/RenderSystem $core/Surface $core/Texture $core/Renderer $core/Queues $core/RenderDevice $core/NativeWorld renderer/CoreBridge/Device renderer/CoreBridge/Platform renderer/CoreBridge/GameSystem renderer/RendererWebGL/WebGLDevice; do
+            mode_compile -DRENDERERCORE_EXPORTS -fno-access-control -include renderer/CoreBridge/Windows.h -I. -Irenderer -Iupstream/rodecomp-plugins/Plugins/Graphics -I$core -Iplatform -Iplatform/plugins -msimd128 -msse2 -c $unit.cpp -o build/modes/core_${unit##*/}.o
         done
         mode_compile tests/mode_codepage.cpp build/modes/mode_codepage.o build/modes/path_encoding.o -o build/modes/codepage.js
         node build/modes/codepage.js
@@ -145,7 +147,7 @@ GATES={
         node build/world/test.js''']],
     'middleware':[['tests/data/run.py'],['tests/lua/run.py'],['tests/media/check.py']],
     'gpu':[['tests/corebridge/run.py'],['tests/gpu/run.py']],
-    'ui':[['tests/input/check.py'],['tests/text/check.py'],['scripts/check_viewer.py']],
+    'ui':[['tests/input/check.py'],['tests/input/keyboard.py'],['tests/text/check.py'],['scripts/check_viewer.py']],
     'transport':[['-m','unittest','discover','-s','tests/gateway'],['gateway/parser.py'],
         ['scripts/sandbox.py','sh','-ec','''
         em++ -std=c++20 -fdeclspec -Ibuild/gateway -Iupstream/rodecomp/Source gateway/connection.cpp upstream/rodecomp/Source/Network/Connection/PacketQueue.cpp upstream/rodecomp/Source/Network/Packets/PacketLengths.cpp -sMODULARIZE -sEXPORT_ES6 -sENVIRONMENT=node,worker -sEXPORTED_FUNCTIONS=_malloc,_free -sEXPORTED_RUNTIME_METHODS=HEAPU8 -o build/gateway/parser.mjs

@@ -18,7 +18,7 @@ int main() {
         const unsigned* vertices;
         unsigned vertexCount;
         const uint16_t* indices=nullptr;
-        unsigned indexCount=0, primitiveType=D3DPT_TRIANGLELIST, layer=0;
+        unsigned indexCount=0, primitiveType=PRIM_TRIANGLELIST, layer=0;
     };
     std::vector<unsigned> ids(65538);
     for (unsigned i=0;i<ids.size();++i) ids[i]=i;
@@ -48,7 +48,7 @@ int main() {
         device->native->BindQueueContext(queue);
         auto& state=device->state;
         state.Begin();
-        state.SetRenderState(D3DRS_CULLMODE,D3DCULL_NONE);
+        state.SetRenderState(RS_CULLMODE,CULL_NONE);
         glEnable(GL_SCISSOR_TEST);
         glScissor(0,0,0,0);
         glUseProgram(0);
@@ -73,13 +73,13 @@ int main() {
         state.SetTexture(0,pixel);
         const Vertex quad[]={{-1,-1},{10,-1},{10,10},{-1,10}};
         auto draw=[&](bool light=false) {
-            device->Draw(D3DPT_TRIANGLEFAN,2,quad,4,sizeof(Vertex),nullptr,0,light);
+            device->Draw(PRIM_TRIANGLEFAN,2,quad,4,sizeof(Vertex),nullptr,0,light);
         };
         device->Clear(true,true,blue);
         {
             ScopedDeviceStateDX12 saved(state);
-            state.SetRenderState(D3DRS_ALPHATESTENABLE,TRUE);
-            state.SetRenderState(D3DRS_ALPHAFUNC,D3DCMP_NEVER);
+            state.SetRenderState(RS_ALPHATESTENABLE,TRUE);
+            state.SetRenderState(RS_ALPHAFUNC,CMP_NEVER);
             draw();
             assert(device->ReadScene().at(27)==blue);
         }
@@ -93,8 +93,8 @@ int main() {
         assert(device->Resize(6,5)==S_OK);
         device->Clear(true,true,blue);
         state.SetTexture(1,target);
-        state.SetTextureStageState(1,D3DTSS_COLOROP,D3DTOP_SELECTARG1);
-        state.SetSamplerState(1,D3DSAMP_ADDRESSU,D3DTADDRESS_CLAMP);
+        state.SetTextureStageState(1,TSS_COLOROP,STAGEOP_SELECTARG1);
+        state.SetSamplerState(1,SAMP_ADDRESSU,ADDRESS_CLAMP);
         state.SetTexture(0,nullptr);
         draw(true);
         auto scene=device->ReadScene();
