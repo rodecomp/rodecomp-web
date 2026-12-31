@@ -25,6 +25,7 @@ function gather(button) {
 for (const button of $('landing').querySelectorAll('button:not(.link)')) pour(button,gather);
 
 // A pressed button lets its power out: a ring of light and sparks.
+// Listens while capturing, because "Play now" hides itself and then has no position.
 $('landing').addEventListener('click',({target}) => {
     const button=target.closest('button:not(.link)');
     if (!button) return;
@@ -36,7 +37,7 @@ $('landing').addEventListener('click',({target}) => {
             {transform:`translate(${x*far*1.3}px,${y*far*1.3+40}px) rotate(220deg) scale(0)`,opacity:0}],
             {duration:550+Math.random()*450,easing:'cubic-bezier(.15,.7,.4,1)'});
     }
-});
+},true);
 
 const view=name => { for (const part of ['choices','progress','ended']) $(part).hidden=part!==name; };
 const message=text => { $('message').textContent=text; };
