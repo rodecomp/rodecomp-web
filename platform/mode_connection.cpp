@@ -76,7 +76,6 @@ CConnection::CConnection() : m_socket(INVALID_SOCKET), m_address{}, m_deferred(0
 }
 CConnection::~CConnection() = default;
 CRagConnection::CRagConnection() : m_replayMode(0) {}
-CRagConnection::~CRagConnection() = default;
 
 CRagConnection& GetRagConnection() {
     static CRagConnection connection;

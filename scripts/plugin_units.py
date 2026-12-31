@@ -129,15 +129,20 @@ def adapt_sdk():
         old=f'static_assert(sizeof({name}) == sizeof(void*), "only single-inheritance member functions");'
         if text.count(old)!=count: raise ValueError(f'RoPlugin.h: expected {count} size checks of {name}, found {text.count(old)}')
         text=text.replace(old,f'static_assert(sizeof({name}) == 2 * sizeof(void*) || std::is_pointer_v<{name}>);')
-    old='#include <cstring>\n'
+    old='#include <windows.h>\n'
     if text.count(old)!=1: raise ValueError('RoPlugin.h: review its includes')
-    (OUT/'RoPlugin.h').write_text(text.replace(old,old+'#include <type_traits>\n'),encoding='utf-8')
+    text=text.replace(old,'#include <type_traits>\n#include "mode_platform.h"\nHMODULE webStartingPlugin();\n')
+    # All plugins are in one module, so a return address does not tell them apart. They register while they start.
+    text,count=re.subn(r'(  inline HMODULE CallerModule\(void\*)[^)]*\) \{\n.*?\n  \}\n',r'\1) { return webStartingPlugin(); }\n',text,flags=re.S)
+    if count!=1: raise ValueError('RoPlugin.h: review CallerModule')
+    (OUT/'RoPlugin.h').write_text(text,encoding='utf-8')
 
 
 def native_name(decorated):
-    """The name here of a function without parameters that a plugin finds by its MSVC name, or None."""
+    """The name here of a function without parameters (or a constructor with int ones) that a plugin finds by its MSVC name, or None."""
     part=lambda name: f'{len(name)}{name}'
     if found:=re.fullmatch(r'\?\?([01])(\w+)@@[QU]AE@XZ',decorated): return f"_ZN{part(found[2])}{'CD'[int(found[1])]}2Ev"
+    if found:=re.fullmatch(r'\?\?0(\w+)@@QAE@(H+)@Z',decorated): return f"_ZN{part(found[1])}C2E{'i'*len(found[2])}"
     if found:=re.fullmatch(r'\?(\w+)@@YA.*XZ',decorated): return f'_Z{part(found[1])}v'
     if found:=re.fullmatch(r'\?(\w+)@(\w+)@@[QU]AE.*XZ',decorated): return f'_ZN{part(found[2])}{part(found[1])}Ev'
     return None
@@ -242,8 +247,8 @@ def compile_unit(source,output,*extra):
             *extra,'-c',str(source),'-o',str(output)]
 
 
-def stubs(points,types):
-    """points: {function: virtual target symbol or None}."""
+def stubs(points,types,complete):
+    """points: {function: virtual target symbol or None}. complete: {constructor that `new` calls: the one of points whose slot it uses}."""
     lines,originals=[],{}
     for index,name in enumerate(points):
         parameters,results,_=types[name]
@@ -264,6 +269,13 @@ def stubs(points,types):
                 f'\t.type __wrap_{name},@function',f'__wrap_{name}:',f'\t.functype __wrap_{name} {signature}',
                 *(f'\tlocal.get {i}' for i in range(len(parameters))),'\ti32.const 0',f'\ti32.load web_hook_slots+{4*index}',
                 f'\tcall_indirect {signature}','\tend_function']
+    slots={name:index for index,name in enumerate(points)}
+    for name,base in complete.items():
+        parameters,results,_=types[name]
+        signature=f"({', '.join(parameters)}) -> ({', '.join(results)})"
+        lines+=[f'\t.section .text.complete{slots[base]},"",@',f'\t.globl __wrap_{name}',f'\t.type __wrap_{name},@function',
+                f'__wrap_{name}:',f'\t.functype __wrap_{name} {signature}',*(f'\tlocal.get {i}' for i in range(len(parameters))),
+                '\ti32.const 0',f'\ti32.load web_hook_slots+{4*slots[base]}',f'\tcall_indirect {signature}','\tend_function']
     def data(name,rows,align=2,public=True):
         lines.extend([f'\t.section .data.{name},"",@',*([f'\t.globl {name}'] if public else []),f'\t.type {name},@object',f'\t.p2align {align}',
                       f'{name}:',*rows,f'.Lend_{name}:',f'\t.size {name}, .Lend_{name}-{name}'])
@@ -438,10 +450,13 @@ def inside():
     if why:=add(scenes,['?GetRenderSystemHolder@@YAPAURenderSystemHolder@@XZ']): raise ValueError(f'The preview scenes cannot be linked: {why}')
     (OUT/'table.cpp').write_text(table(linked,named),encoding='utf-8')
     subprocess.run(compile_unit(OUT/'table.cpp',OUT/'table.o'),cwd=ROOT,check=True)
-    (OUT/'stubs.s').write_text(stubs(points,types),encoding='utf-8')
+    # A constructor has a second name here, for complete objects. MSVC has one function, so both share a slot.
+    complete={name.replace('C2E','C1E'):name for name in named.values() if 'C2E' in name and name.replace('C2E','C1E') in types}
+    for name in complete: points.pop(name,None)
+    (OUT/'stubs.s').write_text(stubs(points,types,complete),encoding='utf-8')
     subprocess.run(['emcc','-c',OUT/'stubs.s','-o',OUT/'stubs.o'],check=True)
     objects+=[f'build/modes/plugins/{name}.o' for name in ('host','table','stubs')]
-    (OUT/'link.txt').write_text('\n'.join([*objects,*(f'-Wl,--wrap={name}' for name in points)])+'\n',encoding='utf-8')
+    (OUT/'link.txt').write_text('\n'.join([*objects,*(f'-Wl,--wrap={name}' for name in (*points,*complete))])+'\n',encoding='utf-8')
     page=json.loads((OUT/'page.json').read_text(encoding='utf-8'))
     texts={language:{key:text for key,text in found.items() if key.split('.')[0] in linked} for language,found in page['texts'].items()}
     recommended=set(page['recommended'])

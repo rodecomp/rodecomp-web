@@ -22,6 +22,7 @@ UNITS=('Client/Application/Launcher','Client/Application/ApplicationMessages',
 PROCESS='desktop process list, answered by checkClientProcess in platform/mode_guards.cpp'
 PATCHER='desktop patcher or restart, which a page cannot run'
 STARTUP='composed as separate steps in platform/client_modes.cpp and platform/mode_launch.cpp'
+UNUSED='nothing in the game calls it'
 EXCLUDED={
     'Client/Application/Launcher':{
         **{f'{name}Name::operator()':PROCESS for name in (
@@ -30,8 +31,14 @@ EXCLUDED={
             'GetModuleBaseNameA','RagexeModule','RagexeProcess','SakexeModule','SakexeProcess',
             'RagexereModule','RagexereProcess','RagtestexeProcess','SaktestexeProcess')},
         **dict.fromkeys(('RemovePath','RestartFromCommandLine','ApplyAiPatch','ExitForProtectionCheck',
-                         'AcquireInstanceMutex','StartClientProcess','ReplaceClientExecutable'),PATCHER),
+                         'AcquireInstanceMutex','StartClientProcess','ReplaceClientExecutable','UpdateDataPak'),PATCHER),
+        'DestroyApplicationWindow':'closes the desktop window, which the page owns',
+        **dict.fromkeys(('IsApplicationActive','IsWindows9x'),UNUSED),
         'InitApp':STARTUP,'WinMain':STARTUP},
+    'Client/Mode/GameMode':{'SaveApplicationDirectory':UNUSED},
+    'Client/Mode/LoginMode':{'CLoginMode::SendPcBangLogin':UNUSED,'CLoginMode::SendKeycryptErrorInfo':UNUSED,
+        'SendUdp':'only SendKeycryptErrorInfo calls it'},
+    'Client/Application/ApplicationMessages':{'UpdateWindowDrag':'moves the desktop window, which the page owns'},
     'Client/Mode/ModeMgr':{'CModeMgr::Run':'blocking loop, replaced by CModeMgr::Begin and Step'},
 }
 NAME=re.compile(r'([\w:~]+?(?:operator\(\))?)\s*\(')

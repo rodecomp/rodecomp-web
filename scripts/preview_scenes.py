@@ -1,8 +1,7 @@
 """Prepare the desktop manager's preview scenes for this client.
 
-The scenes are the PreviewScene and BenchmarkScene plugins of upstream/rodecomp-scenes, a newer version
-of the plugins than the one the client links. Their sources stay as they are, except for the edits below:
-names that this older game has under another name, and Windows calls that have no meaning in a browser.
+The scenes are the PreviewScene and BenchmarkScene plugins of upstream/rodecomp-scenes, which has its own
+pin. Their sources stay as they are, except for the edits below: Windows calls that have no meaning in a browser.
 Every edit must match exactly as often as stated, so a new version of the scenes cannot pass unnoticed.
 """
 import base64
@@ -18,25 +17,16 @@ FOLDER='Plugins/System/PreviewScene'
 # Plugin.cpp, Room.cpp and Startup.cpp embed a Windows process in the manager. platform/plugins/preview/ replaces them.
 SOURCES=('CameraDemo','Card','CharacterDemo','ChatDemo','Combat','FpsCounter','GraphicsDemo','InterfaceDemo','LiveInfo','LocalPlay','LoginDemo',
          'Overlay','PerformanceDemo','ScreenshotDemo','WindowDemo')
-# source: [(old, new, how often)]. The fields are at the same place in both versions of the game's classes.
+# source: [(old, new, how often)].
 EDITS={
-    'CharacterDemo':[('g_session.attackRange','g_session.storeItemLimit',4),('->isClanMember','->hasSp',1),('CAbleToMakeEffect','EffectActor',1)],
-    'ChatDemo':[('m_autoSaveChat','m_whisperRecord',1),
-                ('(static_cast<std::uint64_t>(found.nFileSizeHigh) << 32) | found.nFileSizeLow','preview::FileSize(found.cFileName)',1)],
-    'GraphicsDemo':[('pc.bodyCostume','pc.bodyStyle',2),('player.damageDest = {position.x, position.z};','player.damageDestX = position.x; player.damageDestZ = position.z;',1),
-                    ('playerGaugeWindow','itemWindow',2),('skillEffect->count','skillEffect->state.count',1),('skillEffect->stateCnt','skillEffect->state.stateCnt',2),
-                    ('SendMsg(nullptr, AM_CHILD_DEAD, 100, 0, 0)','SendMsg(nullptr, AM_CHILD_DEAD, 100, 0, 0, 0, 0, 0)',1),
-                    # One more argument: the shield, which is part of the weapon in the newer version.
-                    ('static_cast<short>(row), 0, 1, 0, 0, 0, 0, 0, 0, 0, "Aura")','static_cast<short>(row), 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, "Aura")',1)],
+    'ChatDemo':[('(static_cast<std::uint64_t>(found.nFileSizeHigh) << 32) | found.nFileSizeLow','preview::FileSize(found.cFileName)',1)],
     'InterfaceDemo':[('#include <d3d9.h>  // before RenderSystemDX9.h\n','',1),('#include "Render/DX9/RenderSystemDX9.h"\n','',1),
-                     ("WindowProc(hWnd, WM_CHAR, '@', 1)",'web_text("@")',1),('playerGaugeWindow','itemWindow',1),('g_session.RefreshPartyWindows()','RefreshPartyWindows(&g_session)',2),('entry.itemType','entry.field_0',1),('entry.price','entry.field_8',1),
+                     ("WindowProc(hWnd, WM_CHAR, '@', 1)",'web_text("@")',1),
                      # The chord is only for this call, and the page's own keyboard state stays as it is.
                      ('    BYTE saved[256];\n    if (!GetKeyboardState(saved)) return;\n    BYTE chord[256]{};\n    chord[VK_CONTROL] = chord[VK_MENU] = 0x80;\n'
                       '    if (!SetKeyboardState(chord)) return;\n','',1),('    SetKeyboardState(saved);\n','',1)],
     # The photographed frame of a PC's window, which this client does not have.
     'WindowDemo':[('#include <dwmapi.h>\n','',1),('    Release();\n    drag.step = -1;\n','',1),('  if (!UserInControl()) drag.elapsed = elapsedMs;\n','',1)],
-    'BenchmarkScene':[('playerGaugeWindow','itemWindow',1)],
-    'PerformanceDemo':[('CAbleToMakeEffect','EffectActor',2),('this->parent','this->state.parent',2),('this->stateCnt','this->state.stateCnt',1)],
 }
 
 
@@ -84,10 +74,7 @@ def rooms():
     names={int(number):path.replace('\\\\','/').lower() for path,number in re.findall(r'\{"([^"]+)", (\d+)\}',(folder/'RoomAssets.inc').read_text(encoding='utf-8'))}
     files={int(number):SCENES/'previews/room'/path for number,path in re.findall(r'(\d+) RCDATA ".*?previews/room/([^"]+)"',(folder/'RoomAssets.rc').read_text(encoding='utf-8'))}
     if not names or names.keys()!=files.keys(): raise ValueError('previews/room: its lists of files differ')
-    # Corrected rooms, until the pinned version has them. ro_lab_wall.rsw: no small wall pieces on top of the large ones.
-    own={path.name:path for path in (ROOT/'platform/plugins/preview/rooms').iterdir()}
-    if unknown:=own.keys()-{path.name for path in files.values()}: raise ValueError(f'No such room files: {sorted(unknown)}')
-    bodies=[(names[number],own.get(files[number].name,files[number]).read_bytes()) for number in sorted(names)]
+    bodies=[(names[number],files[number].read_bytes()) for number in sorted(names)]
     head=json.dumps([[path,len(body)] for path,body in bodies]).encode()
     return len(head).to_bytes(4,'little')+head+b''.join(body for _,body in bodies)
 

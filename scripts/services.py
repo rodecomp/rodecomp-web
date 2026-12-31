@@ -21,13 +21,14 @@ POLICY = {
     'IMESCHLP': ('client', 'IME helper query', 'DOM composition events', 'review input privacy', 'Korean composition, cancellation and focus loss'),
     'libcurl': ('client', 'HTTP lifecycle, options, forms and response info', 'async fetch to approved origins', 'endpoint and data consent', 'CORS denial, timeout, cancellation and status'),
     't2embed': ('client; viewer if text', 'embedded font load and release', 'licensed web font and metrics', 'font web embedding rights', 'missing glyphs, metrics, unload'),
+    'SCSKAppLink': ('client', 'keyboard protection load, start, stop and key translation', 'blocked pending sanctioned browser policy', 'security provider and operator approval', 'missing library leaves input unprotected'),
     'Lua': ('viewer/client if scripts', 'runtime native module and symbol resolution', 'statically register approved modules only', 'audit each module license', 'known require and rejected native module'),
     'self': ('client', 'process resource or module handle', 'DOM resources and WASM diagnostics', 'resource rights and privacy', 'missing UI resource and crash report'),
 }
 DYNAMIC = re.compile(r'\b(LoadLibrary(?:Ex)?[AW]?|GetProcAddress|GetModuleHandle(?:Ex)?[AW]?|dlopen|dlsym|NSLinkModule|NSLookupSymbolInModule)\s*\(')
 FAMILIES = {'UnhandledExceptionHandler.cpp': 'dbghelp', 'ImeHelper.cpp': 'IMESCHLP',
             'CheckGDISchedule.cpp': 'GDI32', 'Connection.cpp': 'ws2_32', 'CURLMgr.cpp': 'libcurl',
-            'EmbedFont.cpp': 't2embed', 'MilesRuntime.h': 'Mss32', 'loadlib.c': 'Lua'}
+            'EmbedFont.cpp': 't2embed', 'KeyboardSecurity.cpp': 'SCSKAppLink', 'MilesRuntime.h': 'Mss32', 'loadlib.c': 'Lua'}
 FORMATS = ('rsm', 'rsm2', 'gr2', 'rsw', 'grf', 'bik')
 LITERAL = re.compile(r'"([^"\n]*?\.(' + '|'.join(FORMATS) + r'))"', re.I)
 

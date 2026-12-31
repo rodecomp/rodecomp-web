@@ -21,6 +21,8 @@ BMP,TGA,PNG,JPEG=range(4)
 WORKER='''
 importScripts('decode.js');
 const ready=create();
+// An async handler hides its failures from the page's error event.
+onunhandledrejection=e => { throw e.reason; };
 onmessage=async ({data:{format,bytes}}) => {
     const m=await ready, at=m._malloc(bytes.length||1);
     m.HEAPU8.set(bytes,at);
@@ -54,7 +56,7 @@ def expected(image,alpha):
 
 def main():
     OUT.mkdir(parents=True,exist_ok=True)
-    objects=['Resource.o','ResourceTransient.o','mode_images.o','BitmapImage.cpp.o','BitmapImageJpeg.cpp.o','BitmapImagePng.cpp.o',
+    objects=['Resource.o','ResourceTransient.o','PakName.cpp.o','mode_images.o','BitmapImage.cpp.o','BitmapImageJpeg.cpp.o','BitmapImagePng.cpp.o',
              *(Path(unit).name+'.o' for unit in C_UNITS if 'zlib' in unit or 'libpng' in unit)]
     run('em++','-std=c++20','-w','-fexceptions','-fdeclspec','-include','windows.h','-Iplatform','-Icompat/include',
         '-Iupstream/rodecomp/Source','tests/images/decode.cpp',*('build/modes/'+name for name in objects),

@@ -1,3 +1,4 @@
+#include "mode_platform.h"
 #include <list>
 #include "Client/Session/Session.h"
 #include "Network/Connection/Connection.h"

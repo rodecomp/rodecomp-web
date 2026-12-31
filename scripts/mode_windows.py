@@ -7,24 +7,24 @@ from structural import CPP, Parser
 
 # Dependencies with dynamic storage must outlive the window manager.
 SOURCES = {
-    'Contents/Messenger/MessengerMember.cpp': ('9c6ef8ec970e4aa3fea81bf21fd64b9cd530a6cd96dc76af533430897a8a711d', 'fn_17213 fn_17262'),
-    'UI/Buttons/UITextButton.cpp': ('b94a1258bfe91dc60564ffef48f88a0a8d3f2e42787162ee61baf5661e6e600c', 'fn_17125'),
-    'UI/Window/FrameFocus.cpp': ('c68a17d90598a9ccca82124b33216023ce2cdf5cb6be0c62a90294dcdeece912', 'fn_17198 fn_17202 fn_17255 fn_17232 fn_17158'),
-    'UI/Window/InputFocus.cpp': ('4b58e2b5f8df2af66812deb9570b12c88a2b813947a88c4e4929e37694637771', 'fn_17256 fn_17257 fn_17258 fn_17259 fn_17197 fn_17260'),
-    'UI/Window/WindowOrdering.cpp': ('743375931da1107d64fc95ccf679ff500b28f0f895528ff765ae7129e93b1b18', 'fn_17184 fn_17190'),
-    'UI/Window/WindowRegistration.cpp': ('a5e0e302564e244549716fe490aeef071869dc2ad8f7b141be34a72da2f19a04', 'fn_17120 fn_17231 fn_17236'),
-    'Contents/Configuration/ServiceConfiguration.cpp': ('1df0364afabc6cb77593dde068e14ec003654ca980c407d61da33f9e0490315a', 'gl_24542'),
-    'Contents/Configuration/ServiceOptions.cpp': ('4d9dd6a39d7b0c84c380ee6295f03732207e85afb952e07ed2eecc76695c56e5', 'gl_24579 fn_06318'),
-    'UI/Window/UIWindow.cpp': ('b003d75355c56d7659b575b6edd0ed5cd5e1c1ef993062574ac339c8778244a7', 'Parent fn_16953 fn_16960 fn_16969 fn_16981 fn_16983 fn_16995 fn_16996 fn_16984'),
-    'UI/Window/WindowMouseHit.cpp': ('59fad357460fc095491cf65c084aecae0d98dabea240fcd4d50a105c008918b4', 'fn_17168 fn_17171'),
-    'UI/Lists/UIDropDownBox.cpp': ('49c9b93b947516f59a54e2a9d4d24b3c82fde6b8702c763d91c4457aad75649a', 'fn_14416'),
-    'UI/Window/WindowRetirement.cpp': ('8b3c8efd10891a2445d2380736d446a195fa829798e03670921ddecbcfa89de4', 'fn_17237'),
-    'UI/Window/UIWindowMgr.cpp': ('011c33b1cb3e56ba1b2b6125c4b4a839bcfa00d982caecf55b606410c74b8081', 'gl_24525 gl_24366 fn_17086 fn_07649 fn_17233 fn_17099 fn_17179 fn_17209 fn_09589 fn_17129 fn_17192 fn_17225 fn_17126 fn_17285 fn_17268 fn_17144 fn_17180'),
+    'Contents/Messenger/MessengerMember.cpp': ('ea82a6af3a65c2eb54caafb757b97f9c46c837f157c701df90cc97f2c5c81475', 'fn_17213'),
+    'UI/Window/FrameFocus.cpp': ('33df431849e915371762c58eaa2bb9f4fb51381184e95fe7bda3a44c7038ff07', 'fn_17198 fn_17202 fn_17255 fn_17232 fn_17158'),
+    'UI/Window/InputFocus.cpp': ('a03a7931a4772006867031fa23c344b6b301312ff3280ed594eff0fcb1b327b4', 'fn_17256 fn_17257 fn_17258 fn_17259 fn_17197 fn_17260'),
+    'UI/Window/WindowOrdering.cpp': ('2307cc2370396694e98a6548fd34edb5cc88c38696df222aba7daac687db313b', 'fn_17184 fn_17190'),
+    'UI/Window/WindowRegistration.cpp': ('4da019afe155a007686b387d83a314e9eaa5eac91bec00cb6e564a2fabc8c965', 'fn_17120 fn_17231 fn_17236 fn_17125 fn_17171 fn_17129'),
+    'Contents/Configuration/ServiceConfiguration.cpp': ('310c72927a90820a022cd688ed7892caabc46abba1ec926cf21910f31c302dda', 'gl_24542'),
+    'Contents/Configuration/ServiceOptions.cpp': ('03d6d9bcb81405c76682ae2720de8549fee0cf10dba5f1d790abd8e7a5f69a4c', 'gl_24579 fn_06318'),
+    'UI/Window/UIWindow.cpp': ('029b8ca0ec98481480b370157bb51fbeacb685a9388740a18ab586f5212ca71b', 'Parent fn_16953 fn_16960 fn_16969 fn_16981 fn_16983 fn_16995 fn_16996 fn_16984'),
+    'UI/Lists/UIDropDownBox.cpp': ('e1da454546bd64a25c53d601f6d1a98e4016b517b8e9794bfab328527206ad6d', 'fn_14416'),
+    'UI/Window/UIWindowMgr.cpp': ('a193643389fe40721e2d05a31b21cd3320b302ee4cc6de7c798e3fa047594f38', 'gl_24525 gl_24366 fn_17262 fn_49182 fn_17086 fn_17233 fn_49128 fn_17099 fn_17179 fn_17209 fn_17192 fn_17225 fn_17126 fn_17285 fn_17268 fn_17144 fn_17180'),
+    'UI/Window/WindowFrameUpdate.cpp': ('8fde44049e448312c3987d6b45f1bf77a145bcb7abd2a88b2ea946bd055fba71', 'fn_17168'),
+    'UI/Party/MiniPartyUsableArea.cpp': ('c8c6019c436897b09d5de97ff70bdd7606ddfecaedecb2da821863808ed6b538', 'fn_07649'),
+    'Archive/GPak.cpp': ('e643e4662f502e69434ae3e1ce7427240bc1073b2ce96d9022168319f77c165d', ''),
 }
 
 
 # Pack directives, private record helpers and the functions between them.
-RANGES={'UI/Window/UIWindowMgr.cpp':[(1441,1511),(1527,1557),(2177,2188)]}
+RANGES={'Archive/GPak.cpp':[(2482,2590)]}
 
 
 def main():
@@ -49,15 +49,15 @@ def main():
                 prefix = '// GLOBAL: ' if kind == 'declaration' else '// FUNCTION: '
                 marker = (prefix + key).encode()
                 node, = [b for a, b in zip(nodes, nodes[1:]) if a.type == 'comment' and a.text == marker]
-            if node.type != kind or node.has_error:
+            if node.type not in (kind,'template_declaration') or node.has_error:
                 raise ValueError(f'{relative}: invalid {key} at {node.start_point}: {node.type}')
             text=node.text
             if text.startswith(b'void UIWindowMgr::Shutdown()'):
                 # No COM objects may enter the worker. Never silently discard a
                 # populated browser registry, even in an optimized build.
-                first=text.index(b'  for (std::map<HWND, CWebBrowser*>')
-                last=text.index(b'  for (auto entry = this->overlays',first)
-                text=text[:first]+b'  if (!browsers.empty() || specialBrowser || activeBrowser) std::terminate();\n'+text[last:]
+                poll=b'  this->DestroyBrowsers();\n'
+                if text.count(poll)!=1: raise ValueError('Review browser cleanup in Shutdown')
+                text=text.replace(poll,b'  if (!browsers.empty() || specialBrowser || activeBrowser) std::terminate();\n')
             chunks.append(text)
             origins[key] = dict(source=relative, original=[node.start_byte, node.end_byte], sha256=sha256(node.text).hexdigest())
 

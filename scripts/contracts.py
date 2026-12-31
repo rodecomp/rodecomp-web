@@ -17,7 +17,7 @@ GATES={
         node build/modes/test.js
         em++ -std=c++20 -O1 -fexceptions -Ibuild/modes -sASYNCIFY=1 -sEXIT_RUNTIME=1 tests/fade.cpp -o build/modes/fade.js
         node build/modes/fade.js
-        em++ -std=c++20 -fdeclspec -include windows.h -I. -Icompat/include -Iupstream/rodecomp/Source -Iupstream/rodecomp/ThirdParty/fmt/include -Iupstream/rodecomp/ThirdParty/jsoncons/include tests/phase.cpp -o build/modes/phase.js
+        em++ -std=c++20 -fdeclspec -include platform/mode_platform.h -Ibuild/modes -I. -Icompat/include -Iupstream/rodecomp/Source -Iupstream/rodecomp/ThirdParty/fmt/include -Iupstream/rodecomp/ThirdParty/jsoncons/include tests/phase.cpp -o build/modes/phase.js
         node build/modes/phase.js
         python3 -B tests/mode_cache.py
         jobs= running=0
@@ -45,26 +45,22 @@ GATES={
             mode_compile -Iplatform -Ibuild/gateway -c platform/$unit.cpp -o build/modes/$unit.o
         done
         mode_compile -c platform/granny/codec.cpp -o build/modes/granny_codec.o
-        for unit in Contents/ClientState Contents/Items/ClientItemLists Contents/Jobs/JobInheritance Contents/Items/ItemInfo Contents/InstantVar Contents/Schedule/Schedule Contents/Schedule/TimeScheduler Client/Mode/GameModeMiniMap Contents/Time/ClientTiming Contents/Actors/PlayerNameDictionary Contents/Items/BarterMarketItemMgr Network/Packets/PacketLengths; do
+        for unit in Contents/ClientState Contents/Jobs/JobInheritance Contents/Items/ItemInfo Contents/InstantVar Contents/Schedule/Schedule Contents/Schedule/TimeScheduler Client/Mode/GameModeMiniMap Contents/Actors/PlayerNameDictionary Contents/Items/BarterMarketItemMgr Network/Packets/PacketLengths; do
             mode_compile -include platform/mode_platform.h -c upstream/rodecomp/Source/$unit.cpp -o build/modes/${unit##*/}.o
         done
-        for unit in UI/Layout/SnapObject UI/Layout/SnapMgr UI/Layout/SnapRectangle UI/Layout/WindowSnapping UI/Window/WindowPolicy Contents/Actors/ActorNameCard Contents/Actors/ActorNameRequests; do
+        for unit in UI/Layout/SnapObject UI/Layout/SnapRectangle UI/Layout/WindowSnapping UI/Window/WindowPolicy Contents/Actors/ActorNameCard Contents/Actors/ActorNameRequests; do
             mode_compile -include platform/mode_platform.h -c upstream/rodecomp/Source/$unit.cpp -o build/modes/${unit##*/}.o
         done
-        mode_compile tests/mode_windows/lifetime.cpp build/modes/WindowState.cpp build/modes/SnapObject.o build/modes/SnapMgr.o build/modes/SnapRectangle.o build/modes/mode_windows.o -o build/modes/windows.js
-        node build/modes/windows.js
-        for unit in Contents/Actors/MousePointer Contents/Actors/RenderObjectState Resource/Resource Resource/ResourceAliases Resource/ResourceTransient Contents/Skills/PlayerSkillBundle Contents/Skills/SkillInfo Contents/Actors/ActorGeometry; do
+        for unit in Resource/Resource Resource/ResourceAliases Resource/ResourceTransient Contents/Skills/PlayerSkillBundle Contents/Skills/SkillInfo; do
             mode_compile -include platform/mode_platform.h -c upstream/rodecomp/Source/$unit.cpp -o build/modes/${unit##*/}.o
         done
-        for unit in Contents/Actors/ActorNameCache Contents/Actors/ActorPickNode Contents/Camera/CameraShake Contents/Map/MapSkyMgr Contents/Ground/TerrainCoordinates Contents/Skills/AutomaticSkills Contents/Guild/GuildInfo Client/Application/ClientOptions Contents/Map/MapInfoMgr Contents/Party/PartyBookingMgr Contents/Quest/RenewQuestMgr Client/Session/SessionState Contents/Actors/Resources/HeadResources Contents/Jobs/JobNames Contents/Tables/ClientXmlTables File/ShortcutFilename Resource/ResourcePreload; do
+        for unit in Contents/Actors/ActorNameCache Contents/Actors/ActorPickNode Contents/Camera/CameraShake Contents/Ground/TerrainCoordinates Contents/Skills/AutomaticSkills Client/Application/ClientOptions Contents/Map/MapInfoMgr Contents/Actors/Resources/HeadResources Contents/Tables/ClientXmlTables File/ShortcutFilename Resource/ResourcePreload; do
             mode_compile -include platform/mode_platform.h -Iupstream/rodecomp/ThirdParty/lua/src -c upstream/rodecomp/Source/$unit.cpp -o build/modes/${unit##*/}.o
         done
         for unit in Network/Packets/ClientKeepalive Client/Session/SessionPredicates Contents/Items/ItemResources Contents/Map/MapNameTable; do
             mode_compile -include platform/mode_platform.h -c upstream/rodecomp/Source/$unit.cpp -o build/modes/${unit##*/}.o
         done
         mode_compile -include platform/mode_platform.h -c upstream/rodecomp/Source/UI/Shortcuts/ShortcutVisibility.cpp -o build/modes/ShortcutVisibility.o
-        mode_compile -include platform/mode_platform.h -x c++ -c build/modes/ReplayPacketRecorder.inc -o build/modes/ReplayPacketRecorder.o
-        mode_compile -c upstream/rodecomp/Source/Client/Replay/ReplayControl.cpp -o build/modes/ReplayControl.o
         mode_compile -include platform/mode_platform.h -include platform/mode_settings.h -c upstream/rodecomp/Source/UI/Window/WindowMgrState.cpp -o build/modes/WindowMgrState.o
         mode_compile -Iplatform tests/mode_records.cpp build/modes/mode_replay.o -o build/modes/records.js
         node build/modes/records.js
@@ -90,9 +86,6 @@ GATES={
         node build/modes/codepage.js
         mode_compile -include platform/mode_platform.h -c upstream/rodecomp/Source/Client/Input/InputCharset.cpp -o build/modes/InputCharset.o
         mode_compile -include platform/mode_charset.h -c upstream/rodecomp/Source/Utility/Text/LanguageCharset.cpp -o build/modes/LanguageCharset.o
-        for unit in UI/Window/WindowSprite UI/Shop/PriceColor; do
-            mode_compile -Iplatform -include platform/mode_edit.h -c upstream/rodecomp/Source/$unit.cpp -o build/modes/${unit##*/}.o
-        done
         mode_compile -include platform/mode_platform.h -c upstream/rodecomp/Source/Render/Drawing/SpriteGeometry.cpp -o build/modes/SpriteGeometry.o
         mode_compile -include platform/mode_platform.h -c upstream/rodecomp/Source/Render/Projection/ViewportProjection.cpp -o build/modes/ViewportProjection.o
         mode_compile -c upstream/rodecomp/ThirdParty/fmt/src/format.cc -o build/modes/format.o
@@ -100,7 +93,7 @@ GATES={
         mode_compile tests/mode_navigation.cpp build/modes/mode_navigation.o -o build/modes/navigation.js
         node build/modes/navigation.js
         mode_compile -c platform/mode_format.cpp -o build/modes/mode_format.o
-        mode_compile tests/mode_format.cpp build/modes/mode_format.o -o build/modes/format.js
+        mode_compile -Iplatform tests/mode_format.cpp build/modes/mode_format.o -o build/modes/format.js
         node build/modes/format.js
         mode_compile -Iplatform -c platform/mode_file.cpp -o build/modes/mode_file.o
         mode_compile -Iplatform -c platform/mode_files.cpp -o build/modes/mode_files.o
@@ -123,7 +116,6 @@ GATES={
             mode_compile -DJSON_NO_AUTOLINK -Iupstream/rodecomp/ThirdParty/jsoncpp/include -c upstream/rodecomp/ThirdParty/jsoncpp/src/lib_json/$unit.cpp -o build/modes/$unit.o
         done
         header=platform/mode_platform.h
-        mode_compile -Iplatform -include platform/mode_edit.h -c build/modes/ItemDescription.cpp -o build/modes/ItemDescription.o
         mode_compile -Iplatform -include platform/mode_edit.h -include platform/mode_settings.h -include atlconv.h -Iupstream/rodecomp/ThirdParty/lua/src -c build/modes/NavigationRoute.cpp -o build/modes/NavigationRoute.o
         mode_compile -Iplatform -include platform/mode_edit.h -include platform/mode_settings.h -c upstream/rodecomp/Source/Client/Application/RegistryKey.cpp -o build/modes/RegistryKey.o
         # The native binary has two globals with this name; only the typed one is the manager.
@@ -140,6 +132,8 @@ GATES={
             esac
             mode_compile -Iplatform -include "$header" -Iupstream/rodecomp/ThirdParty/lua/src -DJSON_NO_AUTOLINK -Iupstream/rodecomp/ThirdParty/jsoncpp/include -Iupstream/rodecomp/ThirdParty/zlib -Iupstream/rodecomp/ThirdParty/libpng -include platform/mode_settings.h -include atlconv.h -c $source -o build/modes/${unit##*/}.o
         done
+        mode_compile -include platform/mode_platform.h tests/mode_windows/lifetime.cpp build/modes/WindowState.cpp build/modes/SnapObject.o build/modes/WindowOrdering.cpp.o build/modes/SnapRectangle.o build/modes/WindowSnapping.o build/modes/mode_windows.o -o build/modes/windows.js
+        node build/modes/windows.js
         mode_compile tests/mode_angles.cpp build/modes/ClientAngles.cpp.o compat/angles/ClientAngles.cpp -o build/modes/angle_tables.js
         node build/modes/angle_tables.js'''],['tests/images/check.py']],
     'angles':[['scripts/sandbox.py','sh','-ec',

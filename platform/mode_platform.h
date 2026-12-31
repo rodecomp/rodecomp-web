@@ -68,7 +68,8 @@ inline int MulDiv(int number,int numerator,int denominator) {
 constexpr DWORD NORMAL_PRIORITY_CLASS=0x20, IDLE_PRIORITY_CLASS=0x40, HIGH_PRIORITY_CLASS=0x80;
 inline HANDLE GetCurrentProcess() { return INVALID_HANDLE_VALUE; }
 inline BOOL SetPriorityClass(HANDLE,DWORD) { return FALSE; }
-constexpr int TA_LEFT=0, TA_RIGHT=2, TA_CENTER=6;
+constexpr int TA_LEFT=0, TA_RIGHT=2, TA_CENTER=6, TA_TOP=0, TA_BOTTOM=8;
+constexpr int TRANSPARENT=1, OPAQUE=2;
 inline void OutputDebugStringA(const char* text) { std::fputs(text,stderr); }
 constexpr auto _TRUNCATE=std::numeric_limits<size_t>::max();
 inline std::tm* _localtime32(const __time32_t* timestamp) {

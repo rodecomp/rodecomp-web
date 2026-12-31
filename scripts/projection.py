@@ -7,8 +7,8 @@ def generate():
     out = BUILD / 'projection'
     out.mkdir(exist_ok=True)
     files = {
-        'Render/Projection/RenderProjection.cpp':'f2b1f8df97c5c41a354bd73f36fba551cf0f2c3cb47928b69213c42e575501e8',
-        'Contents/Ground/GroundRendering.h':'e25d265fc2d26beb0dc3f92a0c60699cd32c7301eb026ca52477e74703a33b27',
+        'Render/Projection/RenderProjection.cpp':'a2daf36bda4722762605e882a1612468d694d94e947f77c19c57ca6e4dbfd16a',
+        'Contents/Ground/GroundRendering.h':'ec0df01c8e8724821d9482222ba63b9696224dabdad7bded92117b65d95db46d',
     }
     selection = []
     for name,expected in files.items():
@@ -17,26 +17,26 @@ def generate():
             raise ValueError(f'{name}: projection contract changed')
         # Only the reviewed leading include block and outer header guard
         # are omitted. Use original float constants and complete definitions.
-        first = source.index(b'// GLOBAL:' if name.endswith('.cpp') else b'// INLINED')
+        first = source.index(b'// OFFSET:' if name.endswith('.cpp') else b'// INLINED')
         last = len(source) if name.endswith('.cpp') else source.rindex(b'#endif')
         selection.append(source[first:last])
     data = b'\n'.join(selection)
     _parse(data.replace(b'__forceinline', b'inline'))
     (out/'Project.inc').write_bytes(data)
     source=(ROOT/'upstream/rodecomp/Source/Contents/Ground/GroundLighting.cpp').read_bytes()
-    if sha256(source).hexdigest()!='76ca79bcd89e967c5bf926ab4aa6a9f37d4021b554da2ac1268a477743c95c7b':
+    if sha256(source).hexdigest()!='f58a3cf149af235f24000d24bc8cc3874bbd912dc5154fe355e9851e11b3aba6':
         raise ValueError('Review native ground traversal and draw contracts')
     root=_parse(source)
     def one(node, kind, prefix):
         match,=[n for n in _walk(node) if n.type==kind and n.text.startswith(prefix)]
         return match
-    draw=one(root,'function_definition',b'void GroundGeometry::DrawLightmapped(')
+    draw=one(root,'function_definition',b'void C3dGround15::DrawLightmapped(')
     # The viewer supports multitexture only. Retain the original projected
     # vertices, clipping, channel math, light UV assembly and queue submission.
     switch=one(draw,'declaration',b'const bool enabled =')
     branch=one(draw,'if_statement',b'if (g_multitexture && enabled)')
     lit=source[draw.start_byte:switch.start_byte]+branch.child_by_field_name('consequence').text+b'\n}'
-    traversal=one(root,'function_definition',b'void GroundGeometry::DrawLit(')
+    traversal=one(root,'function_definition',b'void C3dGround15::DrawLit(')
     start=one(traversal,'declaration',b'int row =')
     water=one(traversal,'expression_statement',b'this->DrawWaterCell(')
     # Authored dry map: no water pass or ambient scratch for that pass.

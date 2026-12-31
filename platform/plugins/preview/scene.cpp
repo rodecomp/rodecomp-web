@@ -214,7 +214,7 @@ void ResetWorld(CGameMode& game) {
     for (const auto unit:units) world->RemoveSkill(unit);
     CPlayer& player=*world->player;
     player.SetState(ST_STAND,true);
-    player.damageDestX=startPosition.x; player.damageDestZ=startPosition.z;
+    player.damageDest={startPosition.x,startPosition.z};
     player.placement.position=startPosition;
     player.render.angle=startAngle;
 }
@@ -265,7 +265,7 @@ bool Record(ReplayFileList& list,Replay& replay) {
     replay.ResetFile();
     if (!replay.SetHeaderInfo(0,0,"Preview",map,0,Number("RO_PREVIEW_X"),Number("RO_PREVIEW_Y"),0,g_serviceType,g_serviceMode,0) ||
         list.Open(REPLAY_FILE_WRITE,0,0)!=1) return false;
-    g_session.m_accountName.clear();
+    g_session.m_worldName.clear();
     std::memset(g_session.m_equipViewName,0,sizeof(g_session.m_equipViewName));
     g_session.hp=75; g_session.maxHp=100; g_session.m_sp=25; g_session.m_maxSp=50;
     g_session.m_aid=1; g_session.m_gid=2; g_session.m_job=0;
@@ -297,7 +297,7 @@ decltype(&CLoginMode::Initialize) initializeLogin;
 struct LoginPreview:CLoginMode {
     void InitializeDetour(const char* name) {
         g_session.m_launchPassCommandLine=false;
-        g_session.m_loginErrorText[0]='\0';
+        g_session.m_loginToken[0]='\0';
         if (!IsDemo("LoginFlow") || (g_loginStartMode!=LOGIN_STATE_WARNING && g_loginStartMode!=LOGIN_STATE_LICENSE &&
                                      g_loginStartMode!=LOGIN_STATE_SELECT_ACCOUNT)) g_loginStartMode=LOGIN_STATE_LOGIN;
         (this->*initializeLogin)(name);

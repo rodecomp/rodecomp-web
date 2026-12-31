@@ -1,6 +1,7 @@
 // Compile the original stateful classes and bounded Run methods as an object.
 // This object deliberately requires real UI, session and provider implementations
 // at link time. Never use a successful object compile as a playable profile gate.
+#include "mode_platform.h"
 #include "Client/Mode/ModeMgr.h"
 #include "Client/Mode/CGameMode.h"
 #include "Client/Mode/CLoginMode.h"

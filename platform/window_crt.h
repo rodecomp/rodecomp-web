@@ -62,3 +62,31 @@ inline char* _ctime32(const __time32_t* value) {
 }
 inline __time32_t _mktime32(std::tm* calendar) {return windowTime(std::mktime(calendar));}
 inline double _difftime32(__time32_t later,__time32_t earlier) {return std::difftime(later,earlier);}
+inline int _localtime32_s(std::tm* out,const __time32_t* value) {
+    const std::time_t time=*value;
+    return time>=0 && localtime_r(&time,out) ? 0 : EINVAL;
+}
+inline int _gmtime32_s(std::tm* out,const __time32_t* value) {
+    const std::time_t time=*value;
+    return time>=0 && gmtime_r(&time,out) ? 0 : EINVAL;
+}
+inline int asctime_s(char* out,size_t capacity,const std::tm* calendar) {
+    char text[64];
+    const size_t length=std::strftime(text,sizeof(text),"%a %b %d %H:%M:%S %Y\n",calendar);
+    if (!length || length>=capacity) return EINVAL;
+    std::memcpy(out,text,length+1);
+    return 0;
+}
+template<size_t N>
+int _vsnprintf_s(char (&out)[N],size_t count,const char* format,va_list arguments) {
+    return _vsnprintf_s(out,N,count,format,arguments);
+}
+template<size_t N>
+char* _ltoa(unsigned long value,char (&out)[N],int radix) {
+    const auto result=std::to_chars(out,out+N-1,value,radix);
+    if (result.ec!=std::errc{}) throw std::length_error("Number too long");
+    *result.ptr=0;
+    return out;
+}
+constexpr int __min(int a,int b) {return a<b ? a : b;}
+constexpr int __max(int a,int b) {return a>b ? a : b;}

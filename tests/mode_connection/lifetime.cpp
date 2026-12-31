@@ -4,8 +4,6 @@
 #include <cstring>
 #include <emscripten.h>
 
-// Standalone owner for the real option container (GameObject.cpp fn destructor).
-CInstantVar::~CInstantVar() = default;
 CInstantVar& ModeSessionOptions() {
     static CInstantVar options;
     return options;

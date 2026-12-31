@@ -1,10 +1,9 @@
-#include "mode_platform.h"
+#include "window_crt.h"
 #include <strings.h>
 #include "Utility/Text/GroupedInteger.h"
 
 #include "ResourceMgr.inc"
 #include "Utility/Text/Tokenizer.h"
-#include "Resource/ResourceFailures.cpp"
 #include "ResourcePixels.inc"
 
 // Native Session.cpp declares CTokenizer itself, without this inline function's body, and

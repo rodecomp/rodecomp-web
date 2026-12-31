@@ -46,10 +46,6 @@ template<class... Args> int swprintf_s(wchar_t* out,size_t capacity,const wchar_
 // Windows calls that only plugins make.
 constexpr DWORD STILL_ACTIVE=259;
 constexpr int HANGUL_CHARSET=129;
-inline BOOL QueryPerformanceCounter(LARGE_INTEGER* output) {
-    output->QuadPart=static_cast<LONGLONG>(emscripten_get_now()*1000); // In QueryPerformanceFrequency's microseconds.
-    return TRUE;
-}
 // Every plugin is part of the client, so there is no other module to find, and no environment. Only the renderer
 // answers, for the frame rate (GetProcAddress in mode_guards.cpp).
 inline HMODULE GetModuleHandleA(const char* name) { return name && !std::strcmp(name,"RendererCore.dll") ? LoadLibraryA(name) : nullptr; }

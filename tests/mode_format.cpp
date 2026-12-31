@@ -1,3 +1,4 @@
+#include "mode_platform.h"
 #include "Utility/Text/FormatString.h"
 #include <cassert>
 #include "../platform/mode_countdown.h"

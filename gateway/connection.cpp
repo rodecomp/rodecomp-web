@@ -9,7 +9,6 @@ class CConnection {
 protected:
     CPacketQueue m_input, m_output;
     int Read(void*,int,unsigned char);
-    bool ReadPacket(void*,unsigned short*);
 public:
     CConnection() { Reset(); }
     void Reset() { m_input.Init(Capacity); m_output.Init(Capacity); }
@@ -23,6 +22,7 @@ public:
 class CRagConnection final : public CConnection {
 public:
     int GetPacketSize(int);
+    bool ReadPacket(void*,unsigned short*);
     int Next(void* destination,unsigned capacity) {
         uint16_t id;
         if (!m_input.PeekData(2,&id)) return WouldBlock;

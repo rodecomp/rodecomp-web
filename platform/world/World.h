@@ -8,11 +8,15 @@ namespace web {
 struct ModelVertex { float x, y, z, u, v; };
 struct ModelRotationKey {
     int frame;
-    float rotation[4];
+    float x,y,z,w;
     void Interpolate(float,const ModelRotationKey&,const ModelRotationKey&,int);
 };
 struct matrix {
-    float values[12];
+    union {
+        float values[12];
+        struct { float v11,v12,v13,v21,v22,v23,v31,v32,v33,v41,v42,v43; };
+    };
+    void Identity();
     void MakeRotation(const ModelRotationKey&);
 };
 struct LegacyRotationTrack : std::vector<ModelRotationKey> {

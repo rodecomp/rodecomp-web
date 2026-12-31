@@ -1,6 +1,6 @@
 # rodecomp-web
 
-`upstream.lock` records the source baseline, not a verified browser release. Check out the game at `upstream/rodecomp` and plugins at `upstream/rodecomp-plugins` as independent detached revisions. The preview scenes come from a newer version of the plugins, at `upstream/rodecomp-scenes`. Do not initialize the nested submodule. Treat all three trees as read-only. Keep private data under `private/` and generated output under `build/`.
+`upstream.lock` records the source baseline, not a verified browser release. Check out the game at `upstream/rodecomp` and plugins at `upstream/rodecomp-plugins` as independent detached revisions. The preview scenes have a plugins pin of their own, at `upstream/rodecomp-scenes`. Do not initialize the nested submodule. Treat all three trees as read-only. Keep private data under `private/` and generated output under `build/`.
 
 ## Setup
 

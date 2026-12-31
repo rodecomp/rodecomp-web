@@ -9,7 +9,7 @@ from structural import CPP, Parser, _parse
 
 PINS = {
     'CRagConnection::GetPacketSize':'c73522630d7e1970f1bd0ceb483218e3d11e789f883d720bf4cd750bd08fdd63',
-    'CConnection::ReadPacket':'b3109cb91f19589aeb0077dda3f27fe1e1fa156bd9b25ad77c20e4f5ef79cd78',
+    'CRagConnection::ReadPacket':'4251fab53dd8140a5e8ccbeb9c6e9fecddb7a30862f6124691196b21fd4fb9dc',
     'CConnection::Read':'d7b831e8e51887436331366680379fe2838e8f7c2d0479f35998554156dbdcd5',
 }
 # Only the full client has the session and packet identifiers that sending needs.

@@ -32,8 +32,14 @@ struct Reader {
     }
 };
 
-struct vector3d { float x, y, z; };
-constexpr float g_identityMatrix[12]={1,0,0,0,1,0,0,0,1,0,0,0};
+struct vector3d {
+    float x=0, y=0, z=0;
+    void MatrixMult(const vector3d&, const matrix&);
+};
+void matrix::Identity() {
+    constexpr float identity[12]={1,0,0,0,1,0,0,0,1,0,0,0};
+    std::memcpy(values,identity,sizeof(identity));
+}
 static_assert(sizeof(ModelRotationKey)==20);
 struct Node { float position[3], angle, axis[3], scale[3]; };
 struct Settings {
@@ -51,7 +57,7 @@ struct ModelFace {
 };
 #include "../../build/world/Upstream.inc"
 static_assert(sizeof(WorldModelFileRecord) == 196 && sizeof(ModelFaceRecord) == 24);
-static_assert(sizeof(ShadeVector) == 12 && sizeof(ModelTextureVertex) == 12);
+static_assert(sizeof(vector3d) == 12 && sizeof(ModelTextureVertex) == 12);
 
 std::string name(std::span<const char> field, std::string_view suffix = {}) {
     auto end = static_cast<const char*>(std::memchr(field.data(), 0, field.size()));
@@ -73,9 +79,10 @@ void World::sample(int frame,std::span<ModelVertex> output) const {
     rotation.Sample(duration ? frame%duration : 0,transform);
     for (size_t i=0;i<triangles.size();++i) {
         const auto& v=triangles[i];
-        ShadeVector local;
+        vector3d local;
         local.x=v.x-origin[0]; local.y=v.y-origin[1]; local.z=v.z-origin[2];
-        const auto point=MatrixMult(local,transform);
+        vector3d point;
+        point.MatrixMult(local,transform);
         output[i]={point.x+origin[0],point.y+origin[1],point.z+origin[2],v.u,v.v};
     }
 }
@@ -125,8 +132,8 @@ World DecodeWorld(std::span<const std::uint8_t> rsw, std::span<const std::uint8_
     for (int i = 0; i < 3; ++i)
         require(node.position[i] == 0 && node.scale[i] == 1 && bounded(node.axis[i]), "invalid static RSM node");
     for (float v : transform.values) require(bounded(v), "invalid RSM transform");
-    int n = m.count(sizeof(ShadeVector));
-    std::vector<ShadeVector> vertices(n);
+    int n = m.count(sizeof(vector3d));
+    std::vector<vector3d> vertices(n);
     readVertices(m, vertices.data(), n, transform);
     for (auto& v : vertices) {
         v.x += wire.position.x;
@@ -158,7 +165,7 @@ World DecodeWorld(std::span<const std::uint8_t> rsw, std::span<const std::uint8_
         auto key=m.get<ModelRotationKey>();
         require((i ? key.frame>out.rotation.back().frame : key.frame==0) && key.frame<=out.duration,"invalid key order");
         float length=0;
-        for (float v:key.rotation) length+=v*v;
+        for (float v:{key.x,key.y,key.z,key.w}) length+=v*v;
         require(std::abs(length-1.f)<.0001f,"invalid rotation quaternion");
         out.rotation.push_back(key);
     }

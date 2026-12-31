@@ -7,20 +7,20 @@ from audit import save
 
 PINS = {
     'ModeMgr': ('fn_17846','501b29cfea7d4fd02f1ef0996be01d4186af96e9014bf9009da50036d6a0329e'),
-    'LoginMode': ('fn_22304','684e8998a133a2539973a9c7022c59420cbce8df2d99db5e78ca5e39bb3973e6'),
-    'GameMode': ('fn_21322','79fdbb3275d8d91374ad15efc7bf109d24ff15abe3762d9dfafade7972eeb8ff'),
+    'LoginMode': ('fn_22304','d9d29de258e9df2bd177fe0e7b06b8e02e6abe2a394c8abdc3510d5f76dd50b1'),
+    'GameMode': ('fn_21322','e2d979944d897fcba75ebaa02beb72d48149be5760e997e64d648b79fea95159'),
 }
 
 
 DEFINITIONS = {
     'Contents/Events/ShowRankingScheduler': {'gl_24719':'80db685d91bf3cb762abbf049db07a892f026f317afac29433d7083479353ebb'},
-    'ModeBaseEvents': {'fn_17849':'62391f72642cd6c5eef3340bd28f367dee3a9d5fafbe68444b6abf9d0a217730'},
-    'ModeCursor': {'fn_17820':'691152a4e0054c4942db61f49f44f2a1ea2dffdc6748deb95e28bc3931a5c9d2',
+    'ModeBaseEvents': {'fn_17849':'81ccb01c8f39bcf1479c5e54fe349a7e4e80e1dbe37c2983c2af8653d38efc19'},
+    'ModeCursor': {'fn_17820':'2ce948d7caf09c42fe5be3162eb01593376316d28574b02e0f003189478de4ff',
                    'fn_17850':'9e6e460bbf6e7d276a6c84898dc040e5c579b08cda0e8ce312843c8b60833668'},
-    'ModeLifetime': {'fn_17822':'1073b3927fb7b864b1f5fbe01ed0fb6f5f6a5d45020ca365d90f940ad56120e0'},
-    'GameMode': {'fn_21217':'9fb317bd4b0e53b1960c3da5e30bf611f831160cced382457726753acd127cbc'},
+    'ModeLifetime': {'fn_17822':'2bbe79e5e510e17d6a173c3f9925133b766fbb99e6e4769ca5458785a403d38d'},
+    'GameMode': {'fn_21217':'6b4629cf55a0f0d17779e8723b55e9a8b2acfff65811a2ebddd572a0eedd91f4'},
     'LoginMode': {'fn_22258':'b26f7b83a3b4f812c61f5e0d5c71a3137296df006e70a3be1bcab81f3cbd12c0',
-                  'fn_45557':'ae1d5b68461784069ca89c77ff3b962d967d1395c7d394e39883499e1392a52b',
+                  'fn_45557':'40226a2d5a9f32ffa64c007d735dcfd0101d91dd04145d8e527fa32bc259f6e9',
                   'gl_24602':'871362c62a14afff1aae9f7806f137837503199083ea675560ccf569db873c14'},
     'ModeTransitions': {'fn_17851':'49db000e89e506dd67f8ced27a13e85b09a690e72a86c6767257919651612a85',
                         'fn_17845':'4b8b2eb7aba78b31a73c2eaa2b269c93155d45af1d8242d10ff0321dbfeb0afa'},
@@ -31,14 +31,11 @@ DEFINITIONS = {
         'fn_08213':'41295e57d9f96db1e97b8130c4d19b6f6873b06d1aa53142a66b2aa360880d27',
         'fn_08215':'59bd43aa75b4590e9de621a85d4b5dcc168ebccf1589dc4e194e671a7e3b20f3'},
     'Utility/Text/TextTokens': {'gl_24543':'92886976fd5eff8bc22b21f4aabdb87fe460f1583ae6c47df0333808c01c65bb'},
-    'UI/Window/WindowRetirement': {'fn_17219':'bbbc8f8e55511f6e68e1e6015c70a9cff14d0724053e1edb669d881c4d0ed986'},
+    'UI/Window/WindowRegistration': {'fn_17219':'57dc3b636a6f6e89fba120608fb34fc410d610d5a8fa12bc332b935e5f8c6192'},
 }
 
 
 SCALAR_OWNERS = {
-    'Client/Application/Launcher': {
-        'gl_25078': '25f0be0ee7a67bc200c8d6c6c429d0bb7c4508a042852760b1bcf9de2e4f99f2',
-    },
     'Client/Mode/GameMode': {
         'gl_24776': '6f5f9fde054bb77400fce0a4ca1166e31faf348d5db9392d783f3c8e3b90b6e1',
         'gl_24777': '18a33969415d7820dfa0f41ad4ba7041382dbce1b32de9602992ac86327b5230',
@@ -127,7 +124,7 @@ def transform(data, name):
     else:
         # The existing break on immediate quit falls through to the original
         # fade and terminal return. A continuation instead returns 0 to Step.
-        end=actions[-1].start_byte if name=='GameMode' else actions[-1].end_byte
+        end=actions[-2].start_byte if name=='GameMode' else actions[-1].end_byte
         generated=(data[fn.start_byte:end]+b'\n    return 0;\n  }'+data[loop.end_byte:fn.end_byte])
     parsed=_parse(generated)
     if name!='ModeMgr':
@@ -146,7 +143,7 @@ def main():
         generated[name]=transform(source.read_bytes(),name)
     methods,origins=definitions()
     manager=(ROOT/'upstream/rodecomp/Source/Client/Mode/ModeMgr.cpp').read_bytes()
-    if sha256(manager).hexdigest()!='437daa3b845b6c97b1b491af52d40ee80972bde970f4bc6eadb9ad61ff9b4fec':
+    if sha256(manager).hexdigest()!='f51fe958b6b69a7f881fcfa8397172361c93498db16f884ad7db98a3e4901c52':
         raise ValueError('Review manager globals and base virtual definitions')
     code,mapping=generated['ModeMgr']
     first,last=mapping['original']
@@ -168,7 +165,7 @@ def main():
         (out/(name+'.inc')).write_bytes(code+b'\n')
     (out/'Lifetime.inc').write_bytes(methods)
     (out/'Manager.cpp').write_bytes(manager)
-    base=manager[:manager.index(b'void CModeMgr::Begin(')]
+    base=manager[:manager.index(b'CPlayer* CModeMgr::GetPlayer(')]
     service,=[node.text for node in _parse(methods).named_children if node.text.startswith(b'int g_serviceType =')]
     (out/'WindowState.cpp').write_bytes(b'#include "Contents/Configuration/ServiceEnums.h"\n'+service+b'\n'+base)
     save(out/'origins.json',dict(inputs=pins,lifetime=origins,definitions={k:v[1] for k,v in generated.items()}))

@@ -33,7 +33,7 @@ EM_ASYNC_JS(char*,readSelectionText,(),{
     return result;
 });
 
-static bool copySelection(CLanguageBase& input) {
+static bool copySelection(CLanguage& input) {
     int begin,end;
     input.SelectionRange(begin,end);
     if (begin<0 || end<=begin || static_cast<size_t>(end)>input.text.size() || end-begin>16384) return false;
@@ -46,8 +46,8 @@ static bool copySelection(CLanguageBase& input) {
     if (input.codePage!=65001 && !std::all_of(selected.begin(),selected.end(),[](unsigned char c){return c<128;})) return false;
     return platform::utf8_to_utf16(selected) && copySelectionText(std::string(selected).c_str());
 }
-void CLanguageBase::CopySelection() { copySelection(*this); }
-void CLanguageBase::Paste() {
+void CLanguage::CopySelection() { copySelection(*this); }
+void CLanguage::Paste() {
     auto* focus=g_windowMgr.GetHoverWindow();
     if (!focus || g_windowMgr.macroDetectorEditWnd==focus || g_windowMgr.LookupWindow(WID_NEWMAKECHARWND) ||
         g_windowMgr.LookupWindow(WID_CHANGENAMEWND)) return;
@@ -62,7 +62,7 @@ void CLanguageBase::Paste() {
 }
 // The browser owns the candidate list. Only native composition boundaries
 // are consumed here; committed text arrives separately from the DOM editor.
-LRESULT CLanguageBase::Message(HWND,UINT message,WPARAM,LPARAM,std::uint8_t& handled) {
+LRESULT CLanguage::Message(HWND,UINT message,WPARAM,LPARAM,std::uint8_t& handled) {
     constexpr UINT startComposition=0x010d, endComposition=0x010e;
     handled=1;
     switch (message) {
@@ -80,7 +80,7 @@ LRESULT CLanguageBase::Message(HWND,UINT message,WPARAM,LPARAM,std::uint8_t& han
     }
     return 0;
 }
-void CLanguageBase::RefreshComposition() {
+void CLanguage::RefreshComposition() {
     candidate=composition;
     if (!password) SuggestChatCommand((text+candidate).c_str());
 }

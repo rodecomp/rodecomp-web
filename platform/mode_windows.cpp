@@ -44,18 +44,18 @@ int readSection(const std::vector<unsigned char>& data,int first,int last,Visito
     if (data.size()>INT_MAX) return -1;
     std::span<const unsigned char> rest(data);
     bool started=false;
-    while (rest.size()>=sizeof(ReplaySettingHeader)) {
-        ReplaySettingHeader header;
+    while (rest.size()>=sizeof(ReplayTaggedRecordHeader)) {
+        ReplayTaggedRecordHeader header;
         header.Read(rest.data());
         rest=rest.subspan(sizeof(header));
-        if (header.size<0 || static_cast<size_t>(header.size)>rest.size()) return -1;
+        if (header.bytes<0 || static_cast<size_t>(header.bytes)>rest.size()) return -1;
         if (!started) {
-            if (header.tag!=first || header.size) return -1;
+            if (header.id!=first || header.bytes) return -1;
             started=true;
-        } else if (header.tag==last) {
-            return header.size ? -1 : static_cast<int>(data.size()-rest.size());
-        } else if (!visit(header.tag,rest.first(header.size))) return -1;
-        rest=rest.subspan(header.size);
+        } else if (header.id==last) {
+            return header.bytes ? -1 : static_cast<int>(data.size()-rest.size());
+        } else if (!visit(header.id,rest.first(header.bytes))) return -1;
+        rest=rest.subspan(header.bytes);
     }
     return -1;
 }

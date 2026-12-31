@@ -37,7 +37,7 @@ std::FILE* readReady(const std::string& path,bool loose) {
 PakRegistry g_pakRegistry;
 PakRegistry::~PakRegistry() = default;
 bool PakRegistry::Add(const char*) { return false; }
-void PakRegistry::ApplyAuxiliary(const void*,std::uint32_t) {}
+void PakRegistry::ApplyAuxiliary(std::span<const std::uint8_t>) {}
 bool ResourceExists(const char* filename,bool looseOnly) {
     return filename && g_pakRegistry.Exists((std::string("data/")+filename).c_str(),looseOnly);
 }
@@ -81,7 +81,6 @@ BOOL GetFileSizeEx(HANDLE handle,LARGE_INTEGER* result) {
     return TRUE;
 }
 
-bool CFile::OpenWrite(const char* path,CRenderSystemBase*) {return Open(path,1,false,false);}
 bool CFile::Open(const char* path,int mode,bool resource,bool loose) {
     Close();
     m_position=m_size=0;

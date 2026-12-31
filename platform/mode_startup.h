@@ -8,6 +8,10 @@ inline BOOL QueryPerformanceFrequency(LARGE_INTEGER* output) {
     output->QuadPart=1000000;
     return TRUE;
 }
+inline BOOL QueryPerformanceCounter(LARGE_INTEGER* output) {
+    output->QuadPart=static_cast<LONGLONG>(emscripten_get_now()*1000); // In QueryPerformanceFrequency's microseconds.
+    return TRUE;
+}
 inline void Sleep(DWORD milliseconds) { emscripten_sleep(milliseconds); }
 constexpr UINT WM_MOUSEWHEEL=0x20a;
 constexpr int WHEEL_DELTA=120;

@@ -20,9 +20,9 @@ int decodeNumber(std::string_view value) {
 }
 }
 
-int NavigationLinkParser::DecodeNavigationNumber(std::string value) {return decodeNumber(value);}
+int CTagMgr::DecodeNavigationNumber(std::string value) {return decodeNumber(value);}
 
-int NavigationLinkParser::ItemLinkMessageId(const std::string& text) {
+int CTagMgr::ItemLinkMessageId(const std::string& text) {
     constexpr std::string_view delimiters="!#$%&'()*+,-/";
     // ExtractInnerItemLink removes the markup. Six item metadata bytes
     // precede the base-62 identifier in the remaining payload.
@@ -33,7 +33,7 @@ int NavigationLinkParser::ItemLinkMessageId(const std::string& text) {
     return decodeNumber(std::string_view(text).substr(start,end-start));
 }
 
-bool NavigationLinkParser::ParseNavigationLink(std::string value,std::string& name,int& x,int& y) {
+bool CTagMgr::ParseNavigationLink(std::string value,std::string& name,int& x,int& y) {
     const auto begin=value.find(g_parserNaviLinkTag);
     if (begin==value.npos) return false;
     const auto start=begin+g_parserNaviLinkTag.size();
@@ -48,7 +48,7 @@ bool NavigationLinkParser::ParseNavigationLink(std::string value,std::string& na
     return true;
 }
 
-std::string NavigationLinkParser::FormatNavigationLink(std::string value,bool brackets) {
+std::string CTagMgr::FormatNavigationLink(std::string value,bool brackets) {
     std::string name;
     int x,y;
     if (!ParseNavigationLink(value,name,x,y)) return value;

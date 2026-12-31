@@ -3,7 +3,7 @@
 #include <emscripten.h>
 
 // The decoders are the native units; only the resource manager around them is absent.
-CBitmapRes::CBitmapRes() {}
+CBitmapRes::CBitmapRes() { image.alpha=0; image.pixels=nullptr; image.auxiliary=nullptr; }
 CBitmapRes* CBitmapRes::Create() { return new CBitmapRes; }
 bool CBitmapRes::Load(const char*) { return false; }
 void CBitmapRes::Unload() { image.Clear(); }

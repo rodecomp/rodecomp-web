@@ -59,7 +59,8 @@ int main() {
     // in ResetWindows. Construct in zeroed storage like the real singleton.
     alignas(UIWindowMgr) static unsigned char storage[sizeof(UIWindowMgr)];
     auto* owner = std::construct_at(reinterpret_cast<UIWindowMgr*>(storage));
-    g_miniPartyWndAreaMgr = new CMiniPartyWndAreaMgr;
+    auto*& area = Singleton<CMiniPartyWndAreaMgr>::s_instance;
+    area = new CMiniPartyWndAreaMgr;
     std::destroy_at(owner);
-    assert(!g_miniPartyWndAreaMgr);
+    assert(!area);
 }

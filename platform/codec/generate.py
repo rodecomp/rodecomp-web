@@ -9,12 +9,12 @@ from structural import CPP, Parser, _parse, _walk
 
 # Review the preflight in Decode.cpp whenever the upstream read/allocation contract changes.
 PINS = {
-    'Resource/Sprites/ActionResource.h': 'f23b00cb802a87e99b8b2a248cfb0c995deda1a42add81a9516724e7b7b8a393',
-    'Resource/Sprites/ActionResource.cpp': 'e03b543231c16742368d35c94d88987dc4cde0bd49fdbbe1cf0675fb5ea8d47d',
-    'Resource/Sprites/SpriteResource.cpp': '17febb3f841d1db1035eaf7d81fcb37b65d5490aa915e386c4bb53c947b32f86',
-    'Resource/Sprites/SpriteEncoding.cpp': 'e8b212f42fe6c1ba42ef7b942d2f450aced0a3463f8d872e4b70eab9d129a7c4',
-    'Render/Textures/SpriteAtlas.cpp': '36135cc42acbcffe076f7dbf19b3ad8dd19089264cf39e0c0d480ef8bae9ee93',
-    'Resource/Bitmap/BitmapImage.cpp': 'e24d136f4e02416704cd3ec54d195b41d1bb5e04dd1df8e1eb662dcbb0ae20ce',
+    'Resource/Sprites/ActionResource.h': '07ec3eef1d9e74ccc9569ac129e3d5e2fdfdc003842bf40e606fdd11e5043827',
+    'Resource/Sprites/ActionResource.cpp': '5b952421bc6676b09d98c9f19d42d5ac7bc8f3f7b7db119b39e2f4d177b2d4a8',
+    'Resource/Sprites/SpriteResource.cpp': '1324b52886690ee1d4828d1e4eb79075309560dc6acbe8f2744a43a1eb33bf62',
+    'Resource/Sprites/SpriteEncoding.cpp': '0fb705de325a25aeabdb6779174d18c603ce85a0bb6a6ca101d521bf74336966',
+    'Render/Textures/SpriteAtlas.cpp': 'a079bac760a69c5d9aaef3bd408a626fac90171b70c0ffc7444b14921ff99369',
+    'Resource/Bitmap/BitmapImage.cpp': '49ae5e03b220daaf32b48f23ba183c8e72e755773901106355711dfce8d74477',
 }
 
 
@@ -55,7 +55,7 @@ def generate():
             for name in ('ActionAnchor', 'ActionFrame', 'ActionAnimation'):
                 emit(one(root, 'struct_specifier', 'struct ' + name + ' {'))
         elif path.endswith('ActionResource.cpp'):
-            for name in ('int RelativeCoordinate', '__forceinline void CActRes::ReCalcClipXY',
+            for name in ('int RelativeCoordinate', 'void CActRes::ReCalcClipXY',
                          'void CActRes::Unload', 'void CActRes::InitializeAnimations', 'void ActionFrame::InitializeCells'):
                 emit(fn(name))
             load = fn('bool CActRes::Load')

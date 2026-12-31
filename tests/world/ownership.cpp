@@ -1,13 +1,13 @@
 #include <algorithm>
 #include <cassert>
 #include <cstdint>
+#include <utility>
 #include <vector>
 #include <stdexcept>
 
 // Authored placement fixture. Production code is generated from both world TUs.
 struct WorldModelRecord { int model; };
-struct DeferredWorldModel { float distance; const WorldModelRecord* placement; };
-std::vector<DeferredWorldModel> g_deferredWorldModels;
+std::vector<std::pair<float,const WorldModelRecord*>> g_deferredWorldModels;
 struct C3dModelRes { int id; };
 struct C3dActor {
     static inline int live=0;

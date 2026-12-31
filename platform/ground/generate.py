@@ -8,13 +8,13 @@ sys.path.insert(0, str(ROOT / 'scripts'))
 from structural import CPP, Parser, _parse, _walk
 
 PINS = {
-    'Resource/World/GroundResource.h': '516007101e1114e63e0a8ecf2525ed6d5f6a20a1d63c34eaeaaeccfdee21e0e8',
+    'Resource/World/GroundResource.h': '8bf7ce3acc84be25d55c5984ca984a16cd20fa7d003efa1e94c3779bef502a69',
     'Contents/Ground/TerrainHeight.h': 'c6d276e64f2e03941359fd70d6f3d84d8827bf238191b0be78ea43738e779e25',
-    'Resource/World/GroundResource.cpp': '3e65cc9d4430483aec6f85cfd921039ec034a5ed844991a733955b190694f607',
-    'Resource/World/TerrainResource.cpp': '039294b676d2c32b639834a3f4d26bb10b84cc29e64c20cd89180f3a6a95461a',
+    'Resource/World/GroundResource.cpp': 'a950b1d67699b366d6cb9fef2d9d6d7c401add1911a9a2d4e90ca6912bb4041a',
+    'Resource/World/TerrainResource.cpp': '89c98041b98bdc3b26d8c9d62bbdac38f39de0bc0bda091aaa4e9a59f93ec788',
     'Resource/World/TerrainResource.h': 'd0efe8d7ffe85919eb4799cf35a230d5f99f7155b16606244e1b08fcf8b900ab',
-    'Contents/Ground/TerrainHeight.cpp': '8767f97027b50775d34a254f04080fa5d54dfa0b0751ac0c8febebf0f7d97236',
-    'Contents/Ground/GroundGeometry.cpp': '40b7b092c24072d324921101535831461132ce4b2dec2d6f575c2b35c71a259b',
+    'Contents/Ground/TerrainHeight.cpp': 'fbdde87648672e28848c39a1453c59271264fd4d31ba76acccf3928ebee531a3',
+    'Contents/Ground/GroundGeometry.cpp': 'd28a69aaeb7917ca9457c7a4a1a60f6b0928d78fe4b1dd5509082ecc9dfdee33',
 }
 
 
@@ -90,16 +90,18 @@ def generate():
         elif path.endswith('TerrainHeight.cpp'):
             emit(fn('bool C3dAttr::Walkable'))
         else:
-            emit(fn('__forceinline void SetPoint('))
+            emit(fn('void SetPosition(float* position'))
+            emit(fn('void SetUV(float& u'))
             # Browser textures have no desktop padding: image and storage extents coincide.
-            uv = fn('__forceinline void SetTileCoordinates(')
-            loop = one(uv, 'for_statement', 'for (int corner = 0; corner < 4; ++corner) {\n      const float u')
-            parts.append(b'void SetUV(GroundQuad& tile, const GroundTileRecord& tileRecord) {\n'
-                         b'constexpr float scaleU = 1, scaleV = 1;\n' + loop.text + b'\n}\n')
-            top = one(fn('void GroundGeometry::Build('), 'if_statement', 'if (topIndex >= 0')
-            parts.append(b'void Geometry::SetTop(GroundQuad& tile, const GroundCellRecord& cell, int column, int row) const {\n')
+            uv = fn('inline void SetTileCoordinates(')
+            parts.append(b'void SetTextureUV(GroundQuad& tile, const GroundTileRecord& tileRecord) {\n'
+                         b'constexpr float scaleU = 1, scaleV = 1;\n')
             for i in range(4):
-                emit(one(top, 'expression_statement', f'SetPoint(tile.vertices[{i}]'))
+                emit(one(uv, 'expression_statement', f'SetUV(tile.vertices[{i}].u'))
+            top = one(fn('void C3dGround15::Build('), 'if_statement', 'if (topIndex >= 0')
+            parts.append(b'}\nvoid Geometry::SetTop(GroundQuad& tile, const GroundCellRecord& cell, int column, int row) const {\n')
+            for i in range(4):
+                emit(one(top, 'expression_statement', f'SetPosition(\n          tile.vertices[{i}]'))
             parts.append(b'}\n')
     out = ROOT / 'build/ground/Upstream.inc'
     out.parent.mkdir(parents=True, exist_ok=True)

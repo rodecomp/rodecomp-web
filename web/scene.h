@@ -16,7 +16,7 @@ struct GroundCell {
     GroundQuad *top=nullptr,*side1=nullptr,*side2=nullptr;
     uint32_t frame=0;
 };
-struct GroundGeometry {
+struct C3dGround15 {
     unsigned width;
     std::vector<GroundQuad> tiles;
     std::vector<GroundCell> cells;
@@ -28,7 +28,7 @@ struct Scene {
     web::Ground ground;
     web::World world;
     std::vector<web::ModelVertex> pose;
-    GroundGeometry geometry;
+    C3dGround15 geometry;
     void prepare(GpuResource* diffuse, GpuResource* const* lightmaps);
     float draw(RenderDevice&, unsigned width, unsigned height, float panX, float panY, float zoom, float yaw, double time);
 };

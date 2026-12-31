@@ -17,17 +17,20 @@ FILE_EDITS = {
 }
 
 RULES = {
-    'WorldModelLoading': ('e625d7e37f30ef4f84cf9fe95f6a8229abe986f234bcbf93530fa3d9b0a587bd', {
+    'WorldModelLoading': ('295af962679f60fda9cea7321e603b9c09b5b22ed147730d53ec355f3d126015', {
         'LoadDeferredModels': [
             (b's_threadIds.insert(', b''), (b'SetThreadPriority(', b''),
             (b'InterlockedIncrement(&world->pending);', b'++world->pending;'),
             (b'Sleep(0);', b''), (b's_threadIds.erase(', b'')],
-        'FinishModelLoading': [(b'if (hObject)',b'')],
         'InitWorld': [(b'DWORD threadId;',b''), (b'hObject = CreateThread(',b''),
                       (b'if (!hObject)', b'CWorld::LoadDeferredModels(this);\n    g_deferredWorldModels.clear();')],
     }),
-    'WorldObjects': ('a070e3ac51ed7fc8ff08afa2e73fdf47f3cd4eca1ae525743b974ee2c76dc44d', {
+    'WorldModelView': ('88d9a1dc720d8961ae15a67c9b000accbfac96a7f55995c0938751e3e97d85bc', {
+        'FinishModelLoading': [(b'if (hObject)',b'')],
+    }),
+    'WorldObjects': ('55eeb8f0d7a3d03b98e34155c56a6af070f919bc3b40ad59145214bb3f7cb2c0', {
         'OnExitFrame': [(b'if (hObject)',b'')],
+        'AddModel': [(b'InterlockedIncrement(&this->pending);',b'++this->pending;')],
         'OnProcess': [(b'_InterlockedDecrement(&this->pending);',b'--this->pending;')],
     }),
 }
@@ -96,8 +99,7 @@ def main():
     process=body(objects,'OnProcess')
     exit_frame=body(objects,'OnExitFrame')
     worker=body(loading,'LoadDeferredModels')
-    ordered,=[n for n in loading if b'operator<(const DeferredWorldModel&' in n.text[:120]]
-    selected=[ordered.text,b'void CWorld::Load() { void* parameter=this;',*(n.text for n in worker[:-1]),b'}',
+    selected=[b'void CWorld::Load() { void* parameter=this;',*(n.text for n in worker[:-1]),b'}',
               b'void CWorld::Publish() {',process[1].text,process[2].text,b'}',
               b'void CWorld::Unload() {',*(exit_frame[i].text for i in [0,1,4,5]),b'}']
     (output/'ownership.inc').write_bytes(b'\n'.join(selected))

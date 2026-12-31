@@ -142,7 +142,7 @@ Ground DecodeGround(std::span<const uint8_t> gnd, std::span<const uint8_t> gat) 
       const auto& record = src.tiles[cell.tiles[0]];
       GroundQuad quad;
       geometry.SetTop(quad, cell, col, row);
-      SetUV(quad, record);
+      SetTextureUV(quad, record);
       auto& tile = out.tiles.emplace_back();
       tile.texture = record.texture;
       tile.lightmap = record.lightmap;

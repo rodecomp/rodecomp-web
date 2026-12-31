@@ -24,23 +24,24 @@ def project(filename, digest, edits, drop=None):
 # The worker draws every frame synchronously. Render-thread packets, profiling, plugin
 # callbacks and optional sprite paths have no owner here; queue order and states are kept.
 def game_sources():
-    yield 'Renderer.h', project('Renderer.h', '31e41c72e7f487c715e9d15ad725e12e5dc66dfcbe103bd75dc3a567265bbaa3', [
+    yield 'Renderer.h', project('Renderer.h', '7033d0f0d810f0f87ce154550f3cd12cb0bfe9c96c9bfba067c9044bbff723df', [
         (8, 8, ''),
         (16, 48, ''),  # pool membership for frame packets
         (57, 64, ''),  # effect vertex arena
         (65, 70, "// The game's queues, swapped in for one draw and back for ClearFrame.\n"),
         (75, 75, ''),
-        (83, 88, ''),
-        (97, 98, ''),
-        (100, 118, ''),
-        (152, 156, ''),  # sprite fast path
-        (168, 168, ''),
-        (174, 175, ''),
-        (187, 208, ''),  # snapshots and thread tuning
-        (210, 214, '  PluginFrameQueues m_direct;\n'),
-        (220, 223, ''),
+        (81, 81, ''),
+        (84, 89, ''),
+        (98, 100, ''),
+        (102, 120, ''),
+        (154, 158, ''),  # sprite fast path
+        (170, 170, ''),
+        (176, 178, ''),
+        (190, 213, ''),  # snapshots and thread tuning
+        (215, 220, '  PluginFrameQueues m_direct;\n'),
+        (226, 229, ''),
     ])
-    yield 'Renderer.cpp', project('Renderer.cpp', 'a1b0a378ebd10871ace7b51e5592b205a2fea093d3e866aee2a033acc2095826', [
+    yield 'Renderer.cpp', project('Renderer.cpp', 'a1c0c5b318254374678dfb190cc4a2942c970618dfd97bb858abddf51bbb6d38', [
         (30, 30, '#include "mode_files.h"\n#include "mode_images.h"\n\nDWORD timeGetTime();\n'),
         (60, 61, '    std::FILE* file = web::openFile(filename, "wb");\n    if (!file) {\n'),
         (75, 75, ''),  # zero is BI_RGB
@@ -61,8 +62,8 @@ def game_sources():
         (211, 218, '  if (primitive->vertexCount <= 0) {\n    return;\n  }\n'),
         (227, 230, ''),
         (276, 276, ''),
-        (291, 293, ''),
-        (319, 652, '''bool PluginRenderer::Draw() {
+        (291, 300, ''),
+        (326, 673, '''bool PluginRenderer::Draw() {
   PluginFrameQueues& q = this->m_direct;
   this->CaptureState(q);
   SwapQueues(*this, q);
@@ -77,17 +78,17 @@ def game_sources():
   return true;
 }
 '''),
-        (654, 665, ''),
-        (667, 668, ''),
-        (684, 691, '  this->device->Present();\n'),
-        (710, 715, ''),
-        (759, 764, ''),
+        (675, 686, ''),
+        (688, 689, ''),
+        (705, 713, '  this->device->Present();\n'),
+        (732, 737, ''),
+        (781, 786, ''),
     ], r'#include "(RendererCoreApi|OptimizeSwitchApi|FrameStats|Resource/Bitmap/IJL15Runtime)\.h"')
-    yield 'Queues.cpp', project('Queues.cpp', '0c0f609b437a6dd27245bea733552d7f01e2d577476582520cc52edb1c173cdd', [
+    yield 'Queues.cpp', project('Queues.cpp', '9c574fa60262a87b7778ea1dcdb854794f5e227e529ff724442b5347e2a4944a', [
         (4, 5, ''),
         (28, 30, ''),
         (36, 36, ''),
-        (42, 42, '      const auto address = static_cast<std::uint32_t>(reinterpret_cast<std::uintptr_t>(queue[i].primitive));\n'),
+        (42, 42, '      const auto address = static_cast<std::uint32_t>(reinterpret_cast<std::uintptr_t>(queue[i].second));\n'),
         (50, 50, ''),
         (68, 72, ''),
         (94, 94, ''),
@@ -96,24 +97,25 @@ def game_sources():
         (344, 344, '      return queue[first]->texture == queue[k]->texture;\n'),
         (385, 385, ''),
         (390, 398, ''),
-        (428, 428, ''),
-        (431, 432, ''),
-        (450, 450, '    const bool skipInvisible = this->device->state.render[D3DRS_ZWRITEENABLE] == 0;\n'),
-        (454, 454, '          command.vertexCount <= 0 || !command.vertices)\n'),
-        (466, 466, '               a.destinationBlend == b.destinationBlend;\n'),
-        (497, 497, ''),
-        (502, 510, '''      this->DrawDepthQueue(false, this->m_queues->depthSortedAlpha);
+        (406, 412, ''), (426, 427, ''),  # RendererDX12's cache of opaque results
+        (437, 437, ''),
+        (440, 441, ''),
+        (459, 459, '    const bool skipInvisible = this->device->state.render[D3DRS_ZWRITEENABLE] == 0;\n'),
+        (463, 463, '          command.vertexCount <= 0 || !command.vertices)\n'),
+        (475, 475, '               a.destinationBlend == b.destinationBlend;\n'),
+        (506, 506, ''),
+        (511, 519, '''      this->DrawDepthQueue(false, this->m_queues->depthSortedAlpha);
       this->device->state.SetRenderState(D3DRS_ZWRITEENABLE, 0);
       this->device->state.SetRenderState(D3DRS_ALPHAFUNC, D3DCMP_LESS);
       this->DrawDepthQueue(false, this->m_queues->depthSortedAlpha);
 '''),
-        (528, 528, ''),
-        (558, 558, ''),
-        (600, 600, '               destination(first) == destination(k);\n'),
-        (613, 664, ''),
-        (727, 728, ''),
-        (737, 759, ''),
-        (764, 764, '        return entries[head].primitive->texture == b.texture && policy(b) == value;\n'),
+        (537, 537, ''),
+        (567, 567, ''),
+        (609, 609, '               destination(first) == destination(k);\n'),
+        (622, 673, ''),
+        (736, 737, ''),
+        (746, 768, ''),
+        (773, 773, '        return entries[head].second->texture == b.texture && policy(b) == value;\n'),
     ], r'StageScope|\btiming\.|->Mark\(')
     yield 'RenderSystem.h', project('RenderSystem.h', '3b14f7ba64ae8c7202d38002562d362817049ee8f8119dfa21dac5a20c1c52a9', [])
     yield 'RenderSystem.cpp', project('RenderSystem.cpp', 'bf54d5c2fdaf618aaaa36769327af62411a4ea8f47b637501e1551e49ea3f990', [
@@ -200,17 +202,17 @@ def generate():
         (145, 145, ''),
         (147, 150, ''),  # FastDraw and sprite paths
     ])
-    source = project('RenderDevice.cpp', '8e061eddfe1e8658592ffe368a23bd3115ef0bc6662e652dea5292e1af0713f8', [
+    source = project('RenderDevice.cpp', 'a8f342ec9d4ee7eff2bae677f60772071811b7f83a56abb3af03b37a4726499d', [
         (2, 6, ''),  # FrameStats and native world declarations
         (205, 205, ''),  # CountDraw
-        (209, 235, ''),  # AlphaSprites registration and both fast draws
-        (294, 297, ''),  # NativeWorld factories
-        (302, 305, ''),  # unique_ptr alone owns the driver
-        (311, 318, '      return native->Initialize(handle, w, h, display, uncapped);\n'),
-        (324, 324, '      if (result >= 0) {\n'),
-        (345, 345, ''),  # NativeGameDraw
-        (358, 358, ''), (365, 365, ''), (372, 372, ''),  # FrameStats counters
-        (385, 385, ''),  # native world owner
+        (209, 243, ''),  # AlphaSprites registration and both fast draws
+        (302, 305, ''),  # NativeWorld factories
+        (310, 313, ''),  # unique_ptr alone owns the driver
+        (319, 326, '      return native->Initialize(handle, w, h, display, uncapped);\n'),
+        (332, 332, '      if (result >= 0) {\n'),
+        (353, 353, ''),  # NativeGameDraw
+        (366, 366, ''), (373, 373, ''), (380, 380, ''),  # FrameStats counters
+        (393, 393, ''),  # native world owner
     ])
     batch = project('QueueBatch.h', '3312bce476ec01f551b736a3e4ec40f0a184a38a269707b8c915ad2f122b48bb', [])
     OUT.mkdir(parents=True, exist_ok=True)

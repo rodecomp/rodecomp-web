@@ -4,13 +4,13 @@ from sandbox import ROOT, BUILD
 
 
 UNIT='UI/Window/UIWindowMgr.cpp'
-RANGES={UNIT:[(1,289),(297,301),(2756,4235),(4811,7766)]}
+RANGES={UNIT:[(1,292),(2818,4305),(5093,8069)]}
 
 
 def main():
     path='upstream/rodecomp/Source/'+UNIT
     data=(ROOT/path).read_bytes()
-    if sha256(data).hexdigest()!='011c33b1cb3e56ba1b2b6125c4b4a839bcfa00d982caecf55b606410c74b8081':
+    if sha256(data).hexdigest()!='a193643389fe40721e2d05a31b21cd3320b302ee4cc6de7c798e3fa047594f38':
         raise ValueError('Review native window factory and retirement paths')
     lines=data.splitlines(keepends=True)
     chunks=[b'#include "mode_platform.h"\n']

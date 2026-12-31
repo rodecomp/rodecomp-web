@@ -34,6 +34,13 @@
 #include "Render/Drawing/ActionSpriteDrawing.cpp"
 #include <d3d9types.h>
 #include "Client/Session/Session.h"
+#include "Client/Session/SessionOptionId.h"
+#include "Render/DeviceContext/RenderSystemHolder.h"
+#include "UI/Party/MiniPartyGrid.h"
+#include "UI/Party/MiniPartyWndAreaMgr.h"
+#include "UI/Shortcuts/UIShortCutWnd.h"
+#include "UI/Skill/UISkillDescribeWnd.h"
+#include "UI/Text/UIRoundBoxTooltipWnd.h"
 #include "Client/Application/Launcher.h"
 #include "Client/Stove/StoveMgr.h"
 #include "Contents/Actors/ActorEnums.h"
@@ -181,7 +188,6 @@ constexpr int VK_SHIFT=0x10;
 #include "mode_markup.h"
 #include "Utility/Text/TextTokens.h"
 #include "Network/TextEncoding.h"
-constexpr int TRANSPARENT=1, OPAQUE=2;
 unsigned TextContext::Marker(const char* text,unsigned bytes) {
     return g_inlineCharset && text ? web::charsetMarker({text,bytes}) : bytes;
 }
@@ -246,6 +252,8 @@ void UISelectServerWnd::SaveServerSelection(const char* key) {
 #include "UI/Dialogs/UIRPImageWnd.h"
 #include "Contents/Tables/ForbiddenWords.h"
 #include "Client/Replay/Replay.h"
+#include "Client/Replay/ReplayEvent.h"
+#include "Network/Packets/ZoneEnterPacket.h"
 #include "Contents/Items/ItemInfo.h"
 #include "LoginFrame.inc"
 #include "mode_messages.h"
@@ -281,7 +289,7 @@ void WrapRichText(const char* text,std::vector<std::string>& lines,int width,boo
 std::string UIItemTagCtrl::ItemLinkNumberText(int value) {
     return GetNavigationLinkParser()->EncodeNavigationNumber(value);
 }
-bool NavigationLinkParser::HasUnownedItemLink(std::string text) {
+bool CTagMgr::HasUnownedItemLink(std::string text) {
     const bool valid=web::validItemLinks(text,[this](std::string_view payload) {
         const int id=ItemLinkMessageId(std::string(payload));
         if (id<0) return false;
@@ -293,13 +301,13 @@ bool NavigationLinkParser::HasUnownedItemLink(std::string text) {
     return !valid;
 }
 
-std::string NavigationLinkParser::FormatMessageArguments(std::string value,int messageId) {
+std::string CTagMgr::FormatMessageArguments(std::string value,int messageId) {
     const auto comma=value.find(',');
     const auto args=comma==value.npos ? std::string_view{} : std::string_view(value).substr(comma+1);
     return web::formatMessage(LookupMessage(messageId),args,LookupMessage);
 }
 
-std::string NavigationLinkParser::ExpandMessages(std::string text) {
+std::string CTagMgr::ExpandMessages(std::string text) {
     std::string result=text;
     for (unsigned depth=0;depth<64;++depth) {
         const auto begin=result.find("<MSG>");

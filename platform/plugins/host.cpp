@@ -43,6 +43,7 @@ EM_JS(int,pluginSettingCount,(const char* plugin,const char* key),{
 
 namespace {
 std::set<std::string_view> loaded;
+const PluginUnit* starting;
 
 void log(const char* format,...) {
     va_list arguments;
@@ -127,12 +128,15 @@ const RoHostApi api={
     .SettingItemInt=[](const char* plugin,const char* key,int index) { return std::atoll(setting(plugin,key,index)); },
     .SettingPath=[](const char* plugin,const char* key) { return settingPath(plugin,key); },
     .SettingPathItem=[](const char* plugin,const char* key,int index) { return settingPath(plugin,key,index); },
+    // Like a desktop plugin that cannot unload: the page starts the client again to change them.
+    .SetPlugins=[](const char* names) { log("SetPlugins: a new process is needed for %s",names); return false; },
 };
 }
 
 // For the preview scenes.
 const RoHostApi* webPluginApi() { return &api; }
 bool webPluginLoaded(const char* name) { return loaded.contains(name); }
+HMODULE webStartingPlugin() { return const_cast<PluginUnit*>(starting); }
 
 int DeviceOwnerDX7::RestoreLostSurfaces() { return 0; }
 
@@ -148,7 +152,9 @@ extern "C" EMSCRIPTEN_KEEPALIVE void web_start_plugins() {
         for (size_t end;missing.empty() && (end=needs.find(','))!=needs.npos;needs.remove_prefix(end+1))
             if (!loaded.contains(needs.substr(0,end))) missing=needs.substr(0,end);
         if (!missing.empty()) { log("%s %s: failed, needs %.*s",unit.name,unit.version,static_cast<int>(missing.size()),missing.data()); continue; }
+        starting=&unit;
         const bool started=unit.init(&api);
+        starting=nullptr;
         log("%s %s: %s",unit.name,unit.version,started ? "loaded" : "failed");
         if (started) loaded.insert(unit.name);
     }
