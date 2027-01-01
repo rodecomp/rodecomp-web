@@ -23,6 +23,7 @@ const wasm = await create();
 globalThis.performance = {now: () => now};
 wasm.gameStream = stream;
 wasm.deliver = () => socket.receive(Uint8Array.of(5, 0, 65, 2, 0, 4, 0));
+wasm.burst = () => { for (const size of [16384, 16384, 7232]) socket.receive(new Uint8Array(size).fill(7)); };
 assert.throws(() => stream.connect('host:80'));
 stream.connect(route);
 assert.equal(stream.read(bytes), 'connecting');
@@ -70,9 +71,18 @@ assert.deepEqual(stream.poll(), {state: 'eof', generation: 4});
 assert.equal(stream.poll(), null);
 stream.connect(route);
 socket.onopen();
-for (let i = 0; i < 4; i++) socket.receive(bytes);
-assert.equal(stream.pending, 65536);
-socket.receive(bytes);
+// A burst larger than the buffer, arriving while its contents wrap around the end, keeps its order.
+const part = i => new Uint8Array(16384).fill(i);
+for (let i = 0; i < 4; i++) socket.receive(part(i));
+assert.equal(stream.read(bytes), 16384);
+for (let i = 4; i < 20; i++) socket.receive(part(i));
+assert.equal(stream.pending, 19 * 16384);
+for (let i = 1; i < 20; i++) {
+  assert.equal(stream.read(bytes), 16384);
+  assert.deepEqual(bytes, part(i));
+}
+assert.equal(stream.read(bytes), 'would-block');
+socket.receive(new Uint8Array(16385));
 assert.equal(stream.poll().state, 'failed');
 assert.equal(stream.pending, 0);
 stream.connect(route);

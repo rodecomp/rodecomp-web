@@ -1,7 +1,6 @@
 #pragma once
 
 #include "Network/Connection/PacketQueue.h"
-#include <algorithm>
 #include <emscripten.h>
 
 namespace controlled {
@@ -23,14 +22,17 @@ EM_JS(int, stream_io, (int writing, char* data, int length), {
   }
 });
 
-// Pump once per call; leave packet detection and consumption to ReadPacket.
+// Take everything that has arrived, as the native client does; the queue grows when a crowd appears.
+// The end of the stream is reported by the first call that finds no bytes before it.
 inline int Receive(CPacketQueue& input) {
-  char chunk[2048];
-  const int room = Capacity - input.Pending();
-  if (room <= 0) return Failed; // Parser must consume complete packets before polling again.
-  const int received = stream_io(0, chunk, std::min(room, 2048));
-  if (received > 0) input.InsertData(received, chunk);
-  return received;
+  char chunk[16384];
+  int total = 0;
+  for (;;) {
+    const int received = stream_io(0, chunk, sizeof(chunk));
+    if (received <= 0) return total ? total : received;
+    input.InsertData(received, chunk);
+    total += received;
+  }
 }
 
 inline int Flush(CPacketQueue& output) {

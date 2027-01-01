@@ -17,8 +17,12 @@ extern "C" EMSCRIPTEN_KEEPALIVE void exercise() {
   assert(input.GetData(header >> 16, packet) && !memcmp(packet, "\1\0\5\0A", 5));
   assert(input.GetData(4, packet) && !memcmp(packet, "\2\0\4\0", 4));
   char block[Capacity] = {};
+  // A full queue grows, and one call takes more than one chunk.
   input.InsertData(Capacity, block);
-  assert(Receive(input) == Failed && input.Pending() == Capacity);
+  EM_ASM({ Module['burst'](); });
+  assert(Receive(input) == 40000 && input.Pending() == Capacity + 40000);
+  assert(input.Data()[Capacity] == 7 && input.Data()[Capacity + 39999] == 7);
+  assert(Receive(input) == WouldBlock);
   block[16384] = 'Z';
   output.InsertData(16385, block);
   assert(Flush(output) == 16384 && output.Pending() == 1);

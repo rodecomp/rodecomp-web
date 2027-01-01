@@ -1,6 +1,7 @@
 #include "transport.h"
 #include "Network/Packets/PacketId.h"
 #include "Network/Packets/PacketLengths.h"
+#include <algorithm>
 #include <cstdint>
 
 namespace controlled {

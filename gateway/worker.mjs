@@ -35,11 +35,12 @@ export class Stream {
       };
       socket.onmessage = ({data}) => {
         if (socket !== this.#socket) return;
-        if (!(data instanceof ArrayBuffer) || data.byteLength > message || data.byteLength > high - this.#size)
-          return this.#finish('failed');
+        if (!(data instanceof ArrayBuffer) || data.byteLength > message) return this.#finish('failed');
         const bytes = new Uint8Array(data);
-        const tail = (this.#head + this.#size) % high;
-        const first = Math.min(high - tail, bytes.length);
+        // Messages keep arriving while a slow frame reads none, and a WebSocket cannot be paused.
+        if (bytes.length > this.#input.length - this.#size) this.#grow();
+        const tail = (this.#head + this.#size) % this.#input.length;
+        const first = Math.min(this.#input.length - tail, bytes.length);
         this.#input.set(bytes.subarray(0, first), tail);
         if (first < bytes.length) this.#input.set(bytes.subarray(first));
         this.#size += bytes.length;
@@ -50,6 +51,14 @@ export class Stream {
       };
     } catch { this.#finish('failed'); }
     return this.#generation;
+  }
+
+  #grow() {
+    const input = new Uint8Array(this.#input.length * 2);
+    input.set(this.#input.subarray(this.#head));
+    input.set(this.#input.subarray(0, this.#head), this.#input.length - this.#head);
+    this.#input = input;
+    this.#head = 0;
   }
 
   #finish(state) {
@@ -83,10 +92,10 @@ export class Stream {
     this.#update();
     if (!this.#size) return this.#state === 'open' ? 'would-block' : this.#state;
     const count = Math.min(out.length, this.#size);
-    const first = Math.min(high - this.#head, count);
+    const first = Math.min(this.#input.length - this.#head, count);
     out.set(this.#input.subarray(this.#head, this.#head + first));
     if (first < count) out.set(this.#input.subarray(0, count - first), first);
-    this.#head = (this.#head + count) % high;
+    this.#head = (this.#head + count) % this.#input.length;
     this.#size -= count;
     return count;
   }
