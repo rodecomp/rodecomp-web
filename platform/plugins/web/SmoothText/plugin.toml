@@ -1,0 +1,12 @@
+name = "SmoothText"
+category = "Interface"
+version = "1.0.0"
+description = "Draws the text of NPC dialogs and other windows with smooth edges instead of hard ones."
+
+[settings.Strength]
+type = "int"
+label = "Strength"
+description = "How dark and thick the letters are. 0 draws them as the browser does, which can look pale."
+default = 50
+min = 0
+max = 200

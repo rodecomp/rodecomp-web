@@ -133,10 +133,12 @@ export async function createText(fonts) {
         // Lays one pixel of the color over the surface and tells whether that changed it. With key, the surface is one
         // of the client's: opaque magenta marks an empty pixel, and an alpha of 0 is still a visible color. An empty
         // pixel can only be filled or stay empty, because the client makes every other pixel opaque later. Small
-        // unhinted strokes often cover less than half of each pixel they cross.
-        function put(pixels, p, src, r, g, b, key) {
+        // unhinted strokes often cover less than half of each pixel they cross. soft receives the place and the
+        // coverage of every empty pixel the text touches, for a caller that can blend them later.
+        function put(pixels, p, src, r, g, b, key, soft) {
             const empty = key && pixels[p] === 255 && pixels[p + 1] === 0 && pixels[p + 2] === 255 && pixels[p + 3] === 255;
             if (empty) {
+                soft?.push(p / 4, src);
                 if (src < 80) return false;
                 src = 255;
             }
@@ -164,12 +166,12 @@ export async function createText(fonts) {
                 for (let i = 0; i < dw; ++i, m += 4) if (mask[m]) points.push(i + x0, j + y0, mask[m]);
             return covered = Int16Array.from(points);
         }
-        function stamp(pixels, w, h, pitch, x, y, [r, g, b], key) {
+        function stamp(pixels, w, h, pitch, x, y, [r, g, b], key, soft) {
             let xmin = w, ymin = h, xmax = -1, ymax = -1;
             for (let n = 0; n < covered.length; n += 3) {
                 const i = x + covered[n], j = y + covered[n + 1];
                 if (i < 0 || j < 0 || i >= w || j >= h) continue;
-                if (!put(pixels, j * pitch + i * 4, covered[n + 2], r, g, b, key)) continue;
+                if (!put(pixels, j * pitch + i * 4, covered[n + 2], r, g, b, key, soft)) continue;
                 if (i < xmin) xmin = i;
                 if (i > xmax) xmax = i;
                 if (j < ymin) ymin = j;
@@ -181,13 +183,13 @@ export async function createText(fonts) {
         // Physical origin and half-open clip. Only covered pixels are written; padding is untouched.
         // key: opaque magenta pixels are empty.
         function draw({pixels, width: w, height: h, pitch = w * 4}, {
-            x = 0, y = 0, scale = 1, color = [255, 255, 255, 255], clip, key = false
+            x = 0, y = 0, scale = 1, color = [255, 255, 255, 255], clip, key = false, soft
         } = {}) {
             if (!(pixels instanceof Uint8Array || pixels instanceof Uint8ClampedArray) ||
                 ![w, h, pitch].every(Number.isSafeInteger) || w < 0 || h < 0 || pitch < w * 4 || pixels.length < pitch * h ||
                 !(scale > 0 && Number.isFinite(scale))) throw RangeError('Invalid BGRA surface');
             if (!clip && scale === 1 && (color[3] ?? 255) === 255 && Number.isInteger(x) && Number.isInteger(y) && coverage())
-                return stamp(pixels, w, h, pitch, x, y, color, key);
+                return stamp(pixels, w, h, pitch, x, y, color, key, soft);
             clip ??= {x: 0, y: 0, width: w, height: h};
             const x0 = Math.max(0, Math.ceil(clip.x), Math.floor(x + left * scale) - 1);
             const y0 = Math.max(0, Math.ceil(clip.y), Math.floor(y + top * scale) - 1);
@@ -201,7 +203,7 @@ export async function createText(fonts) {
             for (let j = y0, m = 3; j < y1; ++j) {
                 for (let i = x0, p = j * pitch + x0 * 4; i < x1; ++i, p += 4, m += 4) {
                     const src = mask[m] * alpha / 255;
-                    if (!src || !put(pixels, p, src, r, g, b, key)) continue;
+                    if (!src || !put(pixels, p, src, r, g, b, key, soft)) continue;
                     xmin = Math.min(xmin, i); xmax = Math.max(xmax, i);
                     ymin = Math.min(ymin, j); ymax = Math.max(ymax, j);
                 }

@@ -31,15 +31,22 @@ const Face& face(int family) {
 
 // Worker DC handles are borrowed BitmapPixels, never native GDI objects.
 EM_JS(int, layoutText, (const char* text,int length,double size,const char* face,int weight,int italic,unsigned page,
-                         int x,int y,unsigned color,unsigned* dst,unsigned width,unsigned height,LONG* result), {
+                         int x,int y,unsigned color,unsigned* dst,unsigned width,unsigned height,LONG* result,int soft), {
     const value=Module['textRun'](HEAPU8.subarray(text,text+length),page,{size,face:UTF8ToString(face),weight,italic:!!italic});
     if (result) {
         HEAP32[result>>2]=Math.ceil(value.width);
         HEAP32[(result>>2)+1]=Math.ceil(value.height);
     }
     if (!dst) return 0;
+    const touched=Module['softText']=soft ? [] : undefined;
     return !!value.draw({pixels:HEAPU8.subarray(dst,dst+width*height*4),width,height},
-                        {x,y,color:[color&255,(color>>8)&255,(color>>16)&255,255],key:true});
+                        {x,y,color:[color&255,(color>>8)&255,(color>>16)&255,255],key:true,soft:touched});
+});
+// What the last text touched, as pairs of SoftPixel. Without a place for them, only how many numbers there are.
+EM_JS(unsigned, softText, (SoftPixel* out), {
+    const touched=Module['softText'];
+    if (out) HEAPU32.set(touched,out>>>2);
+    return touched.length;
 });
 // How high the letters of any other font are for each pixel of its line.
 EM_JS(double, letterRatio, (const char* face), {
@@ -67,6 +74,7 @@ TextStyle styleOf(int family,int height,bool bold,bool italic,unsigned page) {
 }
 }
 void (*adjustTextStyle)(TextStyle&)=nullptr;
+void (*keepSoftText)(const std::uint32_t*,std::uint32_t,const std::vector<SoftPixel>&)=nullptr;
 
 TextContext::TextContext(CDC& surface):m_dc(nullptr),m_background(0xffffff),m_surface(&surface),
     m_family(0),m_height(12),m_charset(HANGUL_CHARSET),m_color(0),m_opaque(false),m_bold(0),m_italic(0) {
@@ -81,7 +89,7 @@ SIZE TextContext::MeasurePart(const char* text,int bytes,unsigned charset) {
     if (!text || bytes<0) throw std::invalid_argument("Invalid text measurement");
     const TextStyle style=styleOf(m_family,m_height,m_bold,m_italic,CodePage(charset));
     SIZE size{};
-    layoutText(text,bytes,letters(style),style.face,style.weight,style.italic,style.page,0,0,0,nullptr,0,0,&size.cx);
+    layoutText(text,bytes,letters(style),style.face,style.weight,style.italic,style.page,0,0,0,nullptr,0,0,&size.cx,0);
     return size;
 }
 void TextContext::DrawPart(int x,int y,const char* text,int bytes,unsigned) {
@@ -94,11 +102,18 @@ void TextContext::DrawPart(int x,int y,const char* text,int bytes,unsigned) {
         m_surface->Fill(&bounds,m_background);
     }
     const TextStyle style=styleOf(m_family,m_height,m_bold,m_italic,CodePage(m_charset));
-    if (layoutText(text,bytes,letters(style),style.face,style.weight,style.italic,style.page,x,y,m_color,bitmap.pixels,bitmap.width,bitmap.height,nullptr)) bitmap.dirty=true;
+    if (layoutText(text,bytes,letters(style),style.face,style.weight,style.italic,style.page,x,y,m_color,bitmap.pixels,bitmap.width,bitmap.height,nullptr,keepSoftText!=nullptr)) bitmap.dirty=true;
+    if (!keepSoftText) return;
+    if (const unsigned count=softText(nullptr)/2) {
+        std::vector<SoftPixel> touched(count);
+        softText(touched.data());
+        const unsigned color=m_color;
+        keepSoftText(bitmap.pixels,0xff000000u|(color&255)<<16|(color&0xff00)|(color>>16&255),touched);
+    }
 }
 
 extern "C" EMSCRIPTEN_KEEPALIVE int web_map_label(unsigned* pixels) {
     if (!pixels) return -1;
     std::memset(pixels,0,128*32*4);
-    return layoutText("Test map",8,16,"",400,0,65001,8,4,0xffffff,pixels,128,32,nullptr)?0:-1;
+    return layoutText("Test map",8,16,"",400,0,65001,8,4,0xffffff,pixels,128,32,nullptr,0)?0:-1;
 }

@@ -545,7 +545,8 @@ template void CUIListBoxEx<AdventureGuide::CUITabInfo, Guide_Intro::Contents>::O
         (b'''  SelectObject(this->m_bitmap.dc, this->m_bitmap.previous);
   DeleteObject(this->m_bitmap.bitmap);
   DeleteDC(this->m_bitmap.dc);
-''',b'  delete[] this->m_bitmap.pixels;\n\n\n'),)),
+''',b'  web::freeBitmap(this->m_bitmap.pixels);\n\n\n'),
+        (b'#include "Render/DeviceContext/DCBitmap.h"\n',b'#include "mode_images.h"\n#include "Render/DeviceContext/DCBitmap.h"\n#line 2\n'))),
     'Render/Textures/BitmapPixels.cpp':('92b5f622c7b4e71c1c34c5bb80885b1c43d430e0402f527ca1c368e07ae21919',(
         (b'#include "Render/DeviceContext/DCBitmap.h"\n',b'#include "mode_images.h"\n#include "Render/DeviceContext/DCBitmap.h"\n#line 2\n'),
         (b': dc(CreateCompatibleDC(nullptr)), bitmap(nullptr)',b': dc(this), bitmap(nullptr)'),
@@ -554,7 +555,7 @@ template void CUIListBoxEx<AdventureGuide::CUITabInfo, Guide_Intro::Contents>::O
          b'  this->pixels = web::newBitmap(newWidth, newHeight);\n\n\n\n\n\n'),
         (b'  info.bmiHeader.biCompression = BI_RGB;\n',b'\n'),
         (b'    SelectObject(this->m_bitmap.dc, this->m_bitmap.previous);\n    DeleteObject(this->m_bitmap.bitmap);\n',
-         b'    delete[] this->m_bitmap.pixels;\n\n'))),
+         b'    web::freeBitmap(this->m_bitmap.pixels);\n\n'))),
     'Contents/Events/ShowRankingScheduler.cpp':('d3af14cd4509c6634bfe09f817493cd265c5db87c5d888f7fcaf13565de5d3b9',()),
     # The bucket fill belongs to the MSVC hash table.
     'Contents/Tables/SimpleStringMgr.cpp':('64d0f3fcde1ce6a2ad936dcf842a782286138803023a656f31e52a4a67f4f654',(

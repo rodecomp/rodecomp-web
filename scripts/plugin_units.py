@@ -48,8 +48,9 @@ OUTSIDE={**dict.fromkeys(('RendererDX12','RendererOpenGL','RendererVulkan'),'the
 MANAGER=PLUGINS.parent/'tools/plugin-manager/crates' # The desktop plugin manager, whose list and words the dashboard uses.
 # Recommended here besides the manager's own list: they make the game faster in a browser as well.
 FASTER=('ActorInstances','FastItemTable','ResourceNameCache','UiDrawCache')
-# Also recommended here: the game has Korean window titles built in, which the page's players cannot be expected to read.
-READABLE=('TranslateText',)
+# Also recommended here: the game has Korean window titles built in, which the page's players cannot be expected to read,
+# and the browser's letters look broken without their soft edges.
+READABLE=('TranslateText','SmoothText')
 # Settings that only work with one value here. The page's own server picks the game server, and asks for the login one on 6900.
 FIXED={('ClientInfo','FixedServer'):'127.0.0.1:6900',
        # That server connects to the game server, always to the address in server.json. There is no exe to take a hash of.

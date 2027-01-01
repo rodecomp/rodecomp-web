@@ -31,6 +31,13 @@ inline std::uint32_t* newBitmap(std::int64_t width,std::int64_t height) {
     return width>0 && height>0 && width<=imagePixels/height ? new std::uint32_t[width*height]() : nullptr;
 }
 
+// Told before the pixels of a bitmap go. A plugin that remembers bitmaps sets it.
+inline void (*bitmapFreed)(const std::uint32_t* pixels)=nullptr;
+inline void freeBitmap(std::uint32_t* pixels) {
+    if (bitmapFreed && pixels) bitmapFreed(pixels);
+    delete[] pixels;
+}
+
 // Encode top-down BGRA pixels as JPEG and offer the file to the user. The pixels are modified.
 bool saveScreenshot(const char* path,std::uint32_t* pixels,int width,int height);
 
