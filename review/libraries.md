@@ -1,6 +1,6 @@
 # P0 — vendored libraries
 
-Static observations at `upstream.lock`: game `d18968b6f67657a9639f35f12da5fd3b79d6d998`, plugins `bfc448728b927ba077e786bcd775e4b00e40210a`. Paths below are relative to `upstream/rodecomp`, except `Plugins/` paths relative to `upstream/rodecomp-plugins`. Versions identify local headers, not verified pristine releases or security clearance.
+Static observations at `upstream.lock`: game `d18968b6f67657a9639f35f12da5fd3b79d6d998`, plugins `d5d4541d634f26e0f04f71991acc9419b338ecc6`. Paths below are relative to `upstream/rodecomp`, except `Plugins/` paths relative to `upstream/rodecomp-plugins`. Versions identify local headers, not verified pristine releases or security clearance.
 
 `build/compile_commands.json` has 987 entries, 61 under ThirdParty. Recount from the web root with `jq -r '.[].file | select(startswith("upstream/rodecomp/ThirdParty/")) | split("/")[3]' build/compile_commands.json | sort | uniq -c`. Counts below are scheduled translation units, not successful builds. Include paths and source calls do not prove linkage, runtime reachability or mandatory first-map use. Profile labels below describe candidate consumers; tests are acceptance work, not observed results.
 

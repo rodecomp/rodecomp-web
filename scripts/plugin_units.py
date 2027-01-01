@@ -36,6 +36,7 @@ PROVIDED={'RendererCore':'the client already draws with it, on WebGL','SleepDela
 OUTSIDE={**dict.fromkeys(('RendererDX12','RendererOpenGL','RendererVulkan'),'the browser client draws with WebGL'),
          **dict.fromkeys(('DX12Diagnostics','RenderDocCapture'),'it only works with DirectX 12'),
          'VSync':'the browser shows each frame when the screen is ready','LiveResolution':'the page sets the size of the game itself',
+         'FullScreenDX7':'it only works with DirectX 7',
          'WindowFrame':'the game has no window of its own in a browser','WindowIcon':'the game has no window of its own in a browser',
          'AllowMultipleInstances':'every tab can already run its own game','RelaunchOnRestart':'reloading the page starts the game again',
          'ProcessPriority':'a page cannot change the priority of its process','ExtraDlls':'a browser cannot load Windows libraries',

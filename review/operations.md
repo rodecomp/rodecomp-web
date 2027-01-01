@@ -306,6 +306,15 @@ RendererCore 6.1.0 also enlarges sprites and scenery on the game's own two rende
 - **DirectX 7:** it has no shaders, so the processor makes the enlarged textures, about 3 ms a frame, and keeps them. All three filters change the character in the game. One run each gave 324 frames per second without the Upscaler, 183 with xBRZ, 243 with ScaleFX and 260 with Sharp, on a PC that was not idle.
 - **Not tried:** lost surfaces, full screen, map changes and resolution changes with DirectX 7.
 
+## Shadows from torches and spells (2027-01-01)
+
+RealTimeShadows 3.8.0 lets characters and monsters cast shadows away from the torches of TorchFire and the spells of DynamicLights. The desktop sources needed no change for the browser.
+
+- **Picture:** seen in the torch room of the previews at night, in Chromium and Firefox, with the setting at 0 and 70 %. The shadow points away from the torch in both.
+- **Speed:** the same room at 992x682 without the previews' limit of 30 frames per second, with 30 monsters beside the torches, two runs each on a busy PC. Chromium drew about 470 frames per second without these shadows and 395 with them. Firefox drew about 177 either way, close to the screen's 180, so its cost is not known.
+- **Not tried in the browser:** spells, and a map of the game.
+- **Left out:** FullScreenDX7, which only works with DirectX 7.
+
 ## Smooth text in windows (2027-01-01)
 
 Lines of an NPC dialog are controls without a background. Their surface only knows empty and filled pixels, so the soft edges of letters were lost when it was copied onto the window. SmoothText, a plugin of this client only, remembers how much of each pixel a letter covers and blends it after the copy. It is on by default, and its Strength setting makes the letters darker, because browsers draw small ones pale.

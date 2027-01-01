@@ -1,6 +1,6 @@
 # P0.4 — compiler ABI and binary boundaries
 
-Game `d18968b6f67657a9639f35f12da5fd3b79d6d998`, plugins `bfc448728b927ba077e786bcd775e4b00e40210a`. Run `python scripts/dependencies.py` then `python scripts/abi_review.py` from the web root. The latter checks both clean detached pins, the gitlink and report inputs, then writes `build/reports/abi.json`. Under `roots.{game,plugins,loader}.sites`, each category lists `[repository-relative path, 1-based line, source excerpt]`; assertion lines are unabridged. Missing categories mean zero hits. Below, game paths omit `Source/`; plugin paths start at `Plugins/`.
+Game `d18968b6f67657a9639f35f12da5fd3b79d6d998`, plugins `d5d4541d634f26e0f04f71991acc9419b338ecc6`. Run `python scripts/dependencies.py` then `python scripts/abi_review.py` from the web root. The latter checks both clean detached pins, the gitlink and report inputs, then writes `build/reports/abi.json`. Under `roots.{game,plugins,loader}.sites`, each category lists `[repository-relative path, 1-based line, source excerpt]`; assertion lines are unabridged. Missing categories mean zero hits. Below, game paths omit `Source/`; plugin paths start at `Plugins/`.
 
 ## What the index measures
 
