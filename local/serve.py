@@ -51,7 +51,8 @@ DEFAULT={'game':{'host':HOST,'login':6900,'character':6121,'map':5121},
          'page':{'address':'','listen':HOST,'port':8443,'proxy':False,'certificate':'','key':''},
          'data':{'folder':''},'plugins':{},'settings':{},'font':'','art':''}
 # The pictures the landing page can use from the folder in art. Each one is optional.
-ART={'background.webp':'image/webp','phone.webp':'image/webp','logo.webp':'image/webp','crest.webp':'image/webp','icon.png':'image/png'}
+# scene.html is an animated background; its layers are the WebP files in the folder scene, and its 3D model the .bin file there.
+ART={'background.webp':'image/webp','phone.webp':'image/webp','logo.webp':'image/webp','crest.webp':'image/webp','icon.png':'image/png','scene.html':'text/html; charset=utf-8'}
 SESSION=12*3600
 PLAYERS=1000
 # A slow connection needs this long to download the client.
@@ -126,6 +127,7 @@ class Files:
     def __init__(self,font,art=None):
         self.art=[name for name in ART if art and (art/name).is_file()]
         self.paths={'/font':(font,'font/ttf'),**{f'/art/{name}':(art/name,ART[name]) for name in self.art}}
+        if 'scene.html' in self.art: self.paths.update({f'/art/scene/{file.name}':(file,mime) for kind,mime in (('webp','image/webp'),('bin','application/octet-stream')) for file in (art/'scene').glob(f'*.{kind}')})
         self.versions={} # The current version and the one before it: {id: {name: page}}, all in memory.
         self.version=None
         self.lock=threading.Lock()

@@ -8,31 +8,41 @@ body:has(#landing:not([hidden])) {background:linear-gradient(#1d4f96,#5f9bd6 60%
 /* Pictures only behind the landing page, so the game stays on a quiet background. */
 body[data-art~=background]:has(#landing:not([hidden])) {background:#3f78bd url(/art/background.webp) 50% 40%/cover no-repeat fixed}
 @media (max-aspect-ratio:4/5) { body[data-art~=phone]:has(#landing:not([hidden])) {background:#3f78bd url(/art/phone.webp) 50% 100%/cover no-repeat fixed} }
-#landing {box-sizing:border-box;width:min(506px,100vw - 24px);margin:12px 0;text-align:center}
+/* The animated scene replaces both pictures. While it is hidden, it neither loads nor runs. */
+#scene {display:none;position:fixed;inset:0;width:100%;height:100%;border:0;pointer-events:none}
+body[data-art~=scene]:has(#landing:not([hidden])) #scene {display:block}
+body[data-art~=scene]:has(#landing:not([hidden])) {background:linear-gradient(#3579c4,#6fb0e2 50%,#b4d8ec) fixed}
+/* The panel waits for the end of the scene's arrival, but never longer than 15 s. A click or a key skips the arrival. */
+body[data-art~=scene]:not(.landed) #landing {visibility:hidden;animation:appear .8s 15s both} body[data-art~=scene].landed #landing {animation:arrive 1.4s ease-out both}
+@keyframes appear {from {opacity:0;visibility:hidden;transform:translateY(14px)} to {opacity:1;visibility:visible;transform:none}}
+/* A second name: with the same one, the browser would count the time already waited and show the panel at once. */
+@keyframes arrive {from {opacity:0;visibility:hidden;transform:translateY(14px)} to {opacity:1;visibility:visible;transform:none}}
+#landing {position:relative;box-sizing:border-box;width:min(506px,100vw - 24px);margin:12px 0;text-align:center}
 #crest {display:none} [data-art~=crest] #crest {display:block;height:0;width:58%;margin:0 auto -10px;padding-top:29.7%;background:url(/art/crest.webp) center/contain no-repeat;filter:drop-shadow(0 6px 10px #0a1c3a80)}
-/* The logo replaces the crest and the written title. The ribbon hangs between its long letters. */
-#logo {display:none} [data-art~=logo] #logo {display:block;width:min(400px,84%);aspect-ratio:1200/735;margin:0 auto -40px;background:url(/art/logo.webp) center/contain no-repeat;filter:drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff) drop-shadow(0 0 9px #ffffffb0) drop-shadow(0 5px 8px #0a1c3a80)}
-[data-art~=logo] #crest {display:none!important} [data-art~=logo] h1:not(.said) {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)} [data-art~=logo]:has(.said) #logo {margin-bottom:-20px}
+/* The logo replaces the crest and the written title. */
+#logo {display:none} [data-art~=logo] #logo {display:block;position:relative;left:50%;translate:-50%;width:min(560px,100vw - 24px,60vh);aspect-ratio:1200/735;margin:0 0 -56px;pointer-events:none}
+#logo i,#logo::before,#logo::after {content:'';position:absolute;inset:0;background:url(/art/logo.webp) center/contain no-repeat}
+#logo i {filter:drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff) drop-shadow(0 0 9px #ffffffb0) drop-shadow(0 5px 8px #0a1c3a80);will-change:transform}
+/* The logo stands still on a soft dark shadow in its own shape. A light runs over its letters. */
+#logo::before {filter:brightness(0) blur(14px);opacity:.45}
+#logo::after {background:linear-gradient(110deg,#fff0 44%,#fffbe0d0 50%,#fff0 56%) 130% 0/300% 100% no-repeat;-webkit-mask:url(/art/logo.webp) center/contain no-repeat;mask:url(/art/logo.webp) center/contain no-repeat;animation:sweep 6s ease-in-out infinite}
+[data-art~=logo] #crest {display:none!important} [data-art~=logo] h1:not(.said) {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)} [data-art~=logo]:has(.said) #logo {margin-bottom:-28px}
 h1 {position:relative;margin:0;font:700 clamp(38px,11vw,50px)/1.1 Cinzel,"Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif;letter-spacing:.01em;color:#fff;-webkit-text-stroke:6px #17305c;paint-order:stroke fill;text-shadow:0 3px 0 #17305c,0 6px 16px #0a1c3aa0}
-/* The ribbon below the title. */
-h1+p {position:relative;display:inline-block;margin:6px 30px 20px;padding:3px 8px;color:#fff;background:linear-gradient(#40586e,#2a3f55);border:solid #d9ab55;border-width:2px 0;box-shadow:0 0 0 1px #3d2a10,0 4px 10px #0a1c3a66}
-h1+p::before,h1+p::after {content:'';position:absolute;top:-5px;bottom:-5px;right:calc(100% - 4px);width:32px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 36' preserveAspectRatio='none'%3E%3Cpath d='M30 4L18 9L2 18L18 27L30 32L25 18Z' fill='%232a3f55' stroke='%233d2a10' stroke-width='4'/%3E%3Cpath d='M30 4L18 9L2 18L18 27L30 32L25 18Z' fill='%23354b61' stroke='%23e3b862' stroke-width='2'/%3E%3Cpath d='M10 18L16 14L21 18L16 22Z' fill='%23f2d488'/%3E%3C/svg%3E") center/100% 100%}
-h1+p::after {right:auto;left:calc(100% - 4px);transform:scaleX(-1)}
-/* A stone slab in a gold frame. */
-#panel {position:relative;padding:28px 22px 14px;color:#fff;text-shadow:0 1px 2px #1b2c42;border:3px solid;border-image:linear-gradient(135deg,#f6dd98,#a8752b 30%,#f0cd7c 50%,#8f5f20 75%,#ecc874) 1;
-    box-shadow:0 0 0 2px #3d2a10,inset 0 0 0 2px #3d2a10,inset 0 0 26px #22354d99,0 14px 34px #0a1c3a99;
-    background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='400'%3E%3Cfilter id='s' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.012 .02' numOctaves='5' seed='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .1 0 0 0 0 .17 0 0 0 0 .26 1.6 0 0 0 -.62'/%3E%3C/filter%3E%3Crect width='400' height='400' filter='url(%23s)'/%3E%3C/svg%3E"),linear-gradient(#8298ad,#5d748c 45%,#3f5671)}
+/* Ivory in a gold frame, in the colors of the town's stone. Blue is kept for the text and the second button, as in the logo. */
+#panel {position:relative;padding:28px 22px 14px;color:#1b2f63;border:3px solid;border-image:linear-gradient(135deg,#fff0bd,#d9a648 30%,#fbe3a0 50%,#c08a35 75%,#f6dd98) 1;
+    box-shadow:0 0 0 1px #9a6f2a,inset 0 0 0 1px #fff,inset 0 0 30px #e9c98366,0 14px 34px #17305c66;
+    background:radial-gradient(ellipse at 12% 8%,#ffffffcc,#fff0 45%),linear-gradient(#fffaeef5,#f6ead0f5 60%,#f1e0bff5)}
 #panel p {margin-block:0} .soft {font-size:13.5px}
 svg.gold {position:absolute;pointer-events:none;overflow:visible;--gem:#d3243c} .corner {width:58px;height:58px;--gem:#2f7fd0!important}
 .corner.a {top:-8px;left:-8px} .corner.b {top:-8px;right:-8px;transform:scaleX(-1)} .corner.c {bottom:-8px;left:-8px;transform:scaleY(-1)} .corner.d {bottom:-8px;right:-8px;transform:scale(-1)}
 .crown {top:-17px;left:calc(50% - 70px);width:140px;height:30px}
 .rule {display:flex;align-items:center;margin:10px 0 6px} .rule svg.gold {position:static;width:140px;height:28px;--gem:#f4b63a}
-.rule::before,.rule::after {content:'';flex:1;height:2px;background:linear-gradient(90deg,#e3b86200,#e3b862);box-shadow:0 1px #3d2a1066} .rule::after {transform:scaleX(-1)}
+.rule::before,.rule::after {content:'';flex:1;height:2px;background:linear-gradient(90deg,#e3b86200,#e3b862);box-shadow:0 1px #94682b66} .rule::after {transform:scaleX(-1)}
 button {box-sizing:border-box;font:inherit;color:inherit;border:0;background:none;cursor:pointer} button:focus-visible {outline:3px solid #fff;outline-offset:2px;border-radius:8px}
-button:not(.link) {position:relative;z-index:1;display:block;margin:0 auto;width:min(290px,100%);height:60px;padding:0 40px;font-size:18px;text-shadow:0 1px 3px #14202f}
+button:not(.link) {position:relative;z-index:1;display:block;margin:0 auto;width:min(290px,100%);height:60px;padding:0 40px;font-size:18px;color:#fff;text-shadow:0 1px 3px #0b2560}
 /* Their picture is the symbol "plate"; these are its colors. */
-.plate {position:absolute;z-index:-2;inset:0;width:100%;height:100%;overflow:visible;--face:url(#steel);--flare:none;--vein:none;--a:#d8f0ff;--b:#5fb2f0;--c:#2b7fc9;--d:#123f78}
-.main .plate {--face:url(#amber);--flare:url(#warm);--vein:#ffe9a6;--a:#ffd3d0;--b:#f0505a;--c:#c41c30;--d:#6d0717}
+.plate {position:absolute;z-index:-2;inset:0;width:100%;height:100%;overflow:visible;--face:url(#steel);--flare:none;--vein:none;--a:#e3edf5;--b:#8fb0cb;--c:#53799c;--d:#28435f}
+.main .plate {--face:url(#amber);--flare:url(#warm);--vein:#ffe9a6;--a:#ffdcc8;--b:#e0774f;--c:#b1482b;--d:#5e2012}
 .plate .light {animation:breathe 2.4s ease-in-out infinite alternate} .plate .glint {animation:glint 3.6s ease-in-out infinite;transform-box:fill-box;transform-origin:center} .plate .glint.late {animation-delay:1.5s}
 @keyframes breathe {from {opacity:.6} to {opacity:1}}
 @keyframes glint {0%,55%,100% {opacity:0;transform:scale(.2) rotate(0)} 75% {opacity:1;transform:scale(1) rotate(45deg)}}
@@ -64,20 +74,20 @@ button.main:not(.link) {width:100%;height:auto;aspect-ratio:300/74;font-size:25p
 /* The wings unfold with the button, at its speed, and stay at its edges, which move by half of what it grows. */
 .winged:has(button:is(:hover,:focus-visible)) .wing {scale:1.28;translate:-11px -3px;filter:drop-shadow(0 0 7px #ffe49a) brightness(1.1)} .winged:has(button:is(:hover,:focus-visible)) .wing.right {translate:11px -3px}
 .winged:has(button:active) .wing {scale:1.05 .95!important;translate:6px 0!important;transition-duration:.07s} .winged:has(button:active) .wing.right {translate:-6px 0!important}
-.paper {margin-top:-5px;padding:12px 12px 9px;color:#3f2c17;text-shadow:none;background:radial-gradient(ellipse,#fbf3df 55%,#e9d8b4);border:1px solid #b08a4c;border-radius:5px;box-shadow:inset 0 0 0 2px #fdf8ea,0 2px 6px #14202f66} .paper p+p {margin-top:4px}
-.inset {padding:12px;background:#22364fd9;border:1px solid #14243a;border-radius:6px;box-shadow:0 1px #ffffff40,inset 0 2px 8px #0c182999}
+.paper {margin-top:-5px;padding:12px 12px 9px;background:#fffdf6e6;border:1px solid #d9b46a;border-radius:6px;box-shadow:inset 0 0 0 2px #fff,0 2px 8px #94682b38} .paper p+p {margin-top:4px}
+.inset {padding:12px;background:#fffdf6a6;border:1px solid #d9b46a;border-radius:6px;box-shadow:0 1px #fff,inset 0 1px 6px #c8933e38}
 #folder .inset {margin-top:-30px;padding-top:36px} #own {margin-bottom:12px!important;font-size:16px}
 button.link {padding:0;font-size:inherit;text-decoration:underline}
-progress {appearance:none;display:block;width:100%;height:16px;margin:8px 0;overflow:hidden;border:2px solid #d9ab55;border-radius:8px;background:#0f1d31;box-shadow:0 0 0 1px #3d2a10}
-progress::-webkit-progress-bar {background:#0f1d31} progress::-webkit-progress-value {background:linear-gradient(#ffeeb4,#e2a53d)} progress::-moz-progress-bar {background:linear-gradient(#ffeeb4,#e2a53d)}
+progress {appearance:none;display:block;width:100%;height:16px;margin:8px 0;overflow:hidden;border:2px solid #d9ab55;border-radius:8px;background:#1d3f7d;box-shadow:0 0 0 1px #9a6f2a}
+progress::-webkit-progress-bar {background:#1d3f7d} progress::-webkit-progress-value {background:linear-gradient(#ffeeb4,#e2a53d)} progress::-moz-progress-bar {background:linear-gradient(#ffeeb4,#e2a53d)}
 /* Without a value nothing is known about the time left: a light runs along the bar. */
-progress:indeterminate,progress:indeterminate::-webkit-progress-bar {background:linear-gradient(90deg,#0f1d31 30%,#f3c464 50%,#0f1d31 70%) 0/300% 100%;animation:run 1.8s linear infinite} progress:indeterminate::-moz-progress-bar {background:none}
+progress:indeterminate,progress:indeterminate::-webkit-progress-bar {background:linear-gradient(90deg,#1d3f7d 30%,#ffd977 50%,#1d3f7d 70%) 0/300% 100%;animation:run 1.8s linear infinite} progress:indeterminate::-moz-progress-bar {background:none}
 [data-art~=icon] #progress::before {content:'';display:block;width:56px;height:56px;margin:14px auto 0;background:url(/art/icon.png) center/contain no-repeat;transform-origin:50% 100%;animation:hop .9s infinite}
 @keyframes run {from {background-position:100% 0} to {background-position:0 0}}
 @keyframes hop {0%,100% {transform:scale(1.08,.9);animation-timing-function:ease-out} 45% {transform:translateY(-14px) scale(.96,1.05);animation-timing-function:ease-in}}
-#message:empty {display:none} #message {margin:10px 0!important;white-space:pre-wrap;overflow-wrap:anywhere;color:#ffe2ae}
+#message:empty {display:none} #message {margin:10px 0!important;white-space:pre-wrap;overflow-wrap:anywhere;color:#a01f36}
 /* Little height: a smaller crest and less space. Tall screens: everything moves up, above the characters. */
-@media (max-height:720px) { #landing {margin:4px 0} [data-art~=crest] #crest {width:36%;padding-top:18.5%} [data-art~=logo] #logo {width:250px;margin-bottom:-24px} h1 {font-size:38px} h1+p {margin:4px 30px 14px} #panel {padding:16px 22px 10px} .rule {margin:4px 0 0} #own {margin-bottom:6px!important} }
+@media (max-height:720px) { #landing {margin:4px 0} [data-art~=crest] #crest {width:36%;padding-top:18.5%} [data-art~=logo] #logo {width:340px;margin-bottom:-34px} h1 {font-size:38px} #panel {padding:16px 22px 10px} .rule {margin:4px 0 0} #own {margin-bottom:6px!important} }
 @media (max-aspect-ratio:4/5) { body {align-items:start} [data-art~=crest] #crest {width:50%;padding-top:25.6%} }
 @media (max-width:480px) { #panel {padding-inline:14px} button.main:not(.link) {font-size:23px} button:not(.link) {padding:0 26px} }
 /* shell.js gives the canvas its place and size. */
@@ -89,33 +99,37 @@ textarea {position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;border:0;pa
 .preview #game canvas {position:static;width:100%;height:auto} .preview canvas.playing ~ output {display:none}
 </style>
 </head><body data-art="{{art}}" data-content="{{content}}" data-choose="{{choose}}" data-stream="{{stream}}" data-ports="{{ports}}" data-plugins="{{plugins}}" data-preview="{{preview}}">
-<main id="landing"><div id="crest"></div><div id="logo"></div><h1 id="title">Ragnarok Online</h1><p>Play in your browser, nothing to install.</p>
+<iframe id="scene" src="/art/scene.html" loading="lazy" tabindex="-1" aria-hidden="true" title="Background"></iframe>
+<script>
+for (const kind of ['pointerdown','keydown']) addEventListener(kind,()=>document.querySelector('#scene').contentWindow?.land?.(),{once:true});
+</script>
+<main id="landing"><div id="crest"></div><div id="logo"><i></i></div><h1 id="title">Ragnarok Online</h1>
 <div id="panel">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
 <linearGradient id="gold" gradientUnits="userSpaceOnUse" x2="60" y2="60"><stop stop-color="#fff0bd"/><stop offset=".5" stop-color="#d9a648"/><stop offset="1" stop-color="#b07a2e"/></linearGradient>
 <g id="curl" fill="none" stroke-linecap="round"><path d="M4 56V9Q4 4 9 4H56"/><path d="M10 54C10 38 24 42 23 30C22 20 11 23 15 31"/><path d="M54 10C38 10 42 24 30 23C20 22 23 11 31 15"/></g>
 <g id="scroll" fill="none" stroke-linecap="round"><path d="M58 15C52 3 41 3 39 11C38 18 46 19 46 13"/><path d="M39 13C32 25 21 22 21 15C21 9 29 9 28 14"/><path d="M21 15H4"/></g>
-<symbol id="corner" viewBox="0 0 58 58"><use href="#curl" stroke="#3d2a10" stroke-width="6"/><use href="#curl" stroke="url(#gold)" stroke-width="3"/><path d="M4 13L13 4L22 13L13 22Z" fill="url(#gold)" stroke="#3d2a10"/><path d="M8 13L13 8L18 13L13 18Z" style="fill:var(--gem)" stroke="#3d2a10"/><path d="M10 13L13 10L14 12Z" fill="#fff" opacity=".8"/></symbol>
-<symbol id="crown" viewBox="0 0 140 30"><g id="sides"><use href="#scroll" stroke="#3d2a10" stroke-width="5"/><use href="#scroll" stroke="#e3b862" stroke-width="2.5"/></g><use href="#sides" transform="matrix(-1 0 0 1 140 0)"/><path d="M57 15L70 2L83 15L70 28Z" fill="#e8bf69" stroke="#3d2a10"/><path d="M62 15L70 7L78 15L70 23Z" style="fill:var(--gem)" stroke="#3d2a10"/><path d="M65 14L70 9L72 13Z" fill="#fff" opacity=".8"/></symbol>
-<linearGradient id="metal" x2="0" y2="1"><stop stop-color="#fff6d2"/><stop offset=".1" stop-color="#e6bb68"/><stop offset=".42" stop-color="#94692a"/><stop offset=".55" stop-color="#6b4717"/><stop offset=".85" stop-color="#c8933e"/><stop offset="1" stop-color="#ffe7ab"/></linearGradient>
+<symbol id="corner" viewBox="0 0 58 58"><use href="#curl" stroke="#94682b" stroke-width="6"/><use href="#curl" stroke="url(#gold)" stroke-width="3"/><path d="M4 13L13 4L22 13L13 22Z" fill="url(#gold)" stroke="#94682b"/><path d="M8 13L13 8L18 13L13 18Z" style="fill:var(--gem)" stroke="#94682b"/><path d="M10 13L13 10L14 12Z" fill="#fff" opacity=".8"/></symbol>
+<symbol id="crown" viewBox="0 0 140 30"><g id="sides"><use href="#scroll" stroke="#94682b" stroke-width="5"/><use href="#scroll" stroke="#e3b862" stroke-width="2.5"/></g><use href="#sides" transform="matrix(-1 0 0 1 140 0)"/><path d="M57 15L70 2L83 15L70 28Z" fill="#e8bf69" stroke="#94682b"/><path d="M62 15L70 7L78 15L70 23Z" style="fill:var(--gem)" stroke="#94682b"/><path d="M65 14L70 9L72 13Z" fill="#fff" opacity=".8"/></symbol>
+<linearGradient id="metal" x2="0" y2="1"><stop stop-color="#fff6d2"/><stop offset=".1" stop-color="#e6bb68"/><stop offset=".42" stop-color="#cf9f52"/><stop offset=".55" stop-color="#b98539"/><stop offset=".85" stop-color="#dcae5c"/><stop offset="1" stop-color="#ffe7ab"/></linearGradient>
 <linearGradient id="amber" x2="0" y2="1"><stop stop-color="#ffd368"/><stop offset=".2" stop-color="#e2941f"/><stop offset=".49" stop-color="#bd6f10"/><stop offset=".51" stop-color="#a45a07"/><stop offset=".8" stop-color="#cf7f14"/><stop offset="1" stop-color="#ffbe45"/></linearGradient>
-<linearGradient id="steel" x2="0" y2="1"><stop stop-color="#b9c9da"/><stop offset=".2" stop-color="#7d92aa"/><stop offset=".49" stop-color="#576b84"/><stop offset=".51" stop-color="#465970"/><stop offset=".8" stop-color="#61768f"/><stop offset="1" stop-color="#a3b7cc"/></linearGradient>
+<linearGradient id="steel" x2="0" y2="1"><stop stop-color="#8fd2ff"/><stop offset=".2" stop-color="#3f8fe8"/><stop offset=".49" stop-color="#2468cc"/><stop offset=".51" stop-color="#1a55b4"/><stop offset=".8" stop-color="#2b78da"/><stop offset="1" stop-color="#83cbff"/></linearGradient>
 <radialGradient id="warm"><stop stop-color="#fffde8"/><stop offset=".25" stop-color="#ffe88f" stop-opacity=".85"/><stop offset=".6" stop-color="#ffc23d" stop-opacity=".35"/><stop offset="1" stop-color="#ffb020" stop-opacity="0"/></radialGradient>
 <clipPath id="window"><path d="M46 17H254L268 29V45L254 57H46L32 45V29Z"/></clipPath>
-<g id="cap"><g fill="none"><path d="M42 11L27 19V25L18 34M42 63L27 55V49L18 40" stroke="#4b3010" stroke-width="2.4"/><path d="M42 12.4L28.4 19.8V25.6L19 35M42 61.6L28.4 54.2V48.4L19 39" stroke="#ffe9b0" stroke-width=".8"/><path d="M37 9.5L46 12M37 64.5L46 62" stroke="#4b3010"/></g>
-<path d="M4 37L20 19L36 37L20 55Z" fill="url(#metal)" stroke="#352109" stroke-width="1.4"/><path d="M6.6 37L20 22L33.4 37" fill="none" stroke="#fff3c9" stroke-width=".9"/><path d="M9.5 37L20 25L30.5 37L20 49Z" fill="#352109"/>
+<g id="cap"><g fill="none"><path d="M42 11L27 19V25L18 34M42 63L27 55V49L18 40" stroke="#94682b" stroke-width="2.4"/><path d="M42 12.4L28.4 19.8V25.6L19 35M42 61.6L28.4 54.2V48.4L19 39" stroke="#ffe9b0" stroke-width=".8"/><path d="M37 9.5L46 12M37 64.5L46 62" stroke="#94682b"/></g>
+<path d="M4 37L20 19L36 37L20 55Z" fill="url(#metal)" stroke="#85591f" stroke-width="1.4"/><path d="M6.6 37L20 22L33.4 37" fill="none" stroke="#fff3c9" stroke-width=".9"/><path d="M9.5 37L20 25L30.5 37L20 49Z" fill="#85591f"/>
 <path d="M20 26.6V37H11Z" style="fill:var(--a)"/><path d="M20 26.6V37H29Z" style="fill:var(--b)"/><path d="M20 47.4V37H11Z" style="fill:var(--c)"/><path d="M20 47.4V37H29Z" style="fill:var(--d)"/><path d="M20 32L24.4 37L20 42L15.6 37Z" style="fill:var(--b)"/><path d="M15.6 37L20 32V37Z" fill="#fff" opacity=".75"/></g>
 <g id="veins" fill="none" stroke-linecap="round"><path d="M38 52C50 50 58 44 62 34C65 26 74 22 88 23"/><path d="M40 24C52 26 60 32 66 41C71 49 80 53 98 52"/><path d="M62 34C56 33 53 28 57 25C60 23 63 26 61 28"/><path d="M66 41C74 41 77 46 73 49C70 51 67 48 69 46"/></g>
 <symbol id="plate" viewBox="0 0 300 74" preserveAspectRatio="none">
-<path id="rim" d="M46 9H136L150 2L164 9H254L263 5L276 12V19L292 37L276 55V62L263 69L254 65H164L150 72L136 65H46L37 69L24 62V55L8 37L24 19V12L37 5Z" fill="url(#metal)" stroke="#352109" stroke-width="3" stroke-linejoin="round"/>
+<path id="rim" d="M46 9H136L150 2L164 9H254L263 5L276 12V19L292 37L276 55V62L263 69L254 65H164L150 72L136 65H46L37 69L24 62V55L8 37L24 19V12L37 5Z" fill="url(#metal)" stroke="#85591f" stroke-width="3" stroke-linejoin="round"/>
 <path d="M46 10.6H136.5L150 3.8L163.5 10.6H254L263 6.8L274.5 13" fill="none" stroke="#fffbe6" stroke-width="1.1"/><path d="M46 63.4H136.5L150 70.2L163.5 63.4H254" fill="none" stroke="#fff0c0" stroke-width=".8" opacity=".8"/>
-<path d="M46 17H254L268 29V45L254 57H46L32 45V29Z" fill="none" stroke="#352109" stroke-width="5"/><path d="M46 17H254L268 29V45L254 57H46L32 45V29Z" style="fill:var(--face)" stroke="#f3cd7c" stroke-width="2.2"/>
+<path d="M46 17H254L268 29V45L254 57H46L32 45V29Z" fill="none" stroke="#85591f" stroke-width="5"/><path d="M46 17H254L268 29V45L254 57H46L32 45V29Z" style="fill:var(--face)" stroke="#f3cd7c" stroke-width="2.2"/>
 <g clip-path="url(#window)"><use href="#veins" style="stroke:var(--vein)" stroke-width="1" opacity=".42"/><use href="#veins" transform="matrix(-1 0 0 1 300 0)" style="stroke:var(--vein)" stroke-width="1" opacity=".42"/>
 <g class="light" style="fill:var(--flare)"><ellipse cx="150" cy="17" rx="112" ry="17"/><ellipse cx="150" cy="58" rx="96" ry="14"/><ellipse cx="44" cy="37" rx="20" ry="26" opacity=".45"/><ellipse cx="256" cy="37" rx="20" ry="26" opacity=".45"/></g>
 <g style="fill:var(--vein)"><circle cx="58" cy="47" r="1.2"/><circle cx="76" cy="29" r=".9"/><circle cx="92" cy="46" r="1"/><circle cx="242" cy="27" r="1.2"/><circle cx="224" cy="45" r=".9"/><circle cx="208" cy="29" r="1"/></g></g>
 <path d="M47.5 19.5H252.5L265.5 30.5V43.5L252.5 54.5H47.5L34.5 43.5V30.5Z" fill="none" style="stroke:var(--vein)" stroke-width=".8" opacity=".6"/>
 <use href="#cap"/><use href="#cap" transform="matrix(-1 0 0 1 300 0)"/>
-<g stroke="#352109"><path d="M141 9L150 3L159 9L150 16Z" fill="url(#metal)"/><path d="M141 65L150 71L159 65L150 58Z" fill="url(#metal)"/></g>
+<g stroke="#85591f"><path d="M141 9L150 3L159 9L150 16Z" fill="url(#metal)"/><path d="M141 65L150 71L159 65L150 58Z" fill="url(#metal)"/></g>
 <g class="light" style="fill:var(--flare)"><ellipse cx="150" cy="10" rx="44" ry="6"/><ellipse cx="150" cy="64" rx="34" ry="4.5"/></g>
 <path class="glint" d="M20 22L21.6 31.4L31 33L21.6 34.6L20 44L18.4 34.6L9 33L18.4 31.4Z" fill="#fff"/><path class="glint late" d="M280 22L281.6 31.4L291 33L281.6 34.6L280 44L278.4 34.6L269 33L278.4 31.4Z" fill="#fff"/>
 </symbol>
