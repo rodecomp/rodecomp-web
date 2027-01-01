@@ -4,6 +4,7 @@
 /fixtures/private/
 /tests/fixtures/private/
 /captures/
+/logs/
 /secrets/
 .env
 .env.*
