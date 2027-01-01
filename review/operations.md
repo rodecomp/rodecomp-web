@@ -298,6 +298,20 @@ Upscaler 1 only worked with DirectX 12. RendererCore 6.0.0 now has its settings,
 
 - **In the browser:** 134 plugins are linked now and 30 are left out, with plugins `773eba5b`. The previews of xBRZ, ScaleFX and the scenery filter change the picture in Chromium and Firefox. The scenery filter changes little at the preview's distance. Its cost in the browser was not measured, and it was not tried in the game itself.
 
+## Upscaler with DirectX 7 and 9 (2027-01-01)
+
+RendererCore 6.1.0 also enlarges sprites and scenery on the game's own two renderers. The browser client only takes its shared files, where nothing it draws changed.
+
+- **DirectX 9:** pixel shaders on the game's device. In Izlude, zoomed in on the character, Sharp gives the same picture as DirectX 12 there, ScaleFX differs in 0.05 % of it and xBRZ in 1.9 %. With magnification off the two already differ in 0.5 %.
+- **DirectX 7:** it has no shaders, so the processor makes the enlarged textures, about 3 ms a frame, and keeps them. All three filters change the character in the game. One run each gave 324 frames per second without the Upscaler, 183 with xBRZ, 243 with ScaleFX and 260 with Sharp, on a PC that was not idle.
+- **Not tried:** lost surfaces, full screen, map changes and resolution changes with DirectX 7.
+
+## Smooth text in windows (2027-01-01)
+
+Lines of an NPC dialog are controls without a background. Their surface only knows empty and filled pixels, so the soft edges of letters were lost when it was copied onto the window. SmoothText, a plugin of this client only, remembers how much of each pixel a letter covers and blends it after the copy. It is on by default, and its Strength setting makes the letters darker, because browsers draw small ones pale.
+
+Seen in the game in Chromium and Firefox with the same dialog, off and on. Both ran at the screen's 180 frames per second. Text that is not copied onto a window, such as names above characters, keeps its hard edges.
+
 ## Black pictures in Firefox tests (2026-12-31)
 
 Screenshots of a preview in Firefox were sometimes black, and the page stood still for 10 seconds. This only happens while Playwright takes a screenshot. In five complete runs of 30 seconds without screenshots, with and without a window, no frame took longer than 0.4 seconds.

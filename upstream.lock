@@ -6,11 +6,11 @@
   },
   "plugins": {
     "url": "https://github.com/rodecomp/rodecomp-plugins.git",
-    "sha": "773eba5bccf618bdf1de6aa12a6c7ce7aaadc519",
+    "sha": "bfc448728b927ba077e786bcd775e4b00e40210a",
     "game_gitlink": "d18968b6f67657a9639f35f12da5fd3b79d6d998"
   },
   "scenes": {
-    "sha": "773eba5bccf618bdf1de6aa12a6c7ce7aaadc519"
+    "sha": "bfc448728b927ba077e786bcd775e4b00e40210a"
   },
   "reshade": {
     "url": "https://github.com/crosire/reshade.git",
