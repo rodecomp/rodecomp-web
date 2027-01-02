@@ -1,0 +1,23 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "rodecomp-relay",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-17",
+  "durable_objects": { "bindings": [{ "name": "RELAY", "class_name": "Relay" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Relay"] }],
+  // Counted per Cloudflare location, so these limits are approximate.
+  "ratelimits": [
+    // Connections from one visitor. rAthena itself refuses more than 10 in 3 seconds.
+    { "name": "VISITOR", "namespace_id": "1001", "simple": { "limit": 20, "period": 10 } },
+    // Logins from one visitor to one server.
+    { "name": "LOGIN", "namespace_id": "1002", "simple": { "limit": 10, "period": 60 } },
+    // Connections from everyone to one server.
+    { "name": "SERVER", "namespace_id": "1003", "simple": { "limit": 300, "period": 60 } }
+  ],
+  "vars": {
+    // Pages that may use this relay, separated by spaces.
+    "ORIGINS": "https://rodecomp.github.io",
+    // Servers whose owners opted out: names or addresses, separated by spaces.
+    "BLOCKED": ""
+  }
+}

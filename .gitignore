@@ -16,3 +16,6 @@
 __pycache__/
 /server.json
 /server.new
+node_modules/
+/relay/.wrangler/
+/relay/.dev.vars
