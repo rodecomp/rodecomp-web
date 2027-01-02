@@ -60,7 +60,8 @@ async def drive(address,content):
 
         game=await browser.new_page()
         game.on('pageerror',lambda error:problems.append(str(error)))
-        game.on('response',lambda answer:problems.append(f'{answer.status} {answer.url}') if answer.status>=400 else None)
+        # The page asks the game server whether it has files; a refusal only hides "Play now".
+        game.on('response',lambda answer:problems.append(f'{answer.status} {answer.url}') if answer.status>=400 and not answer.url.endswith('/data/index') else None)
         await game.goto(made)
         await game.locator('#folder').wait_for()
         assert await game.inner_text('#server')=='Game server: play.example.com'

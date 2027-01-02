@@ -96,9 +96,11 @@ The client answers the launcher's checks as the desktop plugins do: it accepts m
 `.github/workflows/pages.yml` builds the game with its plugins and publishes it with a dashboard, on every push to `main` and with **Run workflow** under Actions. There, **latest** takes the newest plugins and the game version they were made for instead of the ones in `upstream.lock`. The repository variable `RELAY` holds the relay's address, and `SERVER` the game server of players who open the page without a link; leave it out for none.
 
 - **Server owners** open `dashboard/` on the site, enter their server, choose plugins and settings, and copy the players' link. The link contains all choices; nothing is stored on a server. To edit a link, put everything after its `?` behind the dashboard's address.
-- **Players** open that link and select their own game folder. **Create an account** on the page makes one on the server when rAthena's `login_conf.txt` has `new_account: yes`. The site has no game data; its landing page shows the scene in `local/art`.
+- **Players** open that link and select their own game folder, or click **Play now** when the server sends the game files (see below). **Create an account** on the page makes one on the server when rAthena's `login_conf.txt` has `new_account: yes`. The site has no game data; its landing page shows the scene in `local/art`.
 
 The server is either a public one by name, such as `ro.example.com`, which the relay below reaches, or a Cloudflare Tunnel, such as `wss://play.example.com`, which needs no relay and hides the server's address. The tunnel needs one public hostname with three paths: `^/login$`, `^/character$` and `^/map$`, each with the service `tcp://<address>:<port>` of that server. It passes everything on, so change the default password that rAthena's servers use between themselves first, and do not put Cloudflare Access in front of it.
+
+To offer **Play now** there too, run `python local/share.py <client folder> --origin https://rodecomp.github.io` beside the game server and give the tunnel a fourth path, `^/data/`, with the service `http://<address>:8080`. The page finds it by itself. This sends the same files as **Game data folder** above.
 
 `python scripts/site.py --relay <address>` writes the same site to `build/site`, and `python tests/client/site.py` checks it.
 

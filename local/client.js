@@ -16,8 +16,8 @@ graphics.createTexture=function() { ++textures; return createTexture.call(this);
 graphics.deleteTexture=function(texture) { if (texture) --textures; deleteTexture.call(this,texture); };
 
 // canvas: the page's own, drawn from here.
-// folder: the files the player selected, or null. stream: read the server's files, and keep them for
-// the next visit. With neither, the files come from a test's content server.
+// folder: the files the player selected, or null. stream: the address of the server's files, which are kept for
+// the next visit, or ''. With neither, the files come from a test's content server.
 // ports: the phase behind each port the game server names, such as {6121:'character',5121:'map'}.
 // relay: {address,server} when a relay or a tunnel carries the connections instead of this page's server, or null.
 // A tunnel is a server such as wss://play.example.com, and needs no relay. font: the address of the font.
@@ -39,7 +39,7 @@ async function start({canvas,content,folder,stream:streamed,windowState,plugins,
     const connection=scene ? {state:'closed',generation:0,pending:0,connect() { this.state='failed'; return ++this.generation; },
         close() { this.state='closed'; },read() { return this.state; },write() { return this.state; }} : new Stream(relayed ?? undefined);
     const list=name => JSON.parse(new TextDecoder().decode(fetchSync(name)));
-    const remote=streamed ? await (await import('./remote.js')).openRemote(state => post('download',state),!scene) : null;
+    const remote=streamed ? await (await import('./remote.js')).openRemote(state => post('download',state),streamed,!scene) : null;
     const files=folder || remote ? await (await import('./folder.js')).openFolder(folder ?? remote.files,list('replaced.json')) : openServer(content);
     if (remote) {
         post('saving',{saving:remote.saving});

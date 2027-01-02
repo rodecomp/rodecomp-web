@@ -15,9 +15,9 @@ function refuse(status) {
 
 // report({done,total}) while the first files arrive, report({bytes}) before a download in the game,
 // and report({full:true}) once when the browser has no more room.
-// save: whether to keep the files in the browser for the next visit.
-export async function openRemote(report,save=true) {
-    const answer=await fetch('/data/index');
+// source: the address of the files, such as /data/. save: whether to keep them in the browser for the next visit.
+export async function openRemote(report,source,save=true) {
+    const answer=await fetch(source+'index');
     if (!answer.ok) refuse(answer.status);
     const listing=await answer.json(), tags=new Set(listing.map(([,,tag]) => tag));
     const saved=save ? await openSaved(key => tags.has(key.split('.')[0])) : null;
@@ -57,7 +57,7 @@ export async function openRemote(report,save=true) {
         }
         return groups;
     }
-    const address=group => '/data/'+group.map(({key}) => key).join(',');
+    const address=group => source+group.map(({key}) => key).join(',');
     function arrived(group,bytes) {
         if (bytes.length!==group.size) throw new Error('The download of the game files was cut off.');
         let at=0;
