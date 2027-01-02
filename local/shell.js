@@ -196,11 +196,12 @@ async function findFiles() {
     if (preview || document.body.dataset.stream) return '/data/';
     if (!relay?.server.startsWith('wss://')) return '';
     const source=relay.server.replace('wss://','https://')+'/data/';
-    try { return (await fetch(source+'index',{method:'HEAD',signal:AbortSignal.timeout(5000)})).ok ? source : ''; }
+    try { return (await fetch(source+'index',{method:'HEAD',signal:AbortSignal.timeout(60000)})).ok ? source : ''; }
     catch { return ''; }
 }
-const source=await findFiles();
-const {folder=null,stream=false}=preview ?? (document.body.dataset.choose ? await choose(!!source,relay) : {});
+const finding=findFiles();
+const {folder=null,stream=false}=preview ?? (document.body.dataset.choose ? await choose(finding,relay) : {});
+const source=stream ? await finding : '';
 // The game fills the window it starts in, with one game pixel on one screen pixel: anything between blurs the
 // text. Very dense screens use a whole number of screen pixels. The game's windows need at least 1024x768.
 const dense=() => Math.max(1,Math.floor(devicePixelRatio));
@@ -221,7 +222,7 @@ function fit() {
 if (!preview) { fit(); addEventListener('resize',fit); }
 const offscreen=canvas.transferControlToOffscreen();
 show('Starting the game…');
-worker.postMessage({kind:'start',canvas:offscreen,content:document.body.dataset.content,folder,stream:stream ? source : '',
+worker.postMessage({kind:'start',canvas:offscreen,content:document.body.dataset.content,folder,stream:source,
     ports:JSON.parse(document.body.dataset.ports),relay,font:new URL(document.body.dataset.font,document.baseURI).href,
     plugins:preview ? preview.plugins : Object.fromEntries(Object.entries(plugins).filter(([,{on}]) => on).map(([name,{settings}]) => [name,settings])),
     preview:preview?.scene,

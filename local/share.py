@@ -8,11 +8,23 @@ game server's public name. The page then offers "Play now" by itself.
 import argparse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+import threading
 
 from data import Changed, Data
 
+# Seconds between two looks at the folder. One look can take seconds in a container on Windows, so no player waits for it.
+AGAIN=60
+
 
 def server(data,origins,listen='127.0.0.1',port=0):
+    changed=threading.Event()
+    def watch():
+        while True:
+            changed.wait(AGAIN)
+            changed.clear()
+            try: data.look()
+            except (ValueError,OSError) as error: print(f'{error}; players still get the last list',flush=True)
+    threading.Thread(target=watch,daemon=True).start()
     class Handler(BaseHTTPRequestHandler):
         protocol_version='HTTP/1.1'
         timeout=120
@@ -23,8 +35,10 @@ def server(data,origins,listen='127.0.0.1',port=0):
             if origin not in origins: status=403
             elif not self.path.startswith('/data/'): status=404
             else:
-                try: body,packed=(data.listing(),True) if self.path=='/data/index' else data.answer(self.path[6:])
-                except Changed: status=409
+                try: body,packed=(data.body,True) if self.path=='/data/index' else data.answer(self.path[6:])
+                except Changed:
+                    status=409
+                    changed.set()
                 except (ValueError,OSError): status=404
             self.send_response(status)
             if origin in origins: self.send_header('Access-Control-Allow-Origin',origin)

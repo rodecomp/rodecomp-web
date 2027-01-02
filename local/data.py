@@ -52,17 +52,20 @@ class Data:
     def listing(self):
         """Every file as [path, size, tag]. Reads the folder again when the last look is not recent."""
         with self.lock:
-            if not self.checked or time.monotonic()-self.checked>FRESH:
-                files,rows={},[]
-                for name,path in self.find():
-                    if not path.is_file(): continue
-                    state=path.stat()
-                    tag=hashlib.sha256(f'{name}|{state.st_size}|{state.st_mtime_ns}'.encode()).hexdigest()[:12]
-                    files[tag]=path,state.st_size,state.st_mtime_ns
-                    rows.append([name,state.st_size,tag])
-                self.files,self.body=files,gzip.compress(json.dumps(rows,ensure_ascii=False).encode(),6)
-                self.checked=time.monotonic()
+            if not self.checked or time.monotonic()-self.checked>FRESH: self.look()
             return self.body
+
+    def look(self):
+        """Read the folder again. Until that is done, body and files stay as they were."""
+        files,rows={},[]
+        for name,path in self.find():
+            if not path.is_file(): continue
+            state=path.stat()
+            tag=hashlib.sha256(f'{name}|{state.st_size}|{state.st_mtime_ns}'.encode()).hexdigest()[:12]
+            files[tag]=path,state.st_size,state.st_mtime_ns
+            rows.append([name,state.st_size,tag])
+        self.files,self.body=files,gzip.compress(json.dumps(rows,ensure_ascii=False).encode(),6)
+        self.checked=time.monotonic()
 
     def parts(self,request):
         """The parts named in "tag.start.length,...", with both numbers in base 36, and whether all are text."""

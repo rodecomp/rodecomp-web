@@ -72,8 +72,9 @@ function offerAccount(relay) {
     };
 }
 
-// Resolves with {folder} or {stream:true}.
-export async function choose(streaming,relay) {
+// Resolves with {folder} or {stream:true}. finding: a promise of the address of the server's game files, or of ''.
+// The player can choose a folder before it is known.
+export async function choose(finding,relay) {
     if (!document.createElement('canvas').getContext('webgl2')) {
         view(null);
         message('The game needs WebGL 2, which this browser or graphics card does not offer. Try a current Chrome, Edge or Firefox.');
@@ -81,18 +82,23 @@ export async function choose(streaming,relay) {
     }
     view('choices');
     offerAccount(relay);
-    $('play').hidden=!streaming;
-    $('own').textContent=streaming ? 'Do you have the game installed? Use your own folder and download almost nothing.' :
-        'Choose the folder where the game is installed.';
-    $('folder').querySelector('button').classList.toggle('main',!streaming);
-    if (streaming) {
+    const offer=streaming => {
+        $('play').hidden=!streaming;
+        $('own').textContent=streaming ? 'Do you have the game installed? Use your own folder and download almost nothing.' :
+            'Choose the folder where the game is installed.';
+        $('folder').querySelector('button').classList.toggle('main',!streaming);
+    };
+    offer(false);
+    finding.then(source => {
+        if (!source) return;
+        offer(true);
         $('delete').onclick=async () => {
             try { await deleteSaved(); message('The saved files were deleted.'); }
             catch { message('The saved files are in use. Close the game in other tabs first.'); }
             showSaved();
         };
         showSaved();
-    }
+    });
     const chosen=await Promise.race([
         new Promise(resolve => { $('start').onclick=() => resolve({stream:true}); }),
         chooseFolder($('folder'),message).then(folder => ({folder}))]);
