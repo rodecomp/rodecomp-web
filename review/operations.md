@@ -308,11 +308,13 @@ RendererCore 6.1.0 also enlarges sprites and scenery on the game's own two rende
 
 ## Shadows from torches and spells (2027-01-01)
 
-RealTimeShadows 3.8.0 lets characters and monsters cast shadows away from the torches of TorchFire and the spells of DynamicLights. The desktop sources needed no change for the browser.
+RealTimeShadows 3.8.0 lets characters and monsters cast shadows away from the torches of TorchFire and the spells of DynamicLights. Torches needed no change for the browser, spells one.
 
 - **Picture:** seen in the torch room of the previews at night, in Chromium and Firefox, with the setting at 0 and 70 %. The shadow points away from the torch in both.
 - **Speed:** the same room at 992x682 without the previews' limit of 30 frames per second, with 30 monsters beside the torches, two runs each on a busy PC. Chromium drew about 470 frames per second without these shadows and 395 with them. Firefox drew about 177 either way, close to the screen's 180, so its cost is not known.
-- **Not tried in the browser:** spells, and a map of the game.
+- **Spells:** until 2027-01-02 they gave no light here, and so no shadows. GraphicsCore lights a spell at layer number 0 of `CRagEffect::RenderAniClip`, but the game never reads that number, so the compiler passes another value. `EDITS` in `scripts/plugin_units.py` looks up the first drawn layer instead. Fire Wall then lit the floor and a Poring beside it cast a shadow, in Chromium and Firefox. Other spells were not tried.
+- **A map of the game:** gl_cas01_ at night, opened in the preview without a login. The character casts a shadow away from the nearest torch in both browsers.
+- **Same risk elsewhere:** a hook must not rely on a parameter that the game's own function ignores.
 - **Left out:** FullScreenDX7, which only works with DirectX 7.
 
 ## Smooth text in windows (2027-01-01)

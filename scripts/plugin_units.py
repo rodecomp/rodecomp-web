@@ -74,6 +74,9 @@ EDITS={'Graphics/Grass/GrassMap.cpp':[
     ('        if (disk && !loaded) Store(path, job.key, chunk.get());\n      }\n','        if (disk && !loaded) Store(path, job.key, chunk.get());\n      } while (false);\n'),
     ('    if (!c.worker.joinable()) c.worker = std::thread(Work);\n    c.wake.notify_one();\n','    Work();\n')]}
 EDITS.update({
+    # The game never reads the layer number it passes here, so the compiler may pass any value. The first drawn layer is looked up instead.
+    'Graphics/GraphicsCore/Spell.cpp':[('        if (index || this->stateCnt < 0',
+        '        for (int i = 1; i < transform - this->transforms; ++i) if (this->layerDrawn[i]) return;\n        if (this->stateCnt < 0')],
     # The page fades its own picture. The loop drew the fade while the game stood still, which a browser never shows.
     'Interface/ScreenFade/Plugin.cpp':[('      g_renderer->CaptureBackBuffer();\n','      return fadePicture(showLogo, g_delay);\n')],
     # There is no table of the client's functions, which only the chat window's part needs.
