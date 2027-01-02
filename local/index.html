@@ -88,6 +88,15 @@ progress:indeterminate,progress:indeterminate::-webkit-progress-bar {background:
 #message:empty {display:none} #message {margin:10px 0!important;white-space:pre-wrap;overflow-wrap:anywhere;color:#a01f36}
 /* Little height: a smaller crest and less space. Tall screens: everything moves up, above the characters. */
 @media (max-height:720px) { #landing {margin:4px 0} [data-art~=crest] #crest {width:36%;padding-top:18.5%} [data-art~=logo] #logo {width:340px;margin-bottom:-34px} h1 {font-size:38px} #panel {padding:16px 22px 10px} .rule {margin:4px 0 0} #own {margin-bottom:6px!important} }
+/* Wide windows: logo and panel stay above the statue of the fountain. The script below the scene sets the size and the place. */
+@media (min-aspect-ratio:4/5) { body[data-art~=scene]:has(#landing:not([hidden])) {align-items:start} [data-art~=scene] #landing {margin:0;top:var(--top,0);scale:var(--fit,1);transform-origin:50% 0} }
+@media (min-aspect-ratio:4/5) and (max-height:1100px) { [data-art~=scene] #logo {width:400px;margin-bottom:-40px} }
+/* Too little height for that at a readable size: both choices side by side. */
+@media (min-aspect-ratio:4/5) and (max-height:820px) and (min-width:760px) {
+  [data-art~=scene] #landing:has(#choices:not([hidden]) #folder:not([hidden])) {width:740px}
+  [data-art~=scene] #choices:has(#folder:not([hidden])) {display:grid;grid-template-columns:1fr 1fr;gap:22px;align-items:start} [data-art~=scene] #choices:has(#folder:not([hidden])) .rule {display:none}
+  [data-art~=scene] #logo {width:320px;margin-bottom:-32px}
+}
 @media (max-aspect-ratio:4/5) { body {align-items:start} [data-art~=crest] #crest {width:50%;padding-top:25.6%} }
 @media (max-width:480px) { #panel {padding-inline:14px} button.main:not(.link) {font-size:23px} button:not(.link) {padding:0 26px} }
 /* shell.js gives the canvas its place and size. */
@@ -149,4 +158,11 @@ for (const kind of ['pointerdown','keydown']) addEventListener(kind,()=>document
 <div id="game" hidden><canvas width="1024" height="768" aria-label="Game"></canvas>
 <textarea autocomplete="off" spellcheck="false" aria-label="Game keyboard input"></textarea>
 <output aria-live="polite"></output></div>
+<script>
+{ // The scene is a 16:9 picture that covers the window, 40% of what is cut off being at the top. The lance of the statue begins at 50.9% of its height.
+  const landing=document.querySelector('#landing'),fit=() => {
+    const height=Math.max(innerHeight,innerWidth*.5625),room=(innerHeight-height)*.4+height*.509-10,own=landing.offsetHeight; if (!own) return;
+    const size=Math.max(.6,Math.min(.82,room/own)); landing.style.setProperty('--fit',size); landing.style.setProperty('--top',Math.max(0,(room-own*size)*.43)+'px'); };
+  new ResizeObserver(fit).observe(landing); addEventListener('resize',fit); }
+</script>
 <script type="module" src="{{base}}shell.js"></script></body></html>
