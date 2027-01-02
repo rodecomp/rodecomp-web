@@ -72,8 +72,10 @@ async def drive(address,content):
             await new FontFace('test',playableFont(new Uint8Array(await answer.arrayBuffer()))).load();
         }''')
         await game.goto(address)
-        await game.locator('#message a').wait_for()
-        assert await game.evaluate("document.querySelector('#message a').href")==address+'dashboard/'
+        # Without a server in the address, the page uses the site's own, or says that there is none.
+        await game.locator('#message a, #server:not([hidden])').first.wait_for()
+        if not await game.evaluate("JSON.parse(document.body.dataset.relay).server"):
+            assert await game.evaluate("document.querySelector('#message a').href")==address+'dashboard/'
 
         if content:
             await page.fill('#search','Zoom')

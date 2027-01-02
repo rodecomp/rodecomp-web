@@ -2,6 +2,7 @@
 import {chooseFolder} from './choose.js';
 import {savedSize,deleteSaved} from './saved.js';
 import {pour} from './fluid.js';
+import {createAccount,problem} from './account.js';
 
 const $=id => document.getElementById(id);
 export const megabytes=bytes => bytes<1e6 ? `${Math.ceil(bytes/1e3)} KB` : bytes<1e9 ? `${Math.round(bytes/1e6)} MB` : `${(bytes/1e9).toFixed(1)} GB`;
@@ -39,7 +40,7 @@ $('landing').addEventListener('click',({target}) => {
     }
 },true);
 
-const view=name => { for (const part of ['choices','progress','ended']) $(part).hidden=part!==name; };
+const view=name => { for (const part of ['choices','account','progress','ended']) $(part).hidden=part!==name; };
 const message=text => { $('message').textContent=text; };
 
 async function showSaved() {
@@ -48,14 +49,38 @@ async function showSaved() {
     $('size').textContent=megabytes(size);
 }
 
+// The form for a new account takes the place of the choices. relay: as in client.js.
+function offerAccount(relay) {
+    const form=$('account'), {name,password,sex}=form.elements, button=form.querySelector('button:not(.link)');
+    const open=on => { view(on ? 'account' : 'choices'); message(''); if (on) name.focus(); };
+    $('register').onclick=() => open(true);
+    $('cancel').onclick=() => open(false);
+    form.onsubmit=async event => {
+        event.preventDefault();
+        const wrong=problem(name.value,password.value);
+        if (wrong) return message(wrong);
+        message('');
+        button.disabled=true;
+        try {
+            await createAccount(relay,name.value,password.value,sex.value);
+            open(false);
+            $('created').textContent=`Account ${name.value} is ready. Log in with it when the game starts.`;
+            $('created').hidden=false;
+            form.reset();
+        } catch (error) { message(error.message); }
+        button.disabled=false;
+    };
+}
+
 // Resolves with {folder} or {stream:true}.
-export async function choose(streaming) {
+export async function choose(streaming,relay) {
     if (!document.createElement('canvas').getContext('webgl2')) {
         view(null);
         message('The game needs WebGL 2, which this browser or graphics card does not offer. Try a current Chrome, Edge or Firefox.');
         return new Promise(() => {});
     }
     view('choices');
+    offerAccount(relay);
     $('play').hidden=!streaming;
     $('own').textContent=streaming ? 'Do you have the game installed? Use your own folder and download almost nothing.' :
         'Choose the folder where the game is installed.';

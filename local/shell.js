@@ -191,7 +191,7 @@ const preview=document.body.dataset.preview ? await new Promise(resolve => {
 }) : null;
 document.body.classList.toggle('preview',!!preview);
 if (preview) { landing.hidden=true; game.hidden=false; [canvas.width,canvas.height]=preview.size; }
-const {folder=null,stream=false}=preview ?? (document.body.dataset.choose ? await choose(!!document.body.dataset.stream) : {});
+const {folder=null,stream=false}=preview ?? (document.body.dataset.choose ? await choose(!!document.body.dataset.stream,relay) : {});
 // The game fills the window it starts in, with one game pixel on one screen pixel: anything between blurs the
 // text. Very dense screens use a whole number of screen pixels. The game's windows need at least 1024x768.
 const dense=() => Math.max(1,Math.floor(devicePixelRatio));

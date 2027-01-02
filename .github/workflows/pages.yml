@@ -52,10 +52,11 @@ jobs:
         run: python tests/client/check.py
       - name: Write the site
         run: |
-          python scripts/site.py --relay "$RELAY" --font /usr/share/fonts/truetype/nanum/NanumGothic.ttf
+          python scripts/site.py --relay "$RELAY" --server "$SERVER" --font /usr/share/fonts/truetype/nanum/NanumGothic.ttf
           python tests/client/site.py
         env:
           RELAY: ${{ vars.RELAY }}
+          SERVER: ${{ vars.SERVER }}
       - uses: actions/upload-pages-artifact@v5
         with:
           path: build/site

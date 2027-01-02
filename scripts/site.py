@@ -25,7 +25,7 @@ def replaced(text,old,new):
     return text.replace(old,new)
 
 
-def build(relay,font):
+def build(relay,font,server=''):
     contents={name:path.read_bytes() for name,path in release.files(ROOT).items()}
     index=contents.pop(release.INDEX).decode()
     found=json.loads(contents[release.PLUGINS])
@@ -41,7 +41,7 @@ def build(relay,font):
     for path in art.rglob('*'):
         if path.is_file(): write(f'art/{path.relative_to(art).as_posix()}',path.read_bytes())
     write('index.html',release.fill(index,dict(base=files,font=files+'font.ttf',art=' '.join(sorted(path.stem for path in art.iterdir() if path.is_file())),icon='art/icon.png',preview='',content='',choose='yes',stream='',ports='{}',
-        relay=json.dumps(dict(address=relay,server='',dashboard='dashboard/')),plugins=json.dumps(release.choices(found,{},{})))))
+        relay=json.dumps(dict(address=relay,server=server,dashboard='dashboard/')),plugins=json.dumps(release.choices(found,{},{})))))
     page=(ROOT/'local/dashboard.html').read_text(encoding='utf-8')
     write('dashboard/index.html',replaced(page,'data-files="preview/" data-hosted=""',f'data-files="../{files}" data-hosted="yes"'))
     write('dashboard/hosted.js',(ROOT/'local/hosted.js').read_bytes())
@@ -58,7 +58,8 @@ def build(relay,font):
 if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__,formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--relay',default='',help='address of the relay; without one only servers behind a tunnel work')
+    parser.add_argument('--server',default='',help='game server for players who open the page without ?server=, such as ro.example.com or wss://play.example.com')
     parser.add_argument('--font',type=Path,default=korean_font(),help='TrueType font with Korean characters, which every player downloads')
     options=parser.parse_args()
     if not options.font: parser.error('--font is needed: this computer has no font with Korean characters')
-    print(f'Wrote build/site, with the game in {build(options.relay.rstrip("/"),options.font)}')
+    print(f'Wrote build/site, with the game in {build(options.relay.rstrip("/"),options.font,options.server)}')

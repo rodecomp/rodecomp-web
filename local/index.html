@@ -78,6 +78,10 @@ button.main:not(.link) {width:100%;height:auto;aspect-ratio:300/74;font-size:25p
 .inset {padding:12px;background:#fffdf6a6;border:1px solid #d9b46a;border-radius:6px;box-shadow:0 1px #fff,inset 0 1px 6px #c8933e38}
 #folder .inset {margin-top:-30px;padding-top:36px} #own {margin-bottom:12px!important;font-size:16px}
 button.link {padding:0;font-size:inherit;text-decoration:underline}
+#new {margin-top:10px!important;font-size:16px} #new .link {font-weight:600;color:#1d57b8} #created {margin-bottom:10px!important;padding:8px 12px;color:#14532d;background:#e9f7e4;border:1px solid #7fb26a;border-radius:6px}
+#account {text-align:left} #account h2 {margin:0 0 8px;font-size:20px;text-align:center} #account label {display:block;margin-bottom:8px;font-size:14px;font-weight:600} #account fieldset {display:flex;gap:22px;margin:0 0 12px;padding:0;border:0;font-size:15px} #account fieldset label {margin:0;font-weight:400}
+#account input {color-scheme:light} #account input:not([type=radio]) {display:block;box-sizing:border-box;width:100%;margin-top:3px;padding:8px 10px;font:inherit;font-size:16px;font-weight:400;color:#1b2f63;background:#fffdf6;border:1px solid #c79a4b;border-radius:6px} #account input:focus-visible {outline:2px solid #2b78da;outline-offset:1px}
+#account button:disabled {opacity:.6;cursor:wait} #account>p {margin-top:8px!important;text-align:center}
 progress {appearance:none;display:block;width:100%;height:16px;margin:8px 0;overflow:hidden;border:2px solid #d9ab55;border-radius:8px;background:#1d3f7d;box-shadow:0 0 0 1px #9a6f2a}
 progress::-webkit-progress-bar {background:#1d3f7d} progress::-webkit-progress-value {background:linear-gradient(#ffeeb4,#e2a53d)} progress::-moz-progress-bar {background:linear-gradient(#ffeeb4,#e2a53d)}
 /* Without a value nothing is known about the time left: a light runs along the bar. */
@@ -93,8 +97,8 @@ progress:indeterminate,progress:indeterminate::-webkit-progress-bar {background:
 @media (min-aspect-ratio:4/5) and (max-height:1100px) { [data-art~=scene] #logo {width:400px;margin-bottom:-40px} }
 /* Too little height for that at a readable size: both choices side by side. */
 @media (min-aspect-ratio:4/5) and (max-height:820px) and (min-width:760px) {
-  [data-art~=scene] #landing:has(#choices:not([hidden]) #folder:not([hidden])) {width:740px}
-  [data-art~=scene] #choices:has(#folder:not([hidden])) {display:grid;grid-template-columns:1fr 1fr;gap:22px;align-items:start} [data-art~=scene] #choices:has(#folder:not([hidden])) .rule {display:none}
+  [data-art~=scene] #landing:has(#choices:not([hidden]) #play:not([hidden])) {width:740px}
+  [data-art~=scene] #choices:not([hidden]):has(#play:not([hidden])) {display:grid;grid-template-columns:1fr 1fr;gap:0 22px;align-items:start} [data-art~=scene] #choices:has(#play:not([hidden])) .rule {display:none} [data-art~=scene] #choices>p {grid-column:1/-1}
   [data-art~=scene] #logo {width:320px;margin-bottom:-32px}
 }
 @media (max-aspect-ratio:4/5) { body {align-items:start} [data-art~=crest] #crest {width:50%;padding-top:25.6%} }
@@ -145,12 +149,19 @@ for (const kind of ['pointerdown','keydown']) addEventListener(kind,()=>document
 </defs></svg>
 <svg class="gold corner a" aria-hidden="true"><use href="#corner"/></svg><svg class="gold corner b" aria-hidden="true"><use href="#corner"/></svg><svg class="gold corner c" aria-hidden="true"><use href="#corner"/></svg><svg class="gold corner d" aria-hidden="true"><use href="#corner"/></svg><svg class="gold crown" aria-hidden="true"><use href="#crown"/></svg>
 <div id="choices" hidden>
-<p id="server" class="soft" hidden></p>
+<p id="server" class="soft" hidden></p><p id="created" role="status" hidden></p>
 <div id="play"><div class="winged"><i class="wing"></i><i class="wing right"></i><button id="start" class="main"><svg class="plate" aria-hidden="true"><use href="#plate"/></svg>Play now</button></div><div class="paper"><p class="soft">The game downloads what it needs while you play and keeps it in this browser, so the next visit starts faster.</p>
 <p id="saved" class="soft" hidden>Saved on this computer: <span id="size"></span>. <button id="delete" class="link">Delete</button></p></div>
 <div class="rule"><svg class="gold" aria-hidden="true"><use href="#crown"/></svg></div></div>
 <div id="folder" hidden><p id="own"></p><button><svg class="plate" aria-hidden="true"><use href="#plate"/></svg><span>Use my game folder</span></button><input type="file" webkitdirectory hidden>
-<p class="soft inset">Choose the folder with DATA.INI. The browser may call this an upload, but the files stay on this computer. You choose it again on each visit.</p></div></div>
+<p class="soft inset">Choose the folder with DATA.INI. The browser may call this an upload, but the files stay on this computer. You choose it again on each visit.</p></div>
+<p id="new">New here? <button id="register" class="link">Create an account</button></p></div>
+<form id="account" hidden><h2>New account</h2>
+<label>Name <input name="name" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="21" required></label>
+<label>Password <input name="password" type="password" autocomplete="new-password" maxlength="23" required></label>
+<fieldset aria-label="Character"><label><input type="radio" name="sex" value="M" checked> Male</label><label><input type="radio" name="sex" value="F"> Female</label></fieldset>
+<button><svg class="plate" aria-hidden="true"><use href="#plate"/></svg>Create account</button>
+<p class="soft"><button id="cancel" type="button" class="link">Back</button></p></form>
 <div id="progress" class="inset" hidden><p id="doing"></p><progress aria-labelledby="doing"></progress><p id="amount" class="soft"></p></div>
 <p id="message" role="alert"></p>
 <div id="ended" hidden><div class="winged"><i class="wing"></i><i class="wing right"></i><button id="again" class="main"><svg class="plate" aria-hidden="true"><use href="#plate"/></svg>Back to start</button></div></div>
