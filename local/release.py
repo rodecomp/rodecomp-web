@@ -39,6 +39,8 @@ PAGES={'/shell.js':('local/shell.js','text/javascript'),
        '/window-settings.js':('platform/input/window-settings.js','text/javascript')}
 # The server reads these two. manifests.json lists the plugins linked into modes.wasm.
 INDEX,PLUGINS='index.html','manifests.json'
+# The landing page's own pictures and animated scene.
+ART='local/art'
 
 
 def current(root):

@@ -1,0 +1,458 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Prontera</title><style>
+/* The same scheme as the page, or browsers put an opaque backdrop behind the frame. */
+html {color-scheme:dark}
+html,body {margin:0;height:100%;overflow:hidden;background:none}
+/* Covers the window like background-size:cover at 50% 40%. */
+#stage {--w:max(100vw,177.778vh);--h:calc(var(--w)*.5625);position:absolute;width:var(--w);height:var(--h);left:calc((100vw - var(--w))*.5);top:calc((100vh - var(--h))*.4);overflow:hidden;background:#aed0ea}
+/* Lies over the scene until the clouds are there. */
+body::after {content:"";position:fixed;inset:0;background:linear-gradient(#3579c4,#6fb0e2 50%,#b4d8ec);will-change:opacity;transition:opacity .5s;pointer-events:none} .open::after {opacity:0}
+#stage>*,#street>*,#people>*,#casts>*,.spot>*,.who>* {position:absolute;display:block} .spot>.who {inset:0} .who>img:first-child {inset:0;width:100%;height:100%}
+.shade {background:radial-gradient(closest-side,#1c2340a0,#1c234000)}
+.who {transform-origin:50% 100%}
+/* Porings jump once, then rest. Each has its own rhythm, which its shadow follows. */
+.at-poring,.jelly {--beat:7s;--lag:-2s} .jelly {--beat:8.5s;--lag:-5.5s} .late {--beat:10s;--lag:-8s}
+.poring {animation:bounce var(--beat) var(--lag) infinite}
+@keyframes bounce {25%,96% {transform:none} 0%,100% {transform:scale(1.09,.89);animation-timing-function:ease-out} 7% {transform:scale(.95,1.07)} 11% {transform:translateY(-24%) scale(.98,1.03);animation-timing-function:ease-in} 17% {transform:scale(.97,1.05);animation-timing-function:ease-out} 21% {transform:scale(1.07,.92)}}
+.rabbit {animation:hop 5s infinite}
+@keyframes hop {0%,56%,100% {transform:none} 28% {transform:scale(1.015,.98)} 61%,77% {transform:scale(1.06,.92)} 69%,85% {transform:translateY(-13%) scale(.97,1.04)} 93% {transform:scale(1.05,.94)}}
+.lid {opacity:0;animation:blink 4.2s infinite} .poring .lid,.knight .lid {animation-duration:5s} .rabbit .lid,.mount>.lid {animation-duration:3.6s}
+.acolyte .lid {clip-path:inset(0 0 37% 0)} /* eyes only: the patch also holds a closed mouth */
+/* Two blinks close together, each shut for about a fifth of a second. */
+@keyframes blink {0%,84% {opacity:0} 85%,90% {opacity:1} 91%,94% {opacity:0} 95%,99% {opacity:1} 100% {opacity:0}}
+.glint {animation:glint 5s ease-in-out infinite} @keyframes glint {0%,70%,100% {opacity:0;transform:scale(.2)} 85% {opacity:.95;transform:rotate(45deg)}}
+.cloud {will-change:transform;animation:drift linear infinite} @keyframes drift {to {transform:translateX(calc(var(--w)*var(--go)/2560))}}
+/* The sky stands on the horizon and follows it during the flight; under it lies the haze. */
+#sky {inset:0} #sky>* {position:absolute;display:block} .heaven {left:0;top:-8%;width:100%;height:73.3%} #sky::after {content:"";position:absolute;left:0;top:65.2%;width:100%;height:100%;background:#aed0ea}
+.haze {left:0;top:22%;width:100%;height:24%;background:linear-gradient(#d9f0f800,#d9f0f8b0)}
+.fly {will-change:transform;animation:fly linear infinite} .fly img,.wander img {display:block;width:100%;height:100%}
+@keyframes fly {to {transform:translateX(calc(var(--w)*1.12))}} .fly img {animation:glide 6s ease-in-out infinite alternate} @keyframes glide {from {transform:translateY(45%) rotate(-3deg)} to {transform:translateY(-45%) rotate(3deg)}}
+/* Banners and plinths can hide these two during the flight, which draws them itself. */
+/* Standing still while the camera flies: redrawing them all halves the frame rate. */
+body:not(.arrived) #people * {animation-play-state:paused!important}
+body:not(.arrived) .solid {visibility:hidden}
+@media not all and (max-aspect-ratio:4/5) { #casts>.spot:not(.jelly,.at-poring,.at-rabbit) {display:none} }
+#people,#casts {inset:0} #people>.spot,#casts>.spot {transform-origin:50% 100%}
+/* Shadows are the outline of each sprite, laid on the ground away from the sun. A jump moves the shadow away from the feet. */
+.shade {opacity:.75} .cast {transform-origin:12% 90%}
+.at-poring .cast,.jelly .cast {animation:castbounce var(--beat) var(--lag) infinite} @keyframes castbounce {0%,100% {transform:scale(1.06,.9);animation-timing-function:ease-out} 11% {transform:translate(9%,-17%) scale(.96);opacity:.7;animation-timing-function:ease-in} 17%,96% {transform:none;opacity:1;animation-timing-function:ease-out}}
+.at-poring .shade,.jelly .shade {animation:contact var(--beat) var(--lag) infinite} @keyframes contact {0%,17%,100% {opacity:.75;animation-timing-function:ease-out} 11% {opacity:.2;transform:scale(.8);animation-timing-function:ease-in}}
+.at-rabbit .cast {animation:casthop 5s infinite} @keyframes casthop {0%,61%,77%,93%,100% {transform:none;opacity:1} 69%,85% {transform:translate(5%,-9%);opacity:.75}}
+.at-rabbit .shade {animation:contacthop 5s infinite} @keyframes contacthop {0%,61%,77%,93%,100% {opacity:.75} 69%,85% {opacity:.25}}
+.treecast {transform-origin:0 100%;animation:treecast 3.2s ease-in-out infinite alternate} @keyframes treecast {from {transform:skewX(-5deg)} to {transform:skewX(5deg)}}
+/* The shadows of the clouds pass over the square. */
+.overcast {left:0;top:74%;width:100%;height:26%;overflow:hidden} .overcast i {position:absolute;left:-60%;top:-10%;width:55%;height:75%;background:radial-gradient(closest-side,#1c23404d,#1c234033 55%,#1c234000);will-change:transform;animation:overcast 70s linear -20s infinite} .overcast i+i {top:35%;width:42%;height:80%;animation-duration:95s;animation-delay:-70s} @keyframes overcast {to {transform:translateX(calc(var(--w)*1.7))}}
+.smoke {border-radius:50%;background:radial-gradient(closest-side,#f4f6fac0,#f4f6fa00);opacity:0;animation:smoke 7.5s linear infinite}
+@keyframes smoke {0% {opacity:0;transform:scale(.6)} 15% {opacity:.7} to {opacity:0;transform:translate(260%,-420%) scale(3.4)}}
+.ripple {box-sizing:border-box;border:1.5px solid #e8faff;border-radius:50%;opacity:0;animation:ripple 4.9s ease-out infinite} @keyframes ripple {0% {opacity:0;transform:scale(.1)} 12% {opacity:.8} 55%,to {opacity:0;transform:scale(1)}}
+.wander {animation:wander0 ease-in-out infinite} .w1 {animation-name:wander1} .wander img {animation:wings .26s ease-in-out infinite alternate} @keyframes wings {to {transform:scaleX(.22)}}
+@keyframes wander0 {0%,100% {transform:rotate(20deg)} 20% {transform:translate(180%,-160%) rotate(55deg)} 45% {transform:translate(480%,-60%) rotate(100deg)} 60% {transform:translate(560%,60%) rotate(-40deg)} 80% {transform:translate(240%,40%) rotate(-70deg)}}
+@keyframes wander1 {0%,100% {transform:rotate(-20deg)} 25% {transform:translate(-220%,-200%) rotate(-50deg)} 50% {transform:translate(-90%,-360%) rotate(40deg)} 75% {transform:translate(260%,-150%) rotate(110deg)}}
+.mote {border-radius:50%;background:radial-gradient(closest-side,#fffbe0,#ffe9a000);opacity:0;animation:mote ease-in-out infinite} @keyframes mote {0%,100% {opacity:0;transform:none} 50% {opacity:.9;transform:translate(300%,-700%)}}
+.pen {transform-box:fill-box;transform-origin:50% 0;animation:pen 2.6s ease-in-out infinite} @keyframes pen {0%,100% {transform:skewX(-9deg)} 50% {transform:skewX(11deg) scaleY(.94)}}
+.rotor {animation:turn 26s linear infinite} @keyframes turn {to {rotate:1turn}}
+.tuft {transform-origin:50% 100%;animation:tuft 3.1s ease-in-out infinite alternate} @keyframes tuft {from {transform:skewX(-4deg)} to {transform:skewX(7deg)}}
+.water i {position:absolute;top:0;width:3.2%;border-radius:40%;background:repeating-linear-gradient(#f4fcff,#9ad0ea 22%,#e6f7ff 40%) 0 0/100% 40px;opacity:.75;animation:pour .8s linear infinite} @keyframes pour {to {background-position:0 40px}}
+.crit img {position:absolute;inset:0;width:100%;height:100%} .crit .shade {position:absolute} .crit img:last-child {animation:pose 5s step-end infinite} .crit img:nth-child(2) {animation:pose2 5s step-end infinite}
+@keyframes pose {0% {opacity:0} 90% {opacity:1} 94% {opacity:0}} @keyframes pose2 {0% {opacity:1} 90% {opacity:0} 94% {opacity:1}}
+.peck img:last-child,.squirrel img:last-child {animation:eat 3.4s step-end infinite} .peck img:nth-child(2),.squirrel img:nth-child(2) {animation:eat2 3.4s step-end infinite} .late img {animation-delay:-1.3s!important} .slow img {animation-duration:4.7s!important}
+@keyframes eat {0%,48%,62% {opacity:0} 40%,54%,68% {opacity:1} 76% {opacity:0}} @keyframes eat2 {0%,48%,62% {opacity:1} 40%,54%,68% {opacity:0} 76% {opacity:1}}
+/* Butterflies: two wings hinged on the body, on a path through depth. */
+.flut {perspective:500px;transform-style:preserve-3d;animation:roam0 20s ease-in-out infinite} .f1 {animation-name:roam1} .flut b {position:absolute;inset:0;transform-style:preserve-3d;transform:rotateX(52deg) rotateZ(24deg)}
+.flut b i {position:absolute;top:0;width:50%;height:100%;background:var(--i) 0 0/200% 100%;transform-origin:100% 50%;animation:wl .24s ease-in-out infinite alternate} .flut b i+i {left:50%;background-position:100% 0;transform-origin:0 50%;animation-name:wr}
+@keyframes wl {from {transform:rotateY(12deg)} to {transform:rotateY(78deg)}} @keyframes wr {from {transform:rotateY(-12deg)} to {transform:rotateY(-78deg)}}
+@keyframes roam0 {0%,100% {transform:none} 18% {transform:translate(260%,-190%) scale(.72) rotate(18deg)} 40% {transform:translate(620%,-90%) scale(.5) rotate(-12deg)} 63% {transform:translate(420%,60%) scale(1.15) rotate(-30deg)} 82% {transform:translate(120%,40%) scale(1.35) rotate(14deg)}}
+@keyframes roam1 {0%,100% {transform:none} 22% {transform:translate(-300%,-140%) scale(.6) rotate(-20deg)} 45% {transform:translate(-520%,-240%) scale(.45) rotate(10deg)} 70% {transform:translate(-160%,30%) scale(1.2) rotate(28deg)}}
+.mist {left:0;top:47%;width:100%;height:9%;background:linear-gradient(#e6e4d600,#e6e4d690 45%,#e6e4d600)}
+/* Weather, one cycle of 80 s: sun, a short shower, a rainbow. */
+.dim {inset:-60% 0 0;background:linear-gradient(#33445e,#4a5870);opacity:0;animation:dim 80s linear infinite} @keyframes dim {0%,52%,82%,100% {opacity:0} 58%,74% {opacity:.34}}
+.air {position:fixed!important;inset:0;width:100%;height:100%}
+.flip {transform:scaleX(-1)}
+.rainbow {left:24%;top:2%;width:62%;aspect-ratio:1;border-radius:50%;background:radial-gradient(closest-side,#0000 88%,#8f7fd0 90%,#6fb4e8 92%,#8fd79a 94%,#f6e58a 96%,#f0a06a 98%,#0000);opacity:0;animation:bow 80s linear infinite} @keyframes bow {0%,74%,100% {opacity:0} 82%,92% {opacity:.38}}
+.lampglow {background:radial-gradient(closest-side,#ffdf9ac0,#ffcf7000);opacity:0;animation:glow 80s linear infinite} @keyframes glow {0%,54%,82%,100% {opacity:0} 60%,76% {opacity:1}}
+/* Tall screens: the town stands at the bottom, below the panel, and the sky fills the rest. */
+@media (max-aspect-ratio:4/5) {
+#stage {--w:max(129vw,72.6vh);left:calc(50vw - var(--w)*.508);top:auto;bottom:0;overflow:visible;background:none}
+.cloud {translate:0 -48vh;scale:1.5} .fly {translate:0 -48vh;scale:1.5}
+.dim {top:-200%} .heaven {top:-165%;height:230.3%;object-fit:cover}
+.at-merchant {left:19.857%!important;top:71.667%!important;width:4.036%!important;height:14.444%!important}
+.at-poring {left:24.678%!important;top:88.456%!important;width:5.332%!important;height:8.419%!important}
+.at-acolyte {left:31.955%!important;top:75.750%!important;width:6.402%!important;height:16.611%!important}
+.at-mount {left:64.619%!important;top:58.444%!important;width:13.729%!important;height:35.306%!important}
+.at-rabbit {left:41.195%!important;top:87.777%!important;width:4.329%!important;height:8.750%!important}
+}
+/* One town in 3D, from the first moment of the arrival to the street, where it stays. */
+#flight {position:fixed;inset:0;width:100%;height:100%} #still,#light {inset:0;width:100%;height:100%}
+#light {opacity:0;transition:opacity 3s} .arrived #light {opacity:1}
+/* Without WebGL: a picture of the street. */
+#still {display:none} .flat #still {display:block} .flat #flight {display:none}
+</style><script>
+// Asked for at once, before the page is read any further.
+// They are stored compressed, because not every web server compresses them.
+const FILES=['opening','town','pictures'].map(name => fetch(`scene/${name}.bin`).then(r => { if (!r.ok) throw new Error(r.status); return new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(); })); FILES.forEach(f => f.catch(() => {}));
+// A file of pictures: the length of its list, the list, then the pictures one after the other. Those of the page itself are called page:name.
+const [OPENING,PICTURES]=[FILES[0],FILES[2]].map(file => file.then(b => { const size=new DataView(b).getUint32(0,true); let at=4+size; return JSON.parse(new TextDecoder().decode(new Uint8Array(b,4,size))).map(([name,length,type]) => { const blob=new Blob([new Uint8Array(b,at,length)],{type}); at+=length; return [name,blob]; }); })); for (const p of [OPENING,PICTURES]) p.catch(() => {});
+// Gives the page's images their pictures; done when all can be drawn.
+async function dress(pictures) { const urls={}; for (const [name,blob] of await pictures) if (name.startsWith('page:')) urls[name.slice(5)]=URL.createObjectURL(blob);
+  await Promise.all([...document.querySelectorAll('img[data-src]')].filter(i => urls[i.dataset.src]).map(i => { i.src=urls[i.dataset.src]; return i.decode().catch(() => {}); })); }
+// Ends the arrival, on time or when the page skips it, and lets the page show its panel.
+function land() { document.body.classList.add('open','ready','arrived','landed'); if (parent!==window) parent.document.body.classList.add('landed'); }
+
+// Four views of the camera: height, place on the avenue, downward pitch and the picture row that lies straight ahead. SLOPES joins them smoothly.
+const VIEWS=[[560.0, -900.0, 0.5, 720.0], [260.0, -620.0, 0.36, 760.0], [90.0, -370.0, 0.14, 880.0], [15.0, -215.0, 0.0, 940.0]],SLOPES=[[-365.0, 295.0, -0.1, 0.0], [-217.0213, 264.1509, -0.1711, 60.0], [-104.0816, 191.358, -0.1711, 80.0], [-27.5, 107.5, -0.1, 30.0]],SECONDS=6,START=-1;
+// Before the first view the camera comes down the same line: at first it looks across the clouds, then down.
+const at=s => { if (s<0) return VIEWS[0].map((a,k) => a+s*SLOPES[0][k]-(k===2?.5*s*s:0)); const i=Math.min(2,Math.floor(s)),t=s-i,u=1-t; return VIEWS[i].map((a,k) => (1+2*t)*u*u*a+t*u*u*SLOPES[i][k]+t*t*(3-2*t)*VIEWS[i+1][k]-t*t*u*SLOPES[i+1][k]); };
+const SEEN=698052;
+// Characters stand on the ground of the town, so they move with the camera like everything else. Their place follows from their feet in the street picture.
+let people,eye=at(3);
+function stand(view) { eye=view;
+  const unit=document.querySelector('#stage').offsetWidth/2560,[height,z,pitch,row]=view,c=Math.cos(pitch),s=Math.sin(pitch);
+  const move=(x,y) => { const far=28500/(y-940),away=far-215-z,v=away*c+height*s; return [1280+(x-1280)*far/v,row-1900*(away*s-height*c)/v,far/v]; };
+  people??=[...document.querySelectorAll('#people>.spot,#casts>.spot')];
+  const feet=people.map(e => [(e.offsetLeft+e.offsetWidth/2)/unit,(e.offsetTop+e.offsetHeight)/unit]);
+  people.forEach((e,i) => { const [x,y]=feet[i],[a,b,k]=move(x,y); let m=[k,0,0,k*c];
+    if (e.parentNode.id==='casts') { const r=move(x+1,y),d=move(x,y+1); m=[r[0]-a,r[1]-b,d[0]-a,d[1]-b]; } // lies flat
+    e.style.transform=`matrix(${[...m,(a-x)*unit,(b-y)*unit]})`; });
+}
+const CAMERA=`vec3 seen(vec3 a,vec4 k) { vec3 d=a-vec3(0,k.x,k.y); float c=cos(k.z),s=sin(k.z); return vec3(d.x,d.y*c+d.z*s,d.z*c-d.y*s); }
+vec2 place(vec3 v,vec4 k) { return vec2(1280.+1900.*v.x/v.z,k.w-1900.*v.y/v.z)/vec2(2560,1440); }`; // 0 to 1, from the top left
+const MOVING=`uniform float time;
+// Cloth and flowers move in the wind. paint: how far and when, or for pennants the second part of map.
+vec3 wind(vec3 a,vec4 paint,vec2 map,float cell) {
+  if (cell==246.) { float p=time*1.9+paint.g*25.-a.y*.16; a+=paint.r*vec3(sin(p)*.9+sin(p*1.7+1.)*.35,0,cos(p*1.2)*1.3); }
+  if (cell==244.) { float p=time*2.6+map.x*6.; a+=map.y*vec3(sin(p)*.75,abs(cos(p))*.25,cos(p*1.3)*1.1); }
+  return a; }`;
+const VERTEX=`#version 300 es
+layout(location=0) in vec3 point; layout(location=1) in vec4 paint; layout(location=2) in vec2 map;
+uniform vec4 camera,frame; out vec3 world,tint; out vec2 uv; flat out float cell,detail;
+// Surfaces the street shows from close by also have a picture four times as sharp.
+const float SHARP[33]=float[33](167.,38.,39.,70.,186.,77.,176.,65.,75.,187.,188.,66.,81.,82.,83.,84.,76.,79.,80.,67.,51.,52.,54.,55.,122.,123.,192.,90.,91.,92.,93.,94.,175.);
+${CAMERA}
+${MOVING}
+void main() { uv=map/1024.; cell=floor(paint.a*255.+.5); tint=paint.rgb; detail=-1.; for (int i=0;i<33;i++) if (cell==SHARP[i]) detail=float(i); world=wind(point*.1,paint,uv,cell); vec3 v=seen(world,camera);
+  // frame: the picture's place in the window, as scale and offset.
+  vec2 p=vec2(1280.*v.z+1900.*v.x,camera.w*v.z-1900.*v.y)/vec2(2560,1440)*frame.xy+frame.zw*v.z;
+  gl_Position=vec4(p.x*2.-v.z,v.z-p.y*2.,v.z-4.,v.z); }`;
+// The same town as the sun sees it.
+const LIGHT=`#version 300 es
+layout(location=0) in vec3 point; layout(location=1) in vec4 paint; layout(location=2) in vec2 map; uniform mat4 sun; out vec2 uv; flat out float cell;
+void main() { uv=map/1024.; cell=floor(paint.a*255.+.5); gl_Position=sun*vec4(point*.1,1); }`;
+const DEPTH=`#version 300 es
+precision highp float; precision highp sampler2DArray; in vec2 uv; flat in float cell; uniform sampler2D props; uniform sampler2DArray walls;
+void main() { if (cell==248. || cell==246.) { if (textureLod(props,uv*64./vec2(textureSize(props,0)),0.).a<.5) discard; } else if (cell==250. || cell==242. || cell==243.) discard; else if (cell!=244. && cell!=245. && textureLod(walls,vec3(uv,cell),0.).a<.5) discard; }`;
+// Kinds of surface (cell): up to 241 a texture of the game, repainted; 242 falling water; 243 the country around the city; 244 plain color; 245 plain color on a smooth surface, its direction in map; 246 and 248 pictures, moving and still; 250 shadows of the characters.
+const COLOR=`#version 300 es
+precision highp float; precision highp sampler2DArray; precision highp sampler2DShadow;
+in vec3 world,tint; in vec2 uv; flat in float cell,detail; uniform mat4 sun; uniform vec4 camera; uniform float time; uniform sampler2D props,casts,land,sky; uniform sampler2DArray walls,fine,relief; uniform sampler2DShadow shade; out vec4 color;
+const vec3 SUN=normalize(vec3(-.5,.9,-.55));
+// How much sun reaches this point: soft edges from 9 looks at the map of what the sun sees.
+float lit(vec3 n) { vec3 p=(sun*vec4(world+n*.9,1)).xyz*.5+.5; if (min(min(p.x,p.y),min(1.-p.x,1.-p.y))<.002) return 1.; float a=0.; for (int i=0;i<9;i++) a+=texture(shade,vec3(p.xy+(vec2(i%3,i/3)-1.)*.0003,p.z-.0006)); return a/9.; }
+// How much of the sky this place sees: corners, and walls under a roof, are darker. A grid of 160 by 32 by 290 places, 4 units apart.
+float open(vec3 n) { vec3 p=(world+n*4.-vec3(-320,-2,-260))/4.; if (p.x<1. || p.z<1. || p.x>159. || p.z>289. || p.y>31.) return 1.; p.y=max(p.y-.5,0.); float a=floor(p.y),b=min(a+1.,31.);
+  vec2 s=vec2(1280,1160); return mix(textureLod(sky,(p.xz+vec2(mod(a,8.)*160.,floor(a/8.)*290.))/s,0.).r,textureLod(sky,(p.xz+vec2(mod(b,8.)*160.,floor(b/8.)*290.))/s,0.).r,p.y-a); }
+void main() { vec3 n=normalize(cross(dFdx(world),dFdy(world))); if (dot(n,world-vec3(0,camera.xy))>0.) n=-n;
+  vec2 at=uv*64./vec2(textureSize(props,0)),ax=dFdx(at),ay=dFdy(at),wx=dFdx(uv),wy=dFdy(uv);
+  if (cell==248. || cell==246.) { vec4 c=textureGrad(props,at,ax,ay); if (c.a<.04) discard; color=vec4(c.rgb/c.a*(tint.b>.9?mix(vec3(.72,.73,.86),vec3(1.06,1.04,1),lit(n)*smoothstep(-.1,.3,dot(n,SUN))):vec3(1)),c.a); return; }
+  if (cell==250.) { vec2 a=vec2(1280.+1900.*world.x/(world.z+215.),940.+28500./(world.z+215.)); vec4 c=textureLod(casts,(a-vec2(0,960))/vec2(2560,480),0.); color=vec4(c.rgb,c.a*lit(vec3(0,1,0))); return; }
+  if (cell==243.) { vec2 m=vec2(world.x/1100.,-world.z/550.); float away=length(world.xz-vec2(0,100)); vec3 c=textureGrad(land,m,dFdx(m),dFdy(m)).rgb*mix(vec3(.74,.75,.90),vec3(1.1,1.07,.98),lit(vec3(0,1,0)));
+    // It fades into the haze, and the haze into the sky.
+    color=vec4(mix(c,vec3(.682,.816,.918),smoothstep(700.,3000.,away)*.8),1.-smoothstep(2300.,3150.,away)); return; }
+  if (cell==242.) { float flow=uv.y*9.-time*7.+tint.r*40.,a=(1.-uv.x*uv.x)*(.55+.25*sin(flow+uv.x*3.)+.2*sin(flow*2.3-uv.x*7.)); if (a<.05) discard; color=vec4(mix(vec3(.62,.86,.97),vec3(1),a),min(1.,a*1.1)); return; }
+  if (cell==245.) n=normalize(vec3(uv.x*1.024,sqrt(max(0.,1.-dot(uv,uv)*1.0486)),uv.y*1.024));
+  vec3 c,bump=n; float hidden=1.; if (cell==244. || cell==245.) c=tint+(cell==245.?.35*pow(max(0.,dot(n,normalize(SUN-normalize(world-vec3(0,camera.xy))))),24.):0.); else { bool water=cell==125. || (cell==120. && world.y<12.3); vec2 m=uv;
+    if (water) m+=.035*vec2(sin(time*1.1+world.z*.45+world.x*.2),cos(time*.9+world.x*.5));
+    // Beams stand out of the wall, windows and joints lie in it: the look follows the eye into the relief, and the sun throws shadows across it.
+    vec3 ray=world-vec3(0,camera.xy); float away=length(ray); if (detail>=0. && away<480.) { ray/=away; vec3 X=dFdx(world),Y=dFdy(world),p=cross(Y,n),q=cross(n,X); float det=dot(X,p); vec3 gu=(p*wx.x+q*wy.x)/det,gv=(p*wx.y+q*wy.y)/det;
+      float deep=.95*smoothstep(480.,300.,away),facing=max(.3,-dot(ray,n)); vec2 go=vec2(dot(ray,gu),dot(ray,gv))*deep/facing; float h=1.,was=1.,lod=log2(max(length(wx),length(wy))*512.); vec2 k=m;
+      for (int i=0;i<12;i++) { float level=1.-float(i)/12.; h=textureLod(relief,vec3(m+go*(1.-level),detail),lod).r; if (h>=level) { float a=h-level,b=level+1./12.-was; k=m+go*(1.-level-(i>0?a/max(a+b,1e-3)/12.:0.)); break; } was=h; k=m+go*(1.-level); }
+      m=k; float e=max(1./512.,exp2(lod)/512.),c0=textureLod(relief,vec3(m,detail),lod).r; vec2 d=vec2(textureLod(relief,vec3(m+vec2(e,0),detail),lod).r-c0,textureLod(relief,vec3(m+vec2(0,e),detail),lod).r-c0)/e*deep; bump=normalize(n-clamp(d.x,-90.,90.)*gu-clamp(d.y,-90.,90.)*gv);
+      float up=dot(SUN,n); if (up>.05) { vec2 to=vec2(dot(SUN,gu),dot(SUN,gv))*deep/max(up,.3); for (int i=1;i<5;i++) { float f=float(i)*.16; hidden=min(hidden,1.-smoothstep(.02,.14,textureLod(relief,vec3(m+to*f,detail),lod).r-c0-f)); } } }
+    vec4 t=detail<0.?textureGrad(walls,vec3(m,cell),wx,wy):textureGrad(fine,vec3(m,detail),wx,wy); if (t.a<.5) discard; c=t.rgb;
+    if (water) { vec2 p=world.xz-vec2(0,40); float r=length(p);
+      if (cell==125.) { float a=mod(atan(p.y,p.x),.785398)-.392699,d=length(vec2(r*cos(a)-15.5,r*sin(a))); c+=(.5*smoothstep(1.9,.3,d)+.3*max(0.,sin(d*3.2-time*6.))*smoothstep(6.5,1.,d))*vec3(.8,.95,1); }
+      else c+=.16*max(0.,sin(r*2.2-time*3.))*vec3(.8,.95,1); } }
+  if (cell<242. && tint.r+tint.g+tint.b>.1) { vec3 k=normalize(tint*255./127.-128./127.); if (dot(k,n)<0.) k=-k; bump=normalize(bump-n+k); n=k; }
+  float s=lit(n)*smoothstep(0.,.45,dot(n,SUN))*hidden*mix(1.,clamp(dot(bump,SUN)/max(dot(n,SUN),.2),.45,1.25),.6),o=open(n);
+  color=vec4(c*mix(vec3(.74,.75,.90)*(.9+.1*clamp(bump.y-n.y+dot(bump,n),0.,1.4)),vec3(1.16,1.11,1.02),s)*mix(vec3(.5,.47,.56),vec3(1),smoothstep(.12,.72,o)),1); }`;
+
+// Rain and petals fall through the town's space and end on its ground. Everything follows from the time, so nothing is kept between two pictures.
+// What stands on the square and hides the ground behind it: left, right, front, back.
+const SOLID=[[-60,-42,-110,-95],[42,60,-110,-95],[34,90,-170,-112],[90,170,-112,-30],[-190,-72,-140,-25],[-195,-85,105,215],[85,200,100,220],[-30,30,10,72],[-260,-160,20,120],[160,260,20,120]];
+const chance=n => { n=Math.imul(n^n>>>15,0x2c1b3c6d); n=Math.imul(n^n>>>12,0x297a2d39); return ((n^n>>>15)>>>0)/4294967296; };
+const GROUND=[]; for (let n=1;GROUND.length<4096;n+=2) { // places the street view shows, as many near as far in the picture
+  const away=1/(1/42+chance(n)*(1/330-1/42)),x=(chance(n+1)*2-1)*.72*away,z=away-215;
+  if (!SOLID.some(([l,r,f,b]) => { for (let t=1;t>.1;t-=.04) { const p=x*t,q=away*t-215; if (p>l && p<r && q>f && q<b) return true; } })) GROUND.push([x,z]); }
+function weather() {
+  const stage=document.querySelector('#stage'),dim=getComputedStyle(document.querySelector('.dim')),layers=[...document.querySelectorAll('.air')].map(airbrush); if (layers.includes(null)) return;
+  const STREET=at(3),DROPS=1300,PETALS=46,SPLIT=74; // what falls farther away than SPLIT, and all that lies on the ground, is drawn behind the characters
+  const draw=now => { requestAnimationFrame(draw); now/=1000;
+    const r=stage.getBoundingClientRect(),scale=Math.min(devicePixelRatio,1.5),unit=r.width/2560*scale,[height,z0,pitch,row]=eye,c=Math.cos(pitch),s=Math.sin(pitch),W=Math.round(innerWidth*scale),H=Math.round(innerHeight*scale);
+    const see=(x,y,z) => { const a=z-z0,b=y-height,far=a*c-b*s; return [r.left*scale+(1280+1900*x/far)*unit,r.top*scale+(row-1900*(b*c+a*s)/far)*unit,far]; };
+    for (const layer of layers) layer.start(W,H);
+    // Where things start to fall depends on the street view, never on the moving camera: that would change their speed.
+    const sky=(STREET[3]+r.top*scale/unit)/1900,wet=Math.min(1,dim.opacity/.34);
+    if (wet>.01) for (let n=0;n<DROPS*wet;n++) { const big=chance(n+9e4)**2,speed=38+42*big,top=STREET[0]+12+sky*(45+chance(n+8e4)*285),fall=top/speed,life=.55,t=now+chance(n+7e4)*60,turn=Math.floor(t/(fall+life)),age=t-turn*(fall+life);
+      const [x,z]=GROUND[Math.floor(chance(n*131+turn*7919)*4096)];
+      if (age<fall) { const y=(fall-age)*speed,long=speed/22,a=see(x-y*.13,y,z); if (a[2]<12 || a[1]>H || a[1]<-60) continue;
+        const b=see(x-(y+long)*.13,y+long,z),near=z+215<SPLIT,wide=Math.max(.8,(near?1.7:1.1)*unit*(big>.3?1.4:1))/2+.5,dx=(b[0]-a[0])/2,dy=(b[1]-a[1])/2,l=Math.hypot(dx,dy)||1;
+        layers[near?1:0].quad(a[0]+dx,a[1]+dy,dx,dy,-dy/l*wide,dx/l*wide,1,1,0,.886,.941,1,(near?.55:.36)*(big>.3?1.3:1)*wet); }
+      else { // the drop opens into a ring that lies on the ground: as flat as the ground looks from here
+        const a=see(x,0,z); if (a[2]<12 || a[1]>H+40) continue; const g=layers[0],q=(age-fall)/life,R=(.4+1.5*q)*(.7+.6*big)*1900/a[2]*unit,flat=Math.max(.06,(height*c+(z-z0)*s)/a[2]),line=Math.max(1,2.2*unit*(1.4-q)),m=line+1;
+        const ring=(R,light) => g.quad(a[0],a[1],R+m,0,0,R*flat+m,1+m/R,1+m/(R*flat),line,.957,.98,1,light*wet*(1-q)); ring(R,.95); if (q>.3) ring(R*.5,.5);
+        if (q<.35) { const up=1.1*Math.sin(q/.35*Math.PI)*1900/a[2]*unit,dot=Math.max(1,1.6*unit)/2; for (const k of [-.5,.45]) g.quad(a[0]+k*R*1.3,a[1]-up*(1+k*.3),dot,0,0,dot,0,0,0,.94,.973,1,.8*wet); } } }
+    for (let n=0;n<PETALS;n++) { const speed=3.2+1.8*chance(n+500),top=STREET[0]+10+sky*(40+chance(n+600)*140),fall=top/speed,rest=9,t=now+chance(n+700)*900,turn=Math.floor(t/(fall+rest)),age=t-turn*(fall+rest);
+      const [x,z]=GROUND[Math.floor(chance(n*977+turn*6151)*4096)],left=Math.max(0,fall-age),y=left*speed,near=z+215<SPLIT,w=Math.min(1,left*.8),p=n*2.4;
+      const a=see(x-left*2.6+Math.sin(left*1.3+p)*2.2*w,y+.05+Math.sin(left*2.6+p)*.35*w,z+Math.cos(left*1.1+p)*1.5*w); if (a[2]<12 || a[1]<-40 || a[1]>H+40) continue;
+      const size=.62*(.8+.5*chance(n+800))*1900/a[2]*unit/20,flat=Math.max(.1,(height*c+(z-z0)*s)/a[2]),tilt=Math.cos(left*2.1+p),g=layers[near && left>0?1:0],light=Math.min(1,age/1.5,(fall+rest-age)/2.5);
+      if (left===0) g.quad(a[0]+size*2,a[1]+size*2*flat,size*10,0,0,size*9*flat,1,1,-1,.165,.173,.29,.3*light);
+      // In the air the petal turns about itself; on the ground it lies as flat as the paving.
+      const tall=size*(flat+(Math.max(.18,Math.abs(tilt))-flat)*w),turned=p+left*1.7,C=Math.cos(turned),S=Math.sin(turned); g.quad(a[0],a[1],C*size*12,S*tall*12,-S*size*7,C*tall*7,1.13,1.17,-2,1,tilt*w>0?.769:.851,tilt*w>0?.839:.894,light); }
+    for (const layer of layers) layer.end(); };
+  requestAnimationFrame(draw);
+}
+// Draws everything of one layer at once. kind: line width of a ring, 0 streak, -1 soft spot, -2 petal.
+function airbrush(canvas) {
+  const g=canvas.getContext('webgl2',{antialias:false}); if (!g) return null;
+  const p=g.createProgram(); for (const [type,text] of [[g.VERTEX_SHADER,`#version 300 es
+layout(location=0) in vec2 at; layout(location=1) in vec3 shape; layout(location=2) in vec4 tint; uniform vec2 size; out vec3 s; out vec4 c;
+void main() { s=shape; c=tint; gl_Position=vec4(at/size*vec2(2,-2)+vec2(-1,1),0,1); }`],[g.FRAGMENT_SHADER,`#version 300 es
+precision highp float; in vec3 s; in vec4 c; out vec4 color;
+void main() { float a=1.; vec3 rgb=c.rgb;
+  if (s.z>0.) { float r=length(s.xy); a=clamp(s.z*.5+.5-abs(r-1.)/max(fwidth(r),1e-4),0.,1.); }
+  else if (s.z>-.5) a=1.-s.y*s.y;
+  else if (s.z>-1.5) a=smoothstep(1.,.5,length(s.xy));
+  else { // pointed at the stem, round and notched at the tip, paler toward the tip
+    float t=clamp(s.x*.5+.5,0.,1.),e=max(abs(s.y)-1.25*pow(t,.8)*sqrt(max(0.,1.-t*t*t)),(s.x-.72-abs(s.y)*.9)*.8),f=max(fwidth(s.y)+fwidth(s.x)*.5,1e-3);
+    a=clamp(.5-e/f,0.,1.); rgb=mix(rgb*vec3(1.,.86,.9),mix(rgb,vec3(1),.45),t); rgb=mix(rgb,vec3(.86,.56,.67),smoothstep(-.22,-.02,e)*.65); }
+  a*=c.a; color=vec4(rgb*a,a); }`]]) { const s=g.createShader(type); g.shaderSource(s,text); g.compileShader(s); g.attachShader(p,s); }
+  g.linkProgram(p); if (!g.getProgramParameter(p,g.LINK_STATUS)) throw new Error(g.getProgramInfoLog(p)); g.useProgram(p);
+  const size=g.getUniformLocation(p,'size'),list=new Float32Array(54*4000); let n=0;
+  g.bindBuffer(g.ARRAY_BUFFER,g.createBuffer()); g.bufferData(g.ARRAY_BUFFER,list.byteLength,g.DYNAMIC_DRAW); [[2,0],[3,8],[4,20]].forEach(([k,o],i) => { g.enableVertexAttribArray(i); g.vertexAttribPointer(i,k,g.FLOAT,false,36,o); });
+  g.enable(g.BLEND); g.blendFunc(g.ONE,g.ONE_MINUS_SRC_ALPHA);
+  const point=(x,y,u,v,kind,r,gr,b,a) => { list[n++]=x; list[n++]=y; list[n++]=u; list[n++]=v; list[n++]=kind; list[n++]=r; list[n++]=gr; list[n++]=b; list[n++]=a; };
+  return {
+    start(w,h) { n=0; if (canvas.width!==w || canvas.height!==h) { canvas.width=w; canvas.height=h; } },
+    // A box around x,y with half sides a and b; u,v are the shape's own coordinates at its corner.
+    quad(x,y,ax,ay,bx,by,u,v,kind,r,gr,b,a) { if (n+54>list.length) return;
+      for (const [i,j] of CORNERS) point(x+i*ax+j*bx,y+i*ay+j*by,i*u,j*v,kind,r,gr,b,a); },
+    end() { g.viewport(0,0,canvas.width,canvas.height); g.clear(g.COLOR_BUFFER_BIT); if (!n) return; g.uniform2f(size,canvas.width,canvas.height); g.bufferSubData(g.ARRAY_BUFFER,0,list,0,n); g.drawArrays(g.TRIANGLES,0,n/9); } };
+}
+const CORNERS=[[-1,-1],[1,-1],[1,1],[-1,-1],[1,1],[-1,1]];
+
+// Clouds of the arrival: pictures that always face the camera, and glints of light between them. They stand around the way of the camera and open as it comes down.
+const PUFF=`#version 300 es
+layout(location=0) in vec3 point; layout(location=1) in vec4 look; uniform vec4 camera,frame; out vec2 at; out float kind,alpha,away;
+${CAMERA}
+void main() { at=look.xy; kind=look.z; alpha=look.w; away=point.z; if (kind>3.5) { gl_Position=vec4(point.xy,0,1); return; }
+  vec3 v=vec3(point.xy,point.z); vec2 p=vec2(1280.*v.z+1900.*v.x,camera.w*v.z-1900.*v.y)/vec2(2560,1440)*frame.xy+frame.zw*v.z; gl_Position=vec4(p.x*2.-v.z,v.z-p.y*2.,v.z*1.002-4.,v.z); }`;
+const PUFFS=`#version 300 es
+precision highp float; in vec2 at; in float kind,alpha,away; uniform sampler2D clouds; out vec4 color;
+void main() { if (kind>3.5) { color=vec4(.72,.84,.97,alpha); return; }
+  if (kind>2.5) { vec2 p=abs(at*2.-1.); float a=max(0.,1.-length(p)); a=a*a*a+.9*max(0.,1.-p.x*14.)*(1.-p.y)*(1.-p.y)+.9*max(0.,1.-p.y*14.)*(1.-p.x)*(1.-p.x); color=vec4(1.,1.,1.,min(1.,a)*alpha); return; }
+  vec4 c=texture(clouds,vec2(at.x,(at.y*.984+.008+kind)/3.)); float light=clamp(1.2-at.y*1.05-at.x*.35,0.,1.),body=smoothstep(.84,1.,c.g); vec3 shade=mix(vec3(.50,.63,.88),vec3(.72,.82,.97),body),lit=mix(vec3(.88,.93,1.),vec3(1.),body),k=mix(shade,lit,smoothstep(.12,.72,light)); color=vec4(mix(k,vec3(.74,.85,.95),smoothstep(700.,2900.,away)*.6),c.a*alpha); }`;
+// What a real lens does. Motion blur: every point is smeared along the way it moves in the picture while the camera flies.
+// Depth: what lies behind the focus is soft. lens: the distance in focus, and the largest blur as a share of the picture's height.
+const COVER=`#version 300 es
+in vec2 point; out vec2 at; void main() { at=point*.5+.5; gl_Position=vec4(point,0,1); }`;
+const SMEAR=`#version 300 es
+precision highp float; in vec2 at; uniform sampler2D scene,depth; uniform vec4 camera,before,frame; uniform vec2 lens; out vec4 color;
+${CAMERA}
+float away(vec2 p) { return 4./(1.002-(texture(depth,p).r*2.-1.)); }
+float soft(float z) { return smoothstep(1.,3.6,z/lens.x); }
+void main() { float z=away(at); vec2 o=vec2(at.x,1.-at.y),p=(o-frame.zw)/frame.xy*vec2(2560,1440); vec3 v=vec3((p.x-1280.)/1900.*z,(camera.w-p.y)/1900.*z,z); float c=cos(camera.z),s=sin(camera.z);
+  vec3 b=seen(vec3(v.x,camera.x+v.y*c-v.z*s,camera.y+v.y*s+v.z*c),before); vec2 way=b.z<5.?vec2(0):place(b,before)*frame.xy+frame.zw-o; way.y=-way.y; float l=length(way); way*=min(1.,.045/max(l,1e-5));
+  vec2 size=vec2(textureSize(scene,0)); float wide=soft(z)*lens.y*size.y; if (wide<.4 && length(way*size)<.5) { color=texture(scene,at); return; }
+  // 16 looks on a spiral. One that meets something nearer and sharper does not count, so that it gets no halo.
+  float shift=fract(52.98*fract(dot(gl_FragCoord.xy,vec2(.0671,.00584)))),sum=0.; vec4 a=vec4(0);
+  for (int i=0;i<16;i++) { float f=float(i),q=f*2.39996; vec2 p=at+way*((f+shift)/16.-.5)+vec2(cos(q),sin(q))*sqrt((f+.5)/16.)*wide/size; float k=wide<.4?1.:clamp(soft(away(p))*lens.y*size.y/wide*1.5-.25,.002,1.); a+=texture(scene,p)*k; sum+=k; }
+  color=a/sum; }`;
+
+async function fly(backdrop,dressed) {
+  const canvas=document.querySelector('#flight'),g=canvas.getContext('webgl2',{antialias:false,powerPreference:'high-performance'});
+  if (!g) throw new Error('no WebGL');
+  // The graphics card builds the programs while the files arrive; only asking for the result would wait for it.
+  const program=(fragment,vertex=VERTEX) => { const p=g.createProgram(),places={};
+    for (const [type,text] of [[g.VERTEX_SHADER,vertex],[g.FRAGMENT_SHADER,fragment]]) { const s=g.createShader(type); g.shaderSource(s,text); g.compileShader(s); g.attachShader(p,s); }
+    g.linkProgram(p); const use=name => name?places[name]??=g.getUniformLocation(p,name):g.useProgram(p); use.check=() => { if (!g.getProgramParameter(p,g.LINK_STATUS)) throw new Error(g.getProgramInfoLog(p)); }; return use; };
+  const u=program(COLOR),far=program(DEPTH,LIGHT),puff=program(PUFFS,PUFF),smear=program(SMEAR,COVER); g.flush();
+  // The arrival begins above the clouds. They need little, so they show at once and drift there until the town under them is ready.
+  const T=g.TEXTURE_2D,heaven=document.querySelector('#sky');
+  const look=s => { const [,,tilt,level]=at(s); heaven.style.transform=`translateY(calc(var(--h)*${(level-1900*Math.tan(tilt)-940)/1440}))`; const scale=Math.min(devicePixelRatio,2560/innerWidth),w=Math.round(innerWidth*scale),h=Math.round(innerHeight*scale);
+    if (canvas.width!==w || canvas.height!==h) { canvas.width=w; canvas.height=h; }
+    const r=document.querySelector('#stage').getBoundingClientRect(); const view=at(s),place=[r.width/innerWidth,r.height/innerHeight,r.left/innerWidth,r.top/innerHeight]; return {view,place,w,h}; };
+  // A sea of clouds lies over the town, denser towards the horizon; glints of light hang above it.
+  const DECK=640,CLOUDS=[]; for (let n=0;n<190;n++) { const r=k => chance(n*17+k+3e5),glint=n>=130; if (glint) { const t=-1+1.5*r(1),[y,z,tilt]=at(t),ahead=60+300*r(2),low=tilt+(r(4)-.5)*.7; CLOUDS.push({kind:3,x:(r(3)*2-1)*ahead*.7,y:y-Math.sin(low)*ahead,z:z+Math.cos(low)*ahead,wide:3+6*r(5),phase:r(6)*6.3}); continue; }
+    const away=(n+r(2))/130,ahead=170+2500*away**1.6; CLOUDS.push({kind:n%3,x:(r(3)*2-1)*(180+ahead*.85),y:DECK+(r(4)-.5)*110,z:-1195+ahead,wide:(230+190*r(5))*(1+away*1.5),phase:r(6)*6.3}); }
+  // Below the sea, loose clouds frame the town and drift aside.
+  for (let n=0;n<34;n++) { const r=k => chance(n*23+k+7e5),side=n%2?1:-1; CLOUDS.push({kind:n%3,x:side*(130+520*r(1)),y:330+230*r(2),z:-620+1300*r(3),wide:150+190*r(4),phase:r(5)*6.3}); }
+  const points=new Float32Array((CLOUDS.length+1)*42),puffs=g.createVertexArray(),store=g.createBuffer(); g.bindVertexArray(puffs); g.bindBuffer(g.ARRAY_BUFFER,store); g.bufferData(g.ARRAY_BUFFER,points.byteLength,g.DYNAMIC_DRAW); g.enableVertexAttribArray(0); g.vertexAttribPointer(0,3,g.FLOAT,false,28,0); g.enableVertexAttribArray(1); g.vertexAttribPointer(1,4,g.FLOAT,false,28,12); g.bindVertexArray(null);
+  const ease=(a,b,v) => { v=Math.min(1,Math.max(0,(v-a)/(b-a))); return v*v*(3-2*v); };
+  const arrive=(s,view,place) => { if (s>1.3) return; const [height,z0,tilt]=view,c=Math.cos(tilt),q=Math.sin(tilt),now=performance.now()/1000,open=ease(-.5,.8,s); let n=0; const list=[];
+    for (const p of CLOUDS) { const dx=p.x+Math.sign(p.x)*open*(p.kind<3?620:0)+Math.sin(now*.15+p.phase)*6,dy=p.y-height,dz=p.z-z0,far=dz*c-dy*q; if (far>20) list.push([far,dx,dy*c+dz*q,p]); }
+    const put=(x,y,z,a,b,kind,alpha) => { points.set([x,y,z,a,b,kind,alpha],n); n+=7; }; list.sort((a,b) => b[0]-a[0]);
+    for (const [far,x,y,p] of list) { const star=p.kind===3,w=p.wide*.5,t=star?w:w*.5,alpha=(star?Math.max(0,Math.sin(now*2.2+p.phase))**3:.96)*ease(star?20:170,star?60:520,far)*(1-ease(.55,1.2,s)); if (alpha>.004) for (const [a,b] of CORNERS) put(x+a*w,y+b*t,far,a*.5+.5,.5-b*.5,p.kind,alpha); }
+    const fog=.2*Math.exp(-(((height-DECK)/55)**2)); if (fog>.002) for (const [a,b] of CORNERS) put(a,b,0,a,b,4,fog);
+    if (!n) return; puff(); g.uniform4f(puff('camera'),...view); g.uniform4f(puff('frame'),...place); g.bindVertexArray(puffs); g.bindBuffer(g.ARRAY_BUFFER,store); g.bufferSubData(g.ARRAY_BUFFER,0,points,0,n); g.depthMask(false); g.disable(g.DEPTH_TEST); g.drawArrays(g.TRIANGLES,0,n/7); g.enable(g.DEPTH_TEST); g.depthMask(true); g.bindVertexArray(null); };
+  g.enable(g.DEPTH_TEST); g.enable(g.BLEND); g.blendFuncSeparate(g.SRC_ALPHA,g.ONE_MINUS_SRC_ALPHA,g.ONE,g.ONE_MINUS_SRC_ALPHA);
+  let hovering=true; const opened=(async () => { const cumuli=await createImageBitmap((await OPENING).find(([name]) => name==='cumuli')[1],{premultiplyAlpha:'none',colorSpaceConversion:'none'}); await backdrop; puff.check();
+  g.activeTexture(g.TEXTURE8); g.bindTexture(T,g.createTexture()); g.texImage2D(T,0,g.RGBA,g.RGBA,g.UNSIGNED_BYTE,cumuli); g.generateMipmap(T); g.texParameteri(T,g.TEXTURE_MIN_FILTER,g.LINEAR_MIPMAP_LINEAR); g.texParameteri(T,g.TEXTURE_WRAP_S,g.CLAMP_TO_EDGE); g.texParameteri(T,g.TEXTURE_WRAP_T,g.CLAMP_TO_EDGE); puff(); g.uniform1i(puff('clouds'),8);
+    document.querySelector('#people').style.opacity=.006; const hover=() => { if (!hovering) return; requestAnimationFrame(hover); const {view,place,w,h}=look(START); eye=view; g.viewport(0,0,w,h); g.clear(g.COLOR_BUFFER_BIT|g.DEPTH_BUFFER_BIT); arrive(START,view,place); }; hover(); document.body.classList.add('open'); })();
+  // One texture for each kind of surface. It never changes, whatever the camera sees. A picture holds one or more, one below the other; each goes to the graphics card as soon as it is decoded, while the others still are.
+  const STACKS={walls:[5,256,28],fine:[3,1024,1],relief:[4,512,8]},aniso=g.getExtension('EXT_texture_filter_anisotropic');
+  const unpack=async () => { const all={},T=g.TEXTURE_2D_ARRAY,list=(await PICTURES).filter(([name]) => !name.startsWith('page:'));
+    for (const [name,[slot,side,layers]] of Object.entries(STACKS)) { g.activeTexture(g.TEXTURE0+slot); g.bindTexture(T,g.createTexture()); g.texStorage3D(T,Math.log2(side)+1,g.RGBA8,side,side,layers*list.filter(p => p[0]===name).length); }
+    const count={}; await Promise.all(list.map(async ([name,blob]) => { const n=count[name]??=0; count[name]++; const image=await createImageBitmap(blob,{premultiplyAlpha:name==='props'?'premultiply':'none',colorSpaceConversion:'none'});
+      if (!STACKS[name]) { all[name]=image; return; }
+      const [slot,side,layers]=STACKS[name]; g.activeTexture(g.TEXTURE0+slot); g.texSubImage3D(T,0,0,0,n*layers,side,side,layers,g.RGBA,g.UNSIGNED_BYTE,image); image.close(); }));
+    for (const [slot] of Object.values(STACKS)) { g.activeTexture(g.TEXTURE0+slot); g.generateMipmap(T); g.texParameteri(T,g.TEXTURE_MIN_FILTER,g.LINEAR_MIPMAP_LINEAR); if (aniso) g.texParameterf(T,aniso.TEXTURE_MAX_ANISOTROPY_EXT,8); }
+    return all; };
+  // The town: every point once, as differences from the point before, column by column; then the order in which the triangles use them.
+  const mesh=async () => { const file=await FILES[1],[n,m]=new Uint32Array(file,0,2),b=new Uint8Array(file,8),points=new Int16Array(n*8),bytes=new Uint8Array(points.buffer),order=new Uint32Array(m); let o=0;
+    for (const k of [0,1,2,6,7]) { for (let i=0,v=0;i<n;i++) { const d=b[o+i]|b[o+n+i]<<8; points[i*8+k]=v=v+(d>>>1^-(d&1)); } o+=2*n; }
+    for (let k=8;k<12;k++) { for (let i=0;i<n;i++) bytes[i*16+k]=b[o+i]; o+=n; }
+    for (let i=0,next=0;i<m;i++) { const v=next-(b[o+i]|b[o+m+i]<<8|b[o+2*m+i]<<16); order[i]=v; if (v===next) next++; }
+    g.bindBuffer(g.ARRAY_BUFFER,g.createBuffer()); g.bufferData(g.ARRAY_BUFFER,points,g.STATIC_DRAW); g.bindBuffer(g.ELEMENT_ARRAY_BUFFER,g.createBuffer()); g.bufferData(g.ELEMENT_ARRAY_BUFFER,order,g.STATIC_DRAW);
+    [[3,g.SHORT,false,0],[4,g.UNSIGNED_BYTE,true,8],[2,g.SHORT,false,12]].forEach(([size,type,unit,offset],i) => { g.enableVertexAttribArray(i); g.vertexAttribPointer(i,size,type,unit,16,offset); }); };
+  const [all]=await Promise.all([unpack(),mesh(),dressed,opened]); [u,far,puff,smear].forEach(p => p.check());
+  ['props','shadows','land','sky'].forEach((name,i) => { const image=all[name]; g.activeTexture(g.TEXTURE0+(i<3?i:7)); g.bindTexture(g.TEXTURE_2D,g.createTexture()); g.texImage2D(g.TEXTURE_2D,0,g.RGBA,g.RGBA,g.UNSIGNED_BYTE,image); image.close(); g.generateMipmap(g.TEXTURE_2D);
+    for (const k of [g.TEXTURE_WRAP_S,g.TEXTURE_WRAP_T]) g.texParameteri(g.TEXTURE_2D,k,g.CLAMP_TO_EDGE); g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MIN_FILTER,g.LINEAR_MIPMAP_LINEAR); if (name==='props' && aniso) g.texParameterf(g.TEXTURE_2D,aniso.TEXTURE_MAX_ANISOTROPY_EXT,8); });
+  g.activeTexture(g.TEXTURE2); g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_S,g.MIRRORED_REPEAT); g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_T,g.REPEAT);
+  g.enable(g.DEPTH_TEST); g.blendFuncSeparate(g.SRC_ALPHA,g.ONE_MINUS_SRC_ALPHA,g.ONE,g.ONE_MINUS_SRC_ALPHA);
+  // What the sun sees, drawn once.
+  const SIZE=4096,sky=g.createTexture(); g.activeTexture(g.TEXTURE6); g.bindTexture(g.TEXTURE_2D,sky); g.texStorage2D(g.TEXTURE_2D,1,g.DEPTH_COMPONENT24,SIZE,SIZE); g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MIN_FILTER,g.LINEAR); g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MAG_FILTER,g.LINEAR); g.texParameteri(g.TEXTURE_2D,g.TEXTURE_COMPARE_MODE,g.COMPARE_REF_TO_TEXTURE);
+  const unit=v => { const l=Math.hypot(...v); return v.map(a => a/l); },cross=(a,b) => [a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],toward=unit([-.5,.9,-.55]),side=unit(cross([0,1,0],toward)),up=cross(toward,side),mid=[0,0,330],dot=(a,b) => a[0]*b[0]+a[1]*b[1]+a[2]*b[2],R=860;
+  const sun=new Float32Array(16); [side,up,toward.map(a => -a)].forEach((v,i) => { for (let k=0;k<3;k++) sun[k*4+i]=v[k]/(i<2?R:1400); sun[12+i]=-dot(v,mid)/(i<2?R:1400); }); sun[15]=1;
+  far(); g.uniform1i(far('props'),0); g.uniform1i(far('walls'),5); g.uniformMatrix4fv(far('sun'),false,sun); const buffer=g.createFramebuffer(); g.bindFramebuffer(g.FRAMEBUFFER,buffer); g.framebufferTexture2D(g.FRAMEBUFFER,g.DEPTH_ATTACHMENT,g.TEXTURE_2D,sky,0); g.viewport(0,0,SIZE,SIZE); g.clear(g.DEPTH_BUFFER_BIT); g.drawElements(g.TRIANGLES,SEEN,g.UNSIGNED_INT,0); g.bindFramebuffer(g.FRAMEBUFFER,null);
+  g.enable(g.BLEND); u(); g.uniform1i(u('walls'),5); g.uniform1i(u('fine'),3); g.uniform1i(u('relief'),4); g.uniform1i(u('sky'),7); g.uniform1i(u('land'),2); g.uniform1i(u('shade'),6); g.uniform1i(u('props'),0); g.uniform1i(u('casts'),1); g.uniformMatrix4fv(u('sun'),false,sun);
+  smear(); g.uniform1i(smear('scene'),9); g.uniform1i(smear('depth'),10);
+  const whole=g.createVertexArray(); g.bindVertexArray(whole); g.bindBuffer(g.ARRAY_BUFFER,g.createBuffer()); g.bufferData(g.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),g.STATIC_DRAW); g.enableVertexAttribArray(0); g.vertexAttribPointer(0,2,g.FLOAT,false,0,0); g.bindVertexArray(null);
+  // Where the town is drawn: with smooth edges, then copied into two pictures, its colors and its distances.
+  let kept; const expose=(w,h) => { if (kept?.w===w && kept.h===h) return kept; release(); const many=g.createFramebuffer(),one=g.createFramebuffer(),paint=g.createRenderbuffer(),deep=g.createRenderbuffer(),picture=g.createTexture(),depth=g.createTexture(),F=g.FRAMEBUFFER,B=g.RENDERBUFFER,samples=Math.min(4,g.getParameter(g.MAX_SAMPLES));
+    g.bindFramebuffer(F,many); g.bindRenderbuffer(B,paint); g.renderbufferStorageMultisample(B,samples,g.RGBA8,w,h); g.framebufferRenderbuffer(F,g.COLOR_ATTACHMENT0,B,paint); g.bindRenderbuffer(B,deep); g.renderbufferStorageMultisample(B,samples,g.DEPTH_COMPONENT24,w,h); g.framebufferRenderbuffer(F,g.DEPTH_ATTACHMENT,B,deep);
+    g.bindFramebuffer(F,one); [[picture,9,g.RGBA8,g.COLOR_ATTACHMENT0,g.LINEAR],[depth,10,g.DEPTH_COMPONENT24,g.DEPTH_ATTACHMENT,g.NEAREST]].forEach(([t,unit,type,to,filter]) => { g.activeTexture(g.TEXTURE0+unit); g.bindTexture(T,t); g.texStorage2D(T,1,type,w,h); for (const k of [g.TEXTURE_MIN_FILTER,g.TEXTURE_MAG_FILTER]) g.texParameteri(T,k,filter); for (const k of [g.TEXTURE_WRAP_S,g.TEXTURE_WRAP_T]) g.texParameteri(T,k,g.CLAMP_TO_EDGE); g.framebufferTexture2D(F,to,T,t,0); });
+    return kept={w,h,many,one,paint,deep,picture,depth}; };
+  const release=() => { if (!kept) return; g.deleteFramebuffer(kept.many); g.deleteFramebuffer(kept.one); g.deleteRenderbuffer(kept.paint); g.deleteRenderbuffer(kept.deep); g.deleteTexture(kept.picture); g.deleteTexture(kept.depth); kept=null; };
+  const camera=u('camera'),frame=u('frame'),time=u('time'),crowd=document.querySelector('#people'),tall=matchMedia('(max-aspect-ratio:4/5)');
+  window.draw=(s,last=s) => { const {view,place,w,h}=look(s),film=expose(w,h); g.bindFramebuffer(g.FRAMEBUFFER,film.many);
+    g.viewport(0,0,w,h); g.clear(g.COLOR_BUFFER_BIT|g.DEPTH_BUFFER_BIT); u(); g.uniform4f(camera,...view); g.uniform4f(frame,...place); g.uniform1f(time,performance.now()/1000%3600);
+    // The last 6 points are the shadows as they lie in the wide layout. Some characters stand elsewhere in the tall one, which uses the page's own shadows.
+    g.drawElements(g.TRIANGLES,tall.matches?SEEN-6:SEEN,g.UNSIGNED_INT,0); arrive(s,view,place);
+    g.bindFramebuffer(g.READ_FRAMEBUFFER,film.many); g.bindFramebuffer(g.DRAW_FRAMEBUFFER,film.one); g.blitFramebuffer(0,0,w,h,0,0,w,h,g.COLOR_BUFFER_BIT|g.DEPTH_BUFFER_BIT,g.NEAREST); g.bindFramebuffer(g.FRAMEBUFFER,null); smear(); g.uniform4f(smear('camera'),...view); g.uniform4f(smear('before'),...at(last)); g.uniform4f(smear('frame'),...place); g.uniform2f(smear('lens'),300+1.6*view[0],.0038*place[1]); g.disable(g.BLEND); g.disable(g.DEPTH_TEST); g.bindVertexArray(whole); g.drawArrays(g.TRIANGLES,0,3); g.bindVertexArray(null); g.enable(g.BLEND); g.enable(g.DEPTH_TEST);
+    // The page's own characters lie over the clouds, so they wait until these have opened.
+    crowd.style.opacity=Math.max(.006,ease(.6,1.1,s)); // never less: the browser prepares pictures only when they can be seen, which would be in the middle of the flight
+    if (s<3) stand(view); else eye=view; };
+  // A rehearsal nobody sees, as each picture is replaced before it shows: whatever the browser and the graphics card prepare at first use is done before the flight.
+  const frames=() => new Promise(r => requestAnimationFrame(r)); hovering=false; for (const s of [2.9,1.5,.9,-.3]) { draw(s,s-.01); draw(START); crowd.style.opacity=.006; await frames(); }
+  const done=g.fenceSync(g.SYNC_GPU_COMMANDS_COMPLETE,0); g.flush(); for (let n=0;n<120 && g.clientWaitSync(done,0,0)===g.TIMEOUT_EXPIRED;n++) { draw(START); await frames(); } g.deleteSync(done);
+  document.body.classList.add('ready');
+  // The flight has its own clock: a late picture never makes the camera jump.
+  let before,gone=0,settled; const step=now => { requestAnimationFrame(step); gone+=Math.min(34,now-(before??now))/1000; before=now; const t=Math.min(1,gone/SECONDS),landed=document.body.classList.contains('landed');
+    if (!window.hold) { const way=t => START+(3-START)*t*t*(3-2*t); landed?draw(3):draw(way(t),way(Math.max(0,t-.02/SECONDS))); } // starts gently and slows down to a stop
+    if (landed && !settled) { settled=true; people.forEach(e => e.style.transform=''); }
+    if (t===1 && !landed && !window.hold && !document.body.classList.contains('arrived')) { document.body.classList.add('arrived'); setTimeout(land,1000); } };
+  requestAnimationFrame(step);
+}
+</script></head><body><div id="stage">
+<div id="sky">
+<img class="heaven" data-src="heaven" alt="">
+<img class="cloud" data-src="cumulus0" alt="" style="left:-24%;top:45.54%;width:24%;height:16.46%;--go:3600;animation-duration:700s;animation-delay:-35s;opacity:0.9">
+<img class="cloud" data-src="cumulus1" alt="" style="left:-20%;top:42.48%;width:20%;height:19.02%;--go:3600;animation-duration:700s;animation-delay:-210s;opacity:0.9">
+<img class="cloud" data-src="cumulus2" alt="" style="left:-19%;top:42.27%;width:19%;height:20.23%;--go:3600;animation-duration:700s;animation-delay:-385s;opacity:0.9">
+<img class="cloud" data-src="cumulus0" alt="" style="left:-22%;top:45.92%;width:22%;height:15.08%;--go:3600;animation-duration:700s;animation-delay:-560s;opacity:0.9">
+<img class="cloud" data-src="cumulus1" alt="" style="left:-50%;top:5.45%;width:50%;height:47.55%;--go:4700;animation-duration:480s;animation-delay:-130s;opacity:1">
+<img class="cloud" data-src="cumulus2" alt="" style="left:-46%;top:2.03%;width:46%;height:48.97%;--go:4700;animation-duration:480s;animation-delay:-288s;opacity:1">
+<img class="cloud" data-src="cumulus0" alt="" style="left:-62%;top:4.49%;width:62%;height:42.51%;--go:4700;animation-duration:480s;animation-delay:-446s;opacity:1">
+<i class="rainbow"></i>
+</div>
+<img id="still" alt="">
+<canvas id="flight"></canvas>
+<div id="light">
+<i class="lampglow" style="left:11.094%;top:10.417%;width:13.281%;height:23.611%"></i>
+<i class="lampglow" style="left:75.625%;top:10.417%;width:13.281%;height:23.611%"></i>
+<i class="lampglow" style="left:9.776%;top:44.046%;width:4.979%;height:8.852%"></i>
+<i class="lampglow" style="left:85.245%;top:44.046%;width:4.979%;height:8.852%"></i>
+<div class="overcast"><i></i><i></i></div>
+</div>
+<canvas class="air"></canvas>
+<div id="people">
+<div id="casts">
+<div class="spot " style="left:52.836%;top:67.000%;width:3.312%;height:11.195%"><img class="cast" data-src="cast-knightnpc" alt="" style="left:-32.558%;top:65.716%;width:323.256%;height:50.617%"></div>
+<div class="spot " style="left:43.164%;top:67.721%;width:1.954%;height:10.196%"><img class="cast" data-src="cast-sister" alt="" style="left:-53.846%;top:64.818%;width:457.692%;height:53.247%"></div>
+<div class="spot " style="left:63.316%;top:67.131%;width:2.274%;height:10.230%"><img class="cast" data-src="cast-shopman" alt="" style="left:-41.176%;top:66.529%;width:394.118%;height:49.412%"></div>
+<div class="spot " style="left:67.137%;top:62.339%;width:9.475%;height:15.577%"><img class="cast" data-src="cast-stall" alt="" style="left:-9.589%;top:72.630%;width:197.260%;height:37.037%"></div>
+<div class="spot " style="left:66.031%;top:67.603%;width:2.470%;height:10.592%"><img class="cast" data-src="cast-shopwoman" alt="" style="left:-36.842%;top:67.783%;width:378.947%;height:46.739%"></div>
+<div class="spot " style="left:27.397%;top:67.569%;width:2.628%;height:10.764%"><img class="cast" data-src="cast-kafra" alt="" style="left:-35.000%;top:67.946%;width:367.500%;height:46.237%"></div>
+<div class="spot " style="left:44.945%;top:67.257%;width:3.860%;height:11.215%"><img class="cast" data-src="cast-archer" alt="" style="left:-23.729%;top:68.567%;width:286.441%;height:45.361%"></div>
+<div class="spot " style="left:35.871%;top:67.423%;width:5.212%;height:12.160%"><img class="cast" data-src="cast-pair" alt="" style="left:-17.949%;top:69.275%;width:246.154%;height:44.118%"></div>
+<div class="spot " style="left:48.125%;top:67.424%;width:4.532%;height:12.160%"><img class="cast" data-src="cast-peddler" alt="" style="left:-20.000%;top:69.667%;width:267.143%;height:42.857%"></div>
+<div class="spot " style="left:30.614%;top:66.736%;width:4.007%;height:14.167%"><img class="cast" data-src="cast-guard" alt="" style="left:-20.896%;top:72.474%;width:310.448%;height:37.594%"></div>
+<div class="spot " style="left:8.718%;top:67.572%;width:4.438%;height:14.095%"><img class="cast" data-src="cast-smith" alt="" style="left:-20.000%;top:71.800%;width:291.429%;height:39.200%"></div>
+<div class="spot " style="left:63.264%;top:79.632%;width:1.597%;height:4.049%"><img class="cast" data-src="cast-picky" alt="" style="left:-36.842%;top:57.074%;width:292.105%;height:68.519%"></div>
+<div class="spot jelly late" style="left:34.300%;top:79.254%;width:3.117%;height:4.496%"><img class="cast" data-src="cast-poporing" alt="" style="left:-23.333%;top:54.429%;width:215.000%;height:73.469%"></div>
+<div class="spot " style="left:9.871%;top:77.550%;width:3.070%;height:7.311%"><img class="cast" data-src="cast-barrel" alt="" style="left:-25.926%;top:63.556%;width:264.815%;height:55.556%"></div>
+<div class="spot " style="left:-0.248%;top:76.363%;width:4.012%;height:9.192%"><img class="cast" data-src="cast-crates" alt="" style="left:-19.444%;top:67.783%;width:247.222%;height:46.739%"></div>
+<div class="spot " style="left:85.479%;top:67.261%;width:5.449%;height:19.267%"><img class="cast" data-src="cast-guard2" alt="" style="left:-15.909%;top:75.000%;width:300.000%;height:32.571%"></div>
+<div class="spot s at-merchant" style="left:3.640%;top:72.305%;width:4.440%;height:15.889%"><img class="cast" data-src="cast-merchant" alt="" style="left:-14.141%;top:57.000%;width:300.000%;height:50.000%"></div>
+<div class="spot s at-acolyte" style="left:21.085%;top:74.891%;width:5.877%;height:15.248%"><img class="cast" data-src="cast-acolyte" alt="" style="left:-10.448%;top:56.821%;width:244.030%;height:50.256%"></div>
+<div class="spot s at-mount" style="left:72.287%;top:59.078%;width:12.457%;height:32.033%"><img class="cast" data-src="cast-mount" alt="" style="left:-6.150%;top:53.511%;width:235.240%;height:50.489%"></div>
+<div class="spot " style="left:8.728%;top:87.378%;width:3.248%;height:4.150%"><img class="cast" data-src="cast-fabre" alt="" style="left:-20.000%;top:55.000%;width:200.000%;height:72.000%"></div>
+<div class="spot s at-rabbit" style="left:30.008%;top:84.278%;width:3.656%;height:7.389%"><img class="cast" data-src="cast-rabbit" alt="" style="left:-15.556%;top:50.275%;width:226.667%;height:62.745%"></div>
+<div class="spot s at-poring" style="left:13.386%;top:84.737%;width:4.476%;height:7.068%"><img class="cast" data-src="cast-poring" alt="" style="left:-16.667%;top:45.333%;width:208.333%;height:73.333%"></div>
+<div class="spot " style="left:96.976%;top:87.385%;width:2.532%;height:4.421%"><img class="cast" data-src="cast-basket" alt="" style="left:-20.588%;top:62.104%;width:223.529%;height:58.209%"></div>
+<div class="spot s at-maid" style="left:91.061%;top:70.031%;width:5.378%;height:22.330%"><img class="cast" data-src="cast-maid" alt="" style="left:-17.722%;top:56.432%;width:334.177%;height:50.811%"></div>
+<div class="spot jelly" style="left:65.488%;top:85.596%;width:4.570%;height:6.765%"><img class="cast" data-src="cast-drops" alt="" style="left:-14.583%;top:65.500%;width:200.000%;height:51.250%"></div>
+<div class="spot " style="left:87.232%;top:85.153%;width:4.441%;height:8.250%"><img class="cast" data-src="cast-spore" alt="" style="left:-15.385%;top:68.263%;width:218.681%;height:46.316%"></div>
+</div>
+<div class="spot " style="left:52.836%;top:67.000%;width:3.312%;height:11.195%"><i class="shade" style="left:5.000%;top:96.087%;width:90.000%;height:6.311%"></i><div class="who "><img data-src="knightnpc" alt=""><img class="lid" data-src="knightnpc-blink" alt="" style="left:36.071%;top:9.416%;width:16.071%;height:3.578%;animation-delay:-2.1s"></div></div>
+<div class="spot " style="left:43.164%;top:67.721%;width:1.954%;height:10.196%"><i class="shade" style="left:5.000%;top:97.465%;width:90.000%;height:4.089%"></i><div class="who "><img data-src="sister" alt=""><img class="lid" data-src="sister-blink" alt="" style="left:30.882%;top:9.000%;width:29.167%;height:4.750%;animation-delay:-1.7s"></div></div>
+<div class="spot " style="left:63.316%;top:67.131%;width:2.274%;height:10.230%"><i class="shade" style="left:5.000%;top:97.060%;width:90.000%;height:4.743%"></i><div class="who "><img data-src="shopman" alt=""><img class="lid" data-src="shopman-blink" alt="" style="left:39.112%;top:12.583%;width:29.175%;height:6.917%;animation-delay:-2.4s"></div></div>
+<div class="spot solid" style="left:67.137%;top:62.339%;width:9.475%;height:15.577%"><i class="shade" style="left:5.000%;top:91.955%;width:90.000%;height:12.976%"></i><div class="who "><img data-src="stall" alt=""></div></div>
+<div class="spot " style="left:66.031%;top:67.603%;width:2.470%;height:10.592%"><i class="shade" style="left:5.000%;top:96.916%;width:90.000%;height:4.975%"></i><div class="who "><img data-src="shopwoman" alt=""><img class="lid" data-src="shopwoman-blink" alt="" style="left:35.887%;top:9.833%;width:23.185%;height:3.417%;animation-delay:-0.3s"></div></div>
+<div class="spot solid" style="left:27.397%;top:67.569%;width:2.628%;height:10.764%"><i class="shade" style="left:5.000%;top:96.770%;width:90.000%;height:5.209%"></i><div class="who "><img data-src="kafra" alt=""><img class="lid" data-src="kafra-blink" alt="" style="left:31.923%;top:10.417%;width:20.769%;height:4.667%;animation-delay:-3.6s"></div></div>
+<div class="spot " style="left:44.945%;top:67.257%;width:3.860%;height:11.215%"><i class="shade" style="left:5.000%;top:95.447%;width:90.000%;height:7.343%"></i><div class="who "><img data-src="archer" alt=""><img class="lid" data-src="archer-blink" alt="" style="left:15.179%;top:8.406%;width:34.821%;height:4.039%;animation-delay:-3.3s"></div></div>
+<div class="spot " style="left:35.871%;top:67.423%;width:5.212%;height:12.160%"><i class="shade" style="left:5.000%;top:94.331%;width:90.000%;height:9.144%"></i><div class="who "><img data-src="pair" alt=""><img class="lid" data-src="pair-blink" alt="" style="left:23.214%;top:7.609%;width:51.071%;height:14.946%;animation-delay:-2.6s"></div></div>
+<div class="spot " style="left:48.125%;top:67.424%;width:4.532%;height:12.160%"><i class="shade" style="left:5.000%;top:95.071%;width:90.000%;height:7.950%"></i><div class="who "><img data-src="peddler" alt=""><img class="lid" data-src="peddler-blink" alt="" style="left:37.500%;top:11.939%;width:14.821%;height:2.955%;animation-delay:-0.5s"></div></div>
+<div class="spot " style="left:30.614%;top:66.736%;width:4.007%;height:14.167%"><i class="shade" style="left:5.000%;top:96.259%;width:90.000%;height:6.033%"></i><div class="who "><img data-src="guard" alt=""><img class="lid" data-src="guard-blink" alt="" style="left:31.736%;top:15.500%;width:15.868%;height:4.000%;animation-delay:-3.7s"></div></div>
+<div class="spot " style="left:8.718%;top:67.572%;width:4.438%;height:14.095%"><i class="shade" style="left:5.000%;top:95.835%;width:90.000%;height:6.718%"></i><div class="who "><img data-src="smith" alt=""><img class="lid" data-src="smith-blink" alt="" style="left:45.306%;top:9.583%;width:14.605%;height:2.667%;animation-delay:-3.0s"></div></div>
+<div class="spot " style="left:63.264%;top:79.632%;width:1.597%;height:4.049%"><i class="shade" style="left:5.000%;top:94.782%;width:90.000%;height:8.416%"></i><div class="who "><img data-src="picky" alt=""><img class="lid" data-src="picky-blink" alt="" style="left:21.053%;top:24.832%;width:40.191%;height:11.913%;animation-delay:-3.7s"></div></div>
+<div class="spot jelly late" style="left:34.300%;top:79.254%;width:3.117%;height:4.496%"><i class="shade" style="left:5.000%;top:90.830%;width:90.000%;height:14.791%"></i><div class="who poring"><img data-src="poporing" alt=""><img class="lid" data-src="poporing-blink" alt="" style="left:12.075%;top:42.093%;width:51.509%;height:24.651%;animation-delay:-2.2s"></div></div>
+<div class="spot " style="left:9.871%;top:77.550%;width:3.070%;height:7.311%"><i class="shade" style="left:5.000%;top:94.446%;width:90.000%;height:8.957%"></i><div class="who "><img data-src="barrel" alt=""></div></div>
+<div class="spot " style="left:-0.248%;top:76.363%;width:4.012%;height:9.192%"><i class="shade" style="left:5.000%;top:94.228%;width:90.000%;height:9.310%"></i><div class="who "><img data-src="crates" alt=""></div></div>
+<div class="spot " style="left:85.479%;top:67.261%;width:5.449%;height:19.267%"><i class="shade" style="left:5.000%;top:96.259%;width:90.000%;height:6.033%"></i><div class="who "><img data-src="guard2" alt=""><img class="lid" data-src="guard2-blink" alt="" style="left:52.152%;top:15.583%;width:16.060%;height:3.917%;animation-delay:-3.8s"></div></div>
+<div class="spot s at-merchant" style="left:3.640%;top:72.305%;width:4.440%;height:15.889%"><i class="shade" style="left:5.000%;top:95.565%;width:90.000%;height:7.153%"></i><div class="who merchant"><img data-src="merchant" alt=""><img class="lid" data-src="merchant-blink" alt="" style="left:47.894%;top:9.100%;width:21.371%;height:6.445%;animation-delay:-0.0s"></div></div>
+<div class="spot s at-acolyte" style="left:21.085%;top:74.891%;width:5.877%;height:15.248%"><i class="shade" style="left:5.000%;top:93.883%;width:90.000%;height:9.866%"></i><div class="who acolyte"><img data-src="acolyte" alt=""><img class="lid" data-src="acolyte-blink" alt="" style="left:31.662%;top:15.564%;width:21.519%;height:11.795%;animation-delay:-5.1s"></div></div>
+<div class="spot s at-mount" style="left:72.287%;top:59.078%;width:12.457%;height:32.033%"><i class="shade" style="left:16.889%;top:89.462%;width:26.000%;height:4.500%"></i><i class="shade" style="left:44.196%;top:97.115%;width:26.000%;height:4.500%"></i><div class="who mount"><img data-src="rider" alt=""><img data-src="cape" alt="" style="left:44.280%;top:9.949%;width:50.431%;height:37.840%"><img data-src="rider-front" alt="" style="left:44.280%;top:9.949%;width:50.431%;height:37.840%"><img class="lid" data-src="bird-blink" alt="" style="left:20.910%;top:15.986%;width:13.038%;height:10.204%;animation-delay:-2.4s"><img class="lid" data-src="knight-blink" alt="" style="left:45.511%;top:4.422%;width:11.685%;height:5.783%;animation-duration:5s;animation-delay:-4.1s"></div></div>
+<div class="spot " style="left:8.728%;top:87.378%;width:3.248%;height:4.150%"><i class="shade" style="left:5.000%;top:90.080%;width:90.000%;height:16.000%"></i><div class="who "><img data-src="fabre" alt=""></div></div>
+<div class="spot s at-rabbit" style="left:30.008%;top:84.278%;width:3.656%;height:7.389%"><i class="shade" style="left:5.000%;top:92.148%;width:90.000%;height:12.665%"></i><div class="who rabbit"><img data-src="rabbit" alt=""><img class="lid" data-src="rabbit-blink" alt="" style="left:10.094%;top:45.171%;width:36.439%;height:14.780%;animation-delay:-6.8s"></div></div>
+<div class="spot s at-poring" style="left:13.386%;top:84.737%;width:4.476%;height:7.068%"><i class="shade" style="left:5.000%;top:89.947%;width:90.000%;height:16.214%"></i><div class="who poring"><img data-src="poring" alt=""><img class="lid" data-src="poring-blink" alt="" style="left:37.359%;top:41.267%;width:50.977%;height:24.667%;animation-delay:-3.4s"></div></div>
+<div class="spot " style="left:96.976%;top:87.385%;width:2.532%;height:4.421%"><i class="shade" style="left:5.000%;top:92.427%;width:90.000%;height:12.214%"></i><div class="who "><img data-src="basket" alt=""></div></div>
+<div class="spot s at-maid" style="left:91.061%;top:70.031%;width:5.378%;height:22.330%"><i class="shade" style="left:5.000%;top:96.178%;width:90.000%;height:6.165%"></i><div class="who maid"><img data-src="maid" alt=""><img class="lid" data-src="maid-blink" alt="" style="left:30.429%;top:10.919%;width:22.348%;height:4.270%;animation-delay:-1.7s"></div></div>
+<div class="spot jelly" style="left:65.488%;top:85.596%;width:4.570%;height:6.765%"><i class="shade" style="left:5.000%;top:91.065%;width:90.000%;height:14.411%"></i><div class="who poring"><img data-src="drops" alt=""><img class="lid" data-src="drops-blink" alt="" style="left:11.614%;top:42.790%;width:51.969%;height:26.714%;animation-delay:-1.8s"></div></div>
+<div class="spot " style="left:87.232%;top:85.153%;width:4.441%;height:8.250%"><i class="shade" style="left:5.000%;top:92.879%;width:90.000%;height:11.485%"></i><div class="who "><img data-src="spore" alt=""><img class="lid" data-src="spore-blink" alt="" style="left:28.674%;top:49.914%;width:27.419%;height:11.149%;animation-delay:-1.9s"></div></div>
+<i class="mote" style="left:41.337%;top:51.348%;width:0.273%;height:0.486%;animation-duration:6.1s;animation-delay:-8.3s"></i>
+<i class="mote" style="left:57.932%;top:85.792%;width:0.273%;height:0.486%;animation-duration:8.5s;animation-delay:-0.2s"></i>
+<i class="mote" style="left:74.080%;top:61.169%;width:0.273%;height:0.486%;animation-duration:10.8s;animation-delay:-3.6s"></i>
+<i class="mote" style="left:89.605%;top:84.930%;width:0.273%;height:0.486%;animation-duration:8.5s;animation-delay:-5.4s"></i>
+<i class="mote" style="left:88.078%;top:94.102%;width:0.273%;height:0.486%;animation-duration:9.4s;animation-delay:-1.1s"></i>
+<i class="mote" style="left:7.644%;top:67.483%;width:0.273%;height:0.486%;animation-duration:8.8s;animation-delay:-4.8s"></i>
+<i class="mote" style="left:5.239%;top:58.373%;width:0.273%;height:0.486%;animation-duration:8.2s;animation-delay:-0.6s"></i>
+<i class="mote" style="left:3.973%;top:71.869%;width:0.273%;height:0.486%;animation-duration:6.8s;animation-delay:-4.0s"></i>
+<i class="mote" style="left:23.377%;top:80.282%;width:0.273%;height:0.486%;animation-duration:6.7s;animation-delay:-6.4s"></i>
+<i class="mote" style="left:51.280%;top:71.529%;width:0.273%;height:0.486%;animation-duration:8.0s;animation-delay:-4.5s"></i>
+<i class="mote" style="left:77.026%;top:76.114%;width:0.273%;height:0.486%;animation-duration:10.2s;animation-delay:-6.7s"></i>
+<i class="mote" style="left:22.496%;top:44.398%;width:0.273%;height:0.486%;animation-duration:10.6s;animation-delay:-7.0s"></i>
+<i class="mote" style="left:5.631%;top:53.152%;width:0.273%;height:0.486%;animation-duration:6.1s;animation-delay:-0.6s"></i>
+<i class="mote" style="left:57.727%;top:78.182%;width:0.273%;height:0.486%;animation-duration:7.5s;animation-delay:-3.6s"></i>
+<i class="mote" style="left:61.688%;top:62.178%;width:0.273%;height:0.486%;animation-duration:7.6s;animation-delay:-8.9s"></i>
+<i class="mote" style="left:87.911%;top:87.693%;width:0.273%;height:0.486%;animation-duration:9.5s;animation-delay:-0.3s"></i>
+<i class="mote" style="left:89.133%;top:84.654%;width:0.273%;height:0.486%;animation-duration:7.4s;animation-delay:-5.6s"></i>
+<i class="mote" style="left:36.794%;top:72.019%;width:0.273%;height:0.486%;animation-duration:9.0s;animation-delay:-3.5s"></i>
+<i class="mote" style="left:63.821%;top:91.702%;width:0.273%;height:0.486%;animation-duration:9.9s;animation-delay:-9.8s"></i>
+<i class="mote" style="left:19.589%;top:52.677%;width:0.273%;height:0.486%;animation-duration:9.0s;animation-delay:-8.4s"></i>
+<i class="mote" style="left:47.480%;top:74.965%;width:0.273%;height:0.486%;animation-duration:7.7s;animation-delay:-8.5s"></i>
+<i class="mote" style="left:32.985%;top:88.130%;width:0.273%;height:0.486%;animation-duration:8.4s;animation-delay:-0.7s"></i>
+<canvas class="air"></canvas>
+<i class="dim"></i>
+</div>
+</div><script>fly(dress(OPENING),dress(PICTURES)).catch(error => { console.error(error); document.querySelector('#still').src='scene/town.webp'; document.body.classList.add('flat'); land(); }); weather();</script>
+</body></html>

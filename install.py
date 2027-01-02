@@ -24,6 +24,7 @@ from local import release
 PACKAGES=('websockets==13.1','cryptography==50.0.2')
 # The server's own files. local/release.py lists the ones players load.
 FILES=('install.py','local/dashboard.py','local/dashboard.html','local/serve.py','local/data.py','local/release.py','gateway/stream.py','platform/granny/LICENSE.txt',
+       *(path.relative_to(ROOT).as_posix() for path in sorted((ROOT/release.ART).rglob('*')) if path.is_file()),
        # The desktop plugin manager's font, for the dashboard.
        *(f'upstream/rodecomp-plugins/tools/plugin-manager/crates/ro-plugins/assets/Inter-{name}' for name in ('Regular.ttf','SemiBold.ttf','LICENSE.txt')))
 
@@ -166,7 +167,7 @@ def main():
     parser.add_argument('--plugins',nargs='*',metavar='NAME',help='plugins to turn on; the others are turned off')
     parser.add_argument('--data',metavar='FOLDER',help='game client folder that players without one download from, or none')
     parser.add_argument('--font',help='TrueType font with Korean characters, sent to every player')
-    parser.add_argument('--art',metavar='FOLDER',help='folder with pictures for the landing page, or none; see the README')
+    parser.add_argument('--art',metavar='FOLDER',help='folder with your own pictures for the landing page, or none for a plain page; see the README')
     parser.add_argument('--build',action='store_true',help='compile the game and plugins first')
     parser.add_argument('--rollback',action='store_true',help='return to the version before the current one, and change nothing else')
     options=parser.parse_args()

@@ -3,7 +3,7 @@
     python scripts/site.py --relay wss://rodecomp-relay.example.workers.dev
 
 Needs scripts/link_modes.py. The site goes to build/site. Its game files are in a folder named after their
-contents, so a player's browser never mixes two versions. It has no game data, no pictures and no passwords.
+contents, so a player's browser never mixes two versions. It has the landing page's scene, but no game data and no passwords.
 """
 import argparse
 import json
@@ -37,7 +37,10 @@ def build(relay,font):
         path.parent.mkdir(parents=True,exist_ok=True)
         path.write_bytes(body if isinstance(body,bytes) else body.encode())
     for name,body in contents.items(): write(files+name,body)
-    write('index.html',release.fill(index,dict(base=files,font=files+'font.ttf',art='',icon='data:,',preview='',content='',choose='yes',stream='',ports='{}',
+    art=ROOT/release.ART
+    for path in art.rglob('*'):
+        if path.is_file(): write(f'art/{path.relative_to(art).as_posix()}',path.read_bytes())
+    write('index.html',release.fill(index,dict(base=files,font=files+'font.ttf',art=' '.join(sorted(path.stem for path in art.iterdir() if path.is_file())),icon='art/icon.png',preview='',content='',choose='yes',stream='',ports='{}',
         relay=json.dumps(dict(address=relay,server='',dashboard='dashboard/')),plugins=json.dumps(release.choices(found,{},{})))))
     page=(ROOT/'local/dashboard.html').read_text(encoding='utf-8')
     write('dashboard/index.html',replaced(page,'data-files="preview/" data-hosted=""',f'data-files="../{files}" data-hosted="yes"'))

@@ -51,8 +51,8 @@ CONFIG=ROOT/'server.json'
 # wss://play.example.com is a Cloudflare Tunnel and needs no relay.address.
 DEFAULT={'game':{'host':HOST,'login':6900,'character':6121,'map':5121},
          'page':{'address':'','listen':HOST,'port':8443,'proxy':False,'certificate':'','key':''},
-         'relay':{'address':'','server':''},'data':{'folder':''},'plugins':{},'settings':{},'font':'','art':''}
-# The pictures the landing page can use from the folder in art. Each one is optional.
+         'relay':{'address':'','server':''},'data':{'folder':''},'plugins':{},'settings':{},'font':'','art':release.ART}
+# The pictures the landing page can use from the folder in art. Each one is optional. Without a folder the page is plain.
 # scene.html is an animated background; its layers are the WebP files in the folder scene, and its 3D model the .bin file there.
 ART={'background.webp':'image/webp','phone.webp':'image/webp','logo.webp':'image/webp','crest.webp':'image/webp','icon.png':'image/png','scene.html':'text/html; charset=utf-8'}
 SESSION=12*3600
