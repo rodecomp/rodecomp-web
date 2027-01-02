@@ -1,4 +1,4 @@
-// The glowing fluid inside the main button. It swirls around the mouse, and the longer the mouse stays,
+// The glowing fluid inside the buttons: amber in the main one, sapphire in the others. It swirls around the mouse, and the longer the mouse stays,
 // the brighter it gets and the more of the runes below the surface can be seen.
 // The styles use what it writes to the button: --power (0 to 1), --glow, --tx and --ty (-1 to 1).
 
@@ -22,12 +22,13 @@ void main() {
     vec2 fold=vec2(cloud(q*1.5+vec2(time*.16,-time*.1)),cloud(q*1.5+vec2(5.2-time*.13,1.3+time*.12)));
     float n=cloud(q*1.7+fold*2.6+vec2(-time*.22,time*.06));
     float thread=pow(1.-abs(2.*n-.98),9.), veil=pow(1.-abs(2.*fold.x-1.),6.);
-    vec3 lit=mix(deep,body,smoothstep(.12,.72,n));
+    // Mostly one clear color, brighter towards the bottom like light caught in a stone; the folds only hint at depth.
+    vec3 lit=mix(deep,body,.34+.5*smoothstep(.2,.75,n)+.3*pow(1.-uv.y,2.));
     // Behind the words the light stays lower, so they can be read.
     float words=exp(-pow((uv.x-.5)*3.2,4.))*exp(-pow((uv.y-.5)*2.6,4.));
     float calm=1.-.62*words;
-    lit+=hot*(thread*(.5+.55*power)+veil*.16)*calm;
-    lit+=hot*near*power*.5*calm;
+    lit+=hot*(thread*(.13+.6*power)+veil*.07)*calm;
+    lit+=hot*near*power*.45*calm;
     // Runes come up from the deep, first around the mouse.
     float rune=texture(runes,vec2(uv.x,1.-uv.y)+(fold-.5)*vec2(.018,.16)).a;
     lit+=(hot*.8+.25)*rune*smoothstep(.15,1.,power)*(.3+1.1*near)*(.75+.25*sin(time*3.+uv.x*14.))*(1.-.75*words);
@@ -35,10 +36,13 @@ void main() {
     vec2 grid=vec2(p.x*5.,p.y*5.-time*(.45+.3*hash(vec2(floor(p.x*5.),7.)))), cell=floor(grid);
     float h=hash(cell), dot_=length(fract(grid)-.25-.5*vec2(h,fract(h*7.)));
     lit+=(hot+.3)*step(.62,h)*smoothstep(.13,0.,dot_)*(.35+.65*sin(time*2.+h*40.))*(.5+power)*calm;
-    // Curved glass: dark at the edge, a shine at the top and light collecting at the bottom.
-    float edge=min(min(uv.y,1.-uv.y),min(uv.x,1.-uv.x)*wide);
-    lit*=.55+.45*smoothstep(0.,.3,edge);
-    lit+=vec3(1.,.97,.88)*(.3*smoothstep(.6,.96,uv.y)*smoothstep(1.,.9,uv.y)+.12*smoothstep(.2,.02,uv.y))*(.5+.5*sin(uv.x*3.1416));
+    // Polished glass in the frame's shape: the frame's shadow, mostly from above, a thin bright edge and a soft reflection.
+    vec2 side=min(uv,1.-uv)*vec2(234.,38.);
+    float edge=min(min(side.x,side.y),(side.x*12.+side.y*14.-168.)/18.44);
+    lit*=.3+.7*smoothstep(-.5,mix(3.5,7.,uv.y),edge);
+    lit+=(hot*.6+.4)*smoothstep(1.,2.2,edge)*smoothstep(3.6,2.2,edge)*mix(.5,.12,uv.y);
+    float arc=uv.y-.56-.1*pow(abs(uv.x-.5)*2.,2.);
+    lit+=vec3(1.,.98,.94)*smoothstep(0.,.05,arc)*(.07+.4*max(arc,0.))*smoothstep(2.,4.5,edge);
     color=vec4(lit*(1.+.18*power)+flash*(hot*.7+.3),1);
 }`;
 // "Ragnarok" in Younger Futhark. Drawn, because few fonts have runes.
@@ -51,7 +55,9 @@ function runes() {
     return picture;
 }
 
-function painter(canvas) {
+const AMBER={deep:[.5,.17,.01],body:[.93,.48,.05],hot:[1,.74,.26]}, SAPPHIRE={deep:[.02,.11,.42],body:[.1,.42,.9],hot:[.45,.8,1]};
+
+function painter(canvas,colors) {
     const gl=canvas.getContext('webgl2',{alpha:false,antialias:false,depth:false});
     if (!gl) return null;
     const program=gl.createProgram();
@@ -67,7 +73,7 @@ function painter(canvas) {
     for (const side of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D,side,gl.LINEAR);
     for (const side of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D,side,gl.CLAMP_TO_EDGE);
     const at=Object.fromEntries(['time','power','flash','wide','mouse','deep','body','hot'].map(name => [name,gl.getUniformLocation(program,name)]));
-    gl.uniform3f(at.deep,.52,.2,.02); gl.uniform3f(at.body,.93,.5,.07); gl.uniform3f(at.hot,1,.74,.26);
+    for (const name in colors) gl.uniform3fv(at[name],colors[name]);
     return ({time,power,flash,x,y}) => {
         const scale=Math.min(devicePixelRatio,2), width=Math.round(canvas.clientWidth*scale), height=Math.round(canvas.clientHeight*scale);
         if (!width || !height) return;
@@ -78,7 +84,7 @@ function painter(canvas) {
     };
 }
 
-// Fills one button while it is the main one. gather(button) is called while power gathers, to draw in a small light.
+// Fills one button. gather(button) is called while power gathers, to draw in a small light.
 export function pour(button,gather) {
     const canvas=document.createElement('canvas');
     canvas.className='fluid'; canvas.setAttribute('aria-hidden','true');
@@ -110,11 +116,11 @@ export function pour(button,gather) {
     const run=() => { cancelAnimationFrame(frame); last=performance.now(); frame=requestAnimationFrame(step); };
     // Hidden buttons, for example during the game, cost nothing.
     new IntersectionObserver(([entry]) => {
-        if (!entry.isIntersecting || !button.classList.contains('main')) return cancelAnimationFrame(frame);
+        if (!entry.isIntersecting) return cancelAnimationFrame(frame);
         if (paint===undefined) {
             const rays=document.createElement('i'); rays.className='rays';
             button.prepend(rays,canvas);
-            paint=painter(canvas);
+            paint=painter(canvas,button.classList.contains('main') ? AMBER : SAPPHIRE);
             if (!paint) { rays.remove(); canvas.remove(); }
         }
         if (paint) run();

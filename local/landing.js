@@ -86,7 +86,6 @@ export async function choose(finding,relay) {
         $('play').hidden=!streaming;
         $('own').textContent=streaming ? 'Do you have the game installed? Use your own folder and download almost nothing.' :
             'Choose the folder where the game is installed.';
-        $('folder').querySelector('button').classList.toggle('main',!streaming);
     };
     offer(false);
     finding.then(source => {
