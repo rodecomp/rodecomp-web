@@ -1,6 +1,6 @@
 # P0.4 — Native lifecycle and ownership
 
-Static observations, not an execution trace. Line numbers are one-based. Game paths below start at `upstream/rodecomp/Source/` (`d18968b6f67657a9639f35f12da5fd3b79d6d998`); `Core/` and `GL/` mean `upstream/rodecomp-plugins/Plugins/Graphics/RendererCore/` and `RendererOpenGL/` respectively (`d5d4541d634f26e0f04f71991acc9419b338ecc6`). Both checkout HEADs matched these pins. No native run, content inspection or service contact; actual selected backend, successful service initialization, asset availability and runtime parity remain unknown.
+Static observations, not an execution trace. Line numbers are one-based. Game paths below start at `upstream/rodecomp/Source/` (`d18968b6f67657a9639f35f12da5fd3b79d6d998`); `Core/` and `GL/` mean `upstream/rodecomp-plugins/Plugins/Graphics/RendererCore/` and `RendererOpenGL/` respectively (`f0769510cd0e3e3d659805c833d2945606275bcc`). Both checkout HEADs matched these pins. No native run, content inspection or service contact; actual selected backend, successful service initialization, asset availability and runtime parity remain unknown.
 
 ## 1. Startup owns the session; modes own the pump
 
