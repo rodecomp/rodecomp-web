@@ -1,8 +1,11 @@
-const protocol = 'rodecomp.stream.v1';
 const high = 65536, low = 16384, message = 16384;
+
+// The gateway of the server that the page comes from.
+const gateway = {protocol: 'rodecomp.stream.v1', url: route => `wss://${location.host}/game/v1/${route}`};
 
 // One instance per CConnection. Only a game-loop poll consumes terminal events.
 export class Stream {
+  #service;
   #socket;
   #state = 'closed';
   #generation = 0;
@@ -11,6 +14,10 @@ export class Stream {
   #size = 0;
   #deadline = Infinity;
   #notified = true;
+
+  // service: the gateway, or a relay or tunnel as local/relay.js makes them. Only a relay has text, which takes its text messages.
+  // plain: a tunnel, which has its own message size and does not tell why a connection ended.
+  constructor(service = gateway) { this.#service = service; }
 
   get generation() { return this.#generation; }
   get state() { return this.#state === 'eof' && this.#size ? 'draining' : this.#state; }
@@ -25,7 +32,8 @@ export class Stream {
     this.#state = 'connecting';
     this.#deadline = performance.now() + 6000;
     try {
-      const socket = this.#socket = new WebSocket(`wss://${location.host}/game/v1/${route}`, protocol);
+      const {url, protocol, text, plain} = this.#service;
+      const socket = this.#socket = new WebSocket(url(route), protocol || []);
       socket.binaryType = 'arraybuffer';
       socket.onopen = () => {
         if (socket !== this.#socket) return;
@@ -35,10 +43,11 @@ export class Stream {
       };
       socket.onmessage = ({data}) => {
         if (socket !== this.#socket) return;
-        if (!(data instanceof ArrayBuffer) || data.byteLength > message) return this.#finish('failed');
+        if (text && typeof data === 'string') return text(data);
+        if (!(data instanceof ArrayBuffer) || data.byteLength > message && !plain) return this.#finish('failed');
         const bytes = new Uint8Array(data);
         // Messages keep arriving while a slow frame reads none, and a WebSocket cannot be paused.
-        if (bytes.length > this.#input.length - this.#size) this.#grow();
+        while (bytes.length > this.#input.length - this.#size) this.#grow();
         const tail = (this.#head + this.#size) % this.#input.length;
         const first = Math.min(this.#input.length - tail, bytes.length);
         this.#input.set(bytes.subarray(0, first), tail);
@@ -47,7 +56,7 @@ export class Stream {
       };
       socket.onerror = () => { if (socket === this.#socket) this.#finish('failed'); };
       socket.onclose = ({code, wasClean}) => {
-        if (socket === this.#socket) this.#finish(wasClean && code === 1000 ? 'eof' : 'failed');
+        if (socket === this.#socket) this.#finish(wasClean && code === 1000 || plain && this.#state === 'open' ? 'eof' : 'failed');
       };
     } catch { this.#finish('failed'); }
     return this.#generation;

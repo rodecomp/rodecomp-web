@@ -6,8 +6,8 @@
 body {margin:0;min-height:100vh;min-height:100dvh;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 0,#26395c,#0e1420 65%) fixed}
 body:has(#landing:not([hidden])) {background:linear-gradient(#1d4f96,#5f9bd6 60%,#c9dff0) fixed}
 /* Pictures only behind the landing page, so the game stays on a quiet background. */
-body[data-art~=background]:has(#landing:not([hidden])) {background:#3f78bd url(/art/background.webp) 50% 40%/cover no-repeat fixed}
-@media (max-aspect-ratio:4/5) { body[data-art~=phone]:has(#landing:not([hidden])) {background:#3f78bd url(/art/phone.webp) 50% 100%/cover no-repeat fixed} }
+body[data-art~=background]:has(#landing:not([hidden])) {background:#3f78bd url(art/background.webp) 50% 40%/cover no-repeat fixed}
+@media (max-aspect-ratio:4/5) { body[data-art~=phone]:has(#landing:not([hidden])) {background:#3f78bd url(art/phone.webp) 50% 100%/cover no-repeat fixed} }
 /* The animated scene replaces both pictures. While it is hidden, it neither loads nor runs. */
 #scene {display:none;position:fixed;inset:0;width:100%;height:100%;border:0;pointer-events:none}
 body[data-art~=scene]:has(#landing:not([hidden])) #scene {display:block}
@@ -18,14 +18,14 @@ body[data-art~=scene]:not(.landed) #landing {visibility:hidden;animation:appear 
 /* A second name: with the same one, the browser would count the time already waited and show the panel at once. */
 @keyframes arrive {from {opacity:0;visibility:hidden;transform:translateY(14px)} to {opacity:1;visibility:visible;transform:none}}
 #landing {position:relative;box-sizing:border-box;width:min(506px,100vw - 24px);margin:12px 0;text-align:center}
-#crest {display:none} [data-art~=crest] #crest {display:block;height:0;width:58%;margin:0 auto -10px;padding-top:29.7%;background:url(/art/crest.webp) center/contain no-repeat;filter:drop-shadow(0 6px 10px #0a1c3a80)}
+#crest {display:none} [data-art~=crest] #crest {display:block;height:0;width:58%;margin:0 auto -10px;padding-top:29.7%;background:url(art/crest.webp) center/contain no-repeat;filter:drop-shadow(0 6px 10px #0a1c3a80)}
 /* The logo replaces the crest and the written title. */
 #logo {display:none} [data-art~=logo] #logo {display:block;position:relative;left:50%;translate:-50%;width:min(560px,100vw - 24px,60vh);aspect-ratio:1200/735;margin:0 0 -56px;pointer-events:none}
-#logo i,#logo::before,#logo::after {content:'';position:absolute;inset:0;background:url(/art/logo.webp) center/contain no-repeat}
+#logo i,#logo::before,#logo::after {content:'';position:absolute;inset:0;background:url(art/logo.webp) center/contain no-repeat}
 #logo i {filter:drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff) drop-shadow(0 0 9px #ffffffb0) drop-shadow(0 5px 8px #0a1c3a80);will-change:transform}
 /* The logo stands still on a soft dark shadow in its own shape. A light runs over its letters. */
 #logo::before {filter:brightness(0) blur(14px);opacity:.45}
-#logo::after {background:linear-gradient(110deg,#fff0 44%,#fffbe0d0 50%,#fff0 56%) 130% 0/300% 100% no-repeat;-webkit-mask:url(/art/logo.webp) center/contain no-repeat;mask:url(/art/logo.webp) center/contain no-repeat;animation:sweep 6s ease-in-out infinite}
+#logo::after {background:linear-gradient(110deg,#fff0 44%,#fffbe0d0 50%,#fff0 56%) 130% 0/300% 100% no-repeat;-webkit-mask:url(art/logo.webp) center/contain no-repeat;mask:url(art/logo.webp) center/contain no-repeat;animation:sweep 6s ease-in-out infinite}
 [data-art~=logo] #crest {display:none!important} [data-art~=logo] h1:not(.said) {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)} [data-art~=logo]:has(.said) #logo {margin-bottom:-28px}
 h1 {position:relative;margin:0;font:700 clamp(38px,11vw,50px)/1.1 Cinzel,"Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif;letter-spacing:.01em;color:#fff;-webkit-text-stroke:6px #17305c;paint-order:stroke fill;text-shadow:0 3px 0 #17305c,0 6px 16px #0a1c3aa0}
 /* Ivory in a gold frame, in the colors of the town's stone. Blue is kept for the text and the second button, as in the logo. */
@@ -68,7 +68,7 @@ button.main:not(.link) {width:100%;height:auto;aspect-ratio:300/74;font-size:25p
 /* The wings are the outer thirds of the crest. The cutout is inside and the glow outside, because a cutout also cuts the glow of its own element. */
 .winged {position:relative;width:min(316px,100% - 72px);margin:0 auto}
 .wing {display:none;position:absolute;top:-4px;right:calc(100% - 24px);width:66px;height:62px;--up:9deg;transform-origin:100% 80%} [data-art~=crest] .wing {display:block}
-.wing::before {content:'';position:absolute;inset:0;background:url(/art/crest.webp) 0 0/190px auto no-repeat;clip-path:polygon(0 0,100% 0,100% 100%,72% 88%,42% 76%,0 76%)}
+.wing::before {content:'';position:absolute;inset:0;background:url(art/crest.webp) 0 0/190px auto no-repeat;clip-path:polygon(0 0,100% 0,100% 100%,72% 88%,42% 76%,0 76%)}
 .wing.right {right:auto;left:calc(100% - 24px);--up:-9deg;transform-origin:0 80%} .wing.right::before {background-position:100% 0}
 .wing {animation:flap 2.6s ease-in-out infinite;transition:scale .45s cubic-bezier(.34,1.8,.5,1),translate .45s cubic-bezier(.34,1.8,.5,1),filter .45s}
 /* The wings unfold with the button, at its speed, and stay at its edges, which move by half of what it grows. */
@@ -82,7 +82,7 @@ progress {appearance:none;display:block;width:100%;height:16px;margin:8px 0;over
 progress::-webkit-progress-bar {background:#1d3f7d} progress::-webkit-progress-value {background:linear-gradient(#ffeeb4,#e2a53d)} progress::-moz-progress-bar {background:linear-gradient(#ffeeb4,#e2a53d)}
 /* Without a value nothing is known about the time left: a light runs along the bar. */
 progress:indeterminate,progress:indeterminate::-webkit-progress-bar {background:linear-gradient(90deg,#1d3f7d 30%,#ffd977 50%,#1d3f7d 70%) 0/300% 100%;animation:run 1.8s linear infinite} progress:indeterminate::-moz-progress-bar {background:none}
-[data-art~=icon] #progress::before {content:'';display:block;width:56px;height:56px;margin:14px auto 0;background:url(/art/icon.png) center/contain no-repeat;transform-origin:50% 100%;animation:hop .9s infinite}
+[data-art~=icon] #progress::before {content:'';display:block;width:56px;height:56px;margin:14px auto 0;background:url(art/icon.png) center/contain no-repeat;transform-origin:50% 100%;animation:hop .9s infinite}
 @keyframes run {from {background-position:100% 0} to {background-position:0 0}}
 @keyframes hop {0%,100% {transform:scale(1.08,.9);animation-timing-function:ease-out} 45% {transform:translateY(-14px) scale(.96,1.05);animation-timing-function:ease-in}}
 #message:empty {display:none} #message {margin:10px 0!important;white-space:pre-wrap;overflow-wrap:anywhere;color:#a01f36}
@@ -98,8 +98,8 @@ textarea {position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;border:0;pa
 .preview {display:block;min-height:0;background:none;overflow:hidden} .preview #landing {display:none} .preview #game {position:relative}
 .preview #game canvas {position:static;width:100%;height:auto} .preview canvas.playing ~ output {display:none}
 </style>
-</head><body data-art="{{art}}" data-content="{{content}}" data-choose="{{choose}}" data-stream="{{stream}}" data-ports="{{ports}}" data-plugins="{{plugins}}" data-preview="{{preview}}">
-<iframe id="scene" src="/art/scene.html" loading="lazy" tabindex="-1" aria-hidden="true" title="Background"></iframe>
+</head><body data-art="{{art}}" data-content="{{content}}" data-choose="{{choose}}" data-stream="{{stream}}" data-ports="{{ports}}" data-relay="{{relay}}" data-font="{{font}}" data-plugins="{{plugins}}" data-preview="{{preview}}">
+<iframe id="scene" src="art/scene.html" loading="lazy" tabindex="-1" aria-hidden="true" title="Background"></iframe>
 <script>
 for (const kind of ['pointerdown','keydown']) addEventListener(kind,()=>document.querySelector('#scene').contentWindow?.land?.(),{once:true});
 </script>
@@ -136,6 +136,7 @@ for (const kind of ['pointerdown','keydown']) addEventListener(kind,()=>document
 </defs></svg>
 <svg class="gold corner a" aria-hidden="true"><use href="#corner"/></svg><svg class="gold corner b" aria-hidden="true"><use href="#corner"/></svg><svg class="gold corner c" aria-hidden="true"><use href="#corner"/></svg><svg class="gold corner d" aria-hidden="true"><use href="#corner"/></svg><svg class="gold crown" aria-hidden="true"><use href="#crown"/></svg>
 <div id="choices" hidden>
+<p id="server" class="soft" hidden></p>
 <div id="play"><div class="winged"><i class="wing"></i><i class="wing right"></i><button id="start" class="main"><svg class="plate" aria-hidden="true"><use href="#plate"/></svg>Play now</button></div><div class="paper"><p class="soft">The game downloads what it needs while you play and keeps it in this browser, so the next visit starts faster.</p>
 <p id="saved" class="soft" hidden>Saved on this computer: <span id="size"></span>. <button id="delete" class="link">Delete</button></p></div>
 <div class="rule"><svg class="gold" aria-hidden="true"><use href="#crown"/></svg></div></div>

@@ -3,7 +3,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='%237b89ff' d='M3 6h3a2 2 0 1 1 4 0h3v3a2 2 0 1 1 0 4v1H3z'/%3E%3C/svg%3E">
 <style>
 /* The look of ro-plugins, the desktop plugin manager (gui/theme.rs): areas are separated by tone and spacing, not borders. */
-@font-face {font-family:Inter;src:url(/inter-regular.ttf)} @font-face {font-family:Inter;font-weight:600;src:url(/inter-semibold.ttf)}
+@font-face {font-family:Inter;src:url(inter-regular.ttf)} @font-face {font-family:Inter;font-weight:600;src:url(inter-semibold.ttf)}
 :root {color-scheme:dark;--chrome:#0f1115;--bg:#14161b;--surface:#1b1e25;--raised:#232730;--hover:#191c22;--field:#171a20;--line:#272b34;--track:#363b47;--text:#eceef2;--soft:#b6bbc6;--muted:#888e9b;--faint:#5c626e;
     --accent:#7b89ff;--fill:#5865f2;--green:#3ecf8e;--amber:#f0b35a;--red:#f0616d;font:13.5px/1.45 Inter,system-ui,sans-serif;background:var(--bg);color:var(--text)}
 * {box-sizing:border-box;scrollbar-width:thin;scrollbar-color:var(--track) transparent} [hidden] {display:none!important}
@@ -59,8 +59,9 @@ main {display:flex;flex-direction:column;min-height:0;min-width:0} #scroll {flex
 pre {background:var(--field);border-radius:8px;padding:12px;height:300px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font:12.5px/1.5 ui-monospace,monospace;color:var(--muted)}
 #toast {position:fixed;left:50%;bottom:24px;transform:translateX(-50%);max-width:min(620px,90vw);background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 16px;box-shadow:0 12px 32px #000a;white-space:pre-wrap} #toast.bad {color:var(--red)}
 @media (max-width:760px) {body {display:block;height:auto} #names {max-height:45vh} #scroll {padding:20px 16px} header {flex-wrap:wrap}}
-</style></head><body>
+</style></head><body data-files="preview/" data-hosted="">
 <header><svg data-icon="puzzle"></svg><b data-t="top.plugins"></b><button id="server-button" title="The game server, and the address players open"></button><span id="state" class="chip"></span><a id="open" target="_blank" rel="noopener" hidden>Open the game</a><span class="space"></span>
+<button id="copy" class="main" hidden>Copy the players’ link</button>
 <button id="restart" class="chip" style="--tone:var(--accent)" hidden></button><button id="stop" hidden>Stop</button><button id="start" class="main"></button>
 <div class="menu"><button id="gear" class="quiet" aria-expanded="false" aria-controls="menu"><svg data-icon="gear"></svg></button><div id="menu" hidden>
 <button id="to-server"><svg data-icon="globe"></svg>Game server and address</button><button id="to-activity"><svg data-icon="log"></svg>Build and log</button><hr>
@@ -72,13 +73,17 @@ pre {background:var(--field);border-radius:8px;padding:12px;height:300px;overflo
 <div id="live"><p id="failure" class="error" role="alert" hidden></p><div id="stage"><i class="spinner"></i><div id="box"></div><div id="divider" hidden><span><svg data-icon="across"></svg></span></div><div id="info"></div></div><p id="line" hidden></p><div id="controls"></div></div></div>
 <div id="scroll"><section id="plugins"></section>
 <section id="server" hidden><h1>Game server and address</h1><p>Where the game connects, and the address players open.</p><p class="error" id="error" role="alert"></p>
+<div id="distributed" hidden><div class="card fields"><label>Game server<small>A public server by name or IP address, such as ro.example.com, with :port when its login server is not on 6900.
+Or a Cloudflare Tunnel, such as wss://play.example.com, which keeps the address of your server private. Its paths /login, /character and /map lead to the three servers.</small><input data-path="game.host" placeholder="ro.example.com"></label>
+<p class="note">Your choices are saved in this browser only. The players’ link contains them: after a change, give out the new link. To edit an old link, put everything after its ? behind the address of this page.</p></div></div>
+<div id="installed">
 <div class="card fields"><label>Game server address<small>A name or IP address, such as ro.example.com</small><input data-path="game.host"></label>
 <div class="ports"><label>Login port<input type="number" min="1" max="65535" data-path="game.login"></label><label>Character port<input type="number" min="1" max="65535" data-path="game.character"></label><label>Map port<input type="number" min="1" max="65535" data-path="game.map"></label></div></div><br>
 <div class="card fields"><label>Game data folder<small>A game client folder on this computer, with DATA.INI. Players without the game then download the files they need from it and keep them in their browser. Leave empty to require their own game folder.</small><input data-path="data.folder"></label></div><br>
 <div class="card fields"><label>Address players open<small>Such as play.example.com. Leave empty to play on this computer only.</small><input data-path="page.address"></label>
 <label>Port the page is served on<input type="number" min="1" max="65535" data-path="page.port"></label>
 <div id="public"><label>HTTPS certificate<select data-path="page.kind"><option value="files">Use my certificate files</option><option value="proxy">Another web server provides HTTPS</option><option value="none">Make one that browsers warn about</option></select></label>
-<div id="files"><label>Certificate file (PEM)<input data-path="page.certificate"></label><label>Key file (PEM)<input data-path="page.key"></label></div></div></div>
+<div id="files"><label>Certificate file (PEM)<input data-path="page.certificate"></label><label>Key file (PEM)<input data-path="page.key"></label></div></div></div></div>
 <p><button id="save" class="main">Save</button></p></section>
 <section id="activity" hidden><h1>Build and log</h1><p></p><div id="builder"><p class="note">Rebuild after adding or updating a plugin. This takes several minutes and needs Docker. Afterwards, players reload the page.</p><button id="build">Rebuild the game</button> <span id="built" class="note"></span><pre id="buildlog"></pre></div><h2>Web game</h2><pre id="gamelog"></pre></section></div></main>
 <div id="toast" role="status" hidden></div>
@@ -97,10 +102,16 @@ function paint(svg,name) {
 }
 const icon=name => paint(document.createElementNS('http://www.w3.org/2000/svg','svg'),name);
 
+// On a static site, hosted.js takes the place of the dashboard's server.
+const files=new URL(document.body.dataset.files,document.baseURI).href, hosted=document.body.dataset.hosted ? await import(new URL('hosted.js',document.baseURI).href) : null;
+if (hosted) for (const id of ['installed','to-activity']) $(id).remove(); else $('distributed').remove();
+if (hosted) { $('distributed').hidden=false; for (const id of ['start','state']) $(id).hidden=true; }
+
 // data: what this build has. config: what is saved. drafts: values still being typed or dragged, by plugin and setting.
 let data, config, selected='', page='plugins', show='all', wasBuilding=false, language=localStorage.getItem('language') ?? '';
 const drafts=new Map(), expanded=new Set();
 const post=async (path,body={}) => {
+    if (hosted) return hosted.post(path,body);
     const reply=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
     const answer=await reply.json();
     if (!reply.ok) throw new Error(answer.error ?? 'The dashboard refused this.');
@@ -376,7 +387,7 @@ function game(lacking) {
 function drop(games,slot) { const old=games[slot]; if (old) { clearTimeout(old.late); old.frame.remove(); delete games[slot]; } }
 function startGame(slot,wanted) {
     drop(next,slot);
-    const frame=make('iframe',{className:'next',title:t(wanted.preview.RO_PREVIEW_WITHOUT ? 'preview.without' : 'preview.with'),src:'/preview/'});
+    const frame=make('iframe',{className:'next',title:t(wanted.preview.RO_PREVIEW_WITHOUT ? 'preview.without' : 'preview.with'),src:'preview/'});
     next[slot]={...wanted,frame,rows:[],late:setTimeout(() => fail(slot,t('preview.scene_timeout')),120000)};
     $('box').append(frame);
 }
@@ -448,7 +459,7 @@ async function begin() {
         $('folder').hidden=false;
         if (asking) return;
         asking=true;
-        const {chooseFolder}=await import('/preview/choose.js');
+        const {chooseFolder}=await import(files+'choose.js');
         folder=await chooseFolder($('folder'),text => { $('ask').textContent=text; });
         asking=false;
     }
@@ -570,7 +581,7 @@ addEventListener('resize',() => { draw(); clearTimeout(resized); resized=setTime
 function still(name) {
     const root=make('div',{className:'media'});
     if (media(name)) (async () => {
-        if (!pictures.size) for (const [key,items] of Object.entries(await (await fetch('/preview/media.json')).json())) pictures.set(key,items);
+        if (!pictures.size) for (const [key,items] of Object.entries(await (await fetch(files+'media.json')).json())) pictures.set(key,items);
         const [item]=pictures.get(name);
         if (item.type==='benchmark') {
             root.replaceChildren(make('div',{className:'tools'},make('b',{textContent:t('preview.title')})),...['hardware','conditions'].flatMap(key => [make('b',{textContent:t(`preview.${key}`)}),make('p',{textContent:item[key]})]),
@@ -613,7 +624,7 @@ function server() {
     $('error').textContent=''; visible();
 }
 const written=path => document.querySelector(`[data-path="${path}"]`).value;
-const visible=() => { $('public').hidden=!written('page.address'); $('files').hidden=written('page.kind')!=='files'; };
+const visible=() => { if (hosted) return; $('public').hidden=!written('page.address'); $('files').hidden=written('page.kind')!=='files'; };
 function log(id,lines) {
     const box=$(id), text=lines.join('\n');
     if (box.textContent===text) return;
@@ -624,6 +635,12 @@ function log(id,lines) {
 let polling;
 async function jobs() {
     clearTimeout(polling);
+    if (hosted) {
+        const {host}=config.game;
+        $('server-button').textContent=host || 'Choose your game server';
+        $('copy').hidden=false; $('open').hidden=!host; $('open').href=hosted.link(config);
+        return;
+    }
     const state=(text,tone) => { $('state').textContent=text; $('state').style.setProperty('--tone',`var(--${tone})`); };
     try {
         const {game,build,pending}=await (await fetch('/api/jobs')).json(), ready=game.running && game.log.some(line => line.startsWith('https://'));
@@ -646,7 +663,7 @@ async function jobs() {
     clearTimeout(polling); polling=setTimeout(jobs,1500);
 }
 async function load() {
-    data=await (await fetch('/api/state')).json();
+    data=hosted ? await hosted.state(files) : await (await fetch('/api/state')).json();
     config=data.config;
     $('builder').hidden=!data.source;
     if (!(selected in data.plugins)) selected='';
@@ -665,7 +682,13 @@ const closeMenu=() => { $('menu').hidden=true; $('gear').ariaExpanded=false; };
 $('gear').onclick=() => { $('menu').hidden=!$('menu').hidden; $('gear').ariaExpanded=!$('menu').hidden; };
 document.addEventListener('click',event => { if (!event.target.closest('.menu') || event.target.closest('#menu button')) closeMenu(); });
 $('server-button').onclick=$('to-server').onclick=() => open('server');
-$('to-activity').onclick=() => open('activity');
+if (!hosted) $('to-activity').onclick=() => open('activity');
+$('copy').onclick=async () => {
+    await queue;
+    if (!config.game.host) { open('server'); return toast('Choose your game server first.',true); }
+    const link=hosted.link(config);
+    try { await navigator.clipboard.writeText(link); toast(`Copied. Players open this link:\n${link}`); } catch { prompt('Players open this link:',link); }
+};
 $('export').onclick=() => {
     const link=make('a',{download:'plugins.json',href:URL.createObjectURL(new Blob([JSON.stringify({plugins:config.plugins,settings:config.settings},null,2)+'\n'],{type:'application/json'}))});
     link.click(); setTimeout(() => URL.revokeObjectURL(link.href),60000);

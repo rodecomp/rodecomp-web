@@ -1,0 +1,73 @@
+name: Publish the web game
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md', 'review/**', 'relay/**']
+  workflow_dispatch:
+    inputs:
+      latest:
+        description: Use the newest plugins and their game version instead of upstream.lock
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11.6'
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24.21.0'
+      - name: Install host tools
+        run: |
+          python -m pip install -r adapters/parser-requirements.txt playwright==1.63.0 fonttools==4.67.0 Pillow==13.0.0 websockets==13.1 cryptography==50.0.2
+          python -m playwright install --with-deps chromium
+          sudo apt-get update && sudo apt-get install -y ffmpeg fonts-nanum
+      - name: Fetch the game and plugins
+        run: python scripts/checkout.py ${{ inputs.latest && '--latest' || '' }}
+      # Only what changed is compiled again.
+      - uses: actions/cache@v6
+        with:
+          path: build/modes
+          key: modes-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: modes-
+      - name: Build the game with its plugins
+        run: |
+          python scripts/fixtures.py
+          python scripts/viewer.py
+          python scripts/link_modes.py
+      - name: Check that the game starts
+        run: python tests/client/check.py
+      - name: Write the site
+        run: |
+          python scripts/site.py --relay "$RELAY" --font /usr/share/fonts/truetype/nanum/NanumGothic.ttf
+          python tests/client/site.py
+        env:
+          RELAY: ${{ vars.RELAY }}
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: build/site
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - id: publish
+        uses: actions/deploy-pages@v5

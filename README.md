@@ -91,6 +91,38 @@ Text needs a TrueType font with Korean characters, which every player downloads.
 
 The client answers the launcher's checks as the desktop plugins do: it accepts modified files, needs no patcher and has no GameGuard. The server has to do its own cheat checks. Web services, such as guild emblem upload and saved vending shops, are not available: every request fails to connect.
 
+## Web game on GitHub Pages
+
+`.github/workflows/pages.yml` builds the game with its plugins and publishes it with a dashboard, on every push to `main` and with **Run workflow** under Actions. There, **latest** takes the newest plugins and the game version they were made for instead of the ones in `upstream.lock`. The repository variable `RELAY` holds the relay's address.
+
+- **Server owners** open `dashboard/` on the site, enter their server, choose plugins and settings, and copy the players' link. The link contains all choices; nothing is stored on a server. To edit a link, put everything after its `?` behind the dashboard's address.
+- **Players** open that link and select their own game folder. The site has no game data.
+
+The server is either a public one by name, such as `ro.example.com`, which the relay below reaches, or a Cloudflare Tunnel, such as `wss://play.example.com`, which needs no relay and hides the server's address. The tunnel needs one public hostname with three paths: `^/login$`, `^/character$` and `^/map$`, each with the service `tcp://<address>:<port>` of that server. It passes everything on, so change the default password that rAthena's servers use between themselves first, and do not put Cloudflare Access in front of it.
+
+`python scripts/site.py --relay <address>` writes the same site to `build/site`, and `python tests/client/site.py` checks it.
+
+## Relay on Cloudflare
+
+`relay/` is a Cloudflare Worker with one Durable Object that carries a browser's connections to any public Ragnarok server with packet version 20260219, so that the server's owner has nothing to install.
+
+It passes only what looks like the game: a login packet and a login server's answer first, then the character and map servers that the server before them named, through a signed pass for that visitor. It refuses private addresses, ports below 1024, pages that are not in `ORIGINS` and servers in `BLOCKED`. Cloudflare counts the limits in `relay/wrangler.jsonc` per location, so they are approximate. Two cooperating programs that imitate the game could still send other data through it.
+
+It is made for Cloudflare's free plan. One object holds the connections of all players, because the daily allowance of 13,000 GB-s covers one object all day (about 11,000) but not one per player. The object stays near the place of its first connection, so players far from there have more delay. When a daily limit is used up, connections can fail until midnight UTC. Deploying a new version disconnects everyone. A player whose browser takes no data for 10 seconds is disconnected, so that the waiting data cannot fill the memory that all players share.
+
+To use it, set `relay` in `server.json`, for example `"relay": {"address": "wss://rodecomp-relay.example.workers.dev", "server": "ro.example.com"}`, and restart the web game. Players then connect through the relay, and the `game` section is not used. A player can choose another server in the page's address: `?server=ro.example.com`, with `:port` when its login server is not on port 6900. `ORIGINS` in `relay/wrangler.jsonc` must name the page.
+
+```sh
+cd relay
+npm install
+npm test
+npx wrangler secret put SECRET
+npm run deploy
+```
+
+The test runs the Worker in Cloudflare's local runtime, and needs rAthena on this machine with the account `tester2`. Set `SECRET` to a long random text. rAthena sees Cloudflare's addresses instead of the players', so the changes to `login_conf.txt` and `packet_conf.txt` described above matter here too.
+ To play through a local relay, start `npx wrangler dev --port 8787 --var SECRET:test ORIGINS:https://127.0.0.1:8444 ALLOW_PRIVATE:yes` there and run `tests/client/login.py` with `--relay ws://127.0.0.1:8787`.
+
 ## Client tests
 
 ```sh

@@ -1,4 +1,8 @@
-"""Materialize missing independent pins without changing existing worktrees."""
+"""Materialize missing independent pins without changing existing worktrees.
+
+--latest first moves upstream.lock to the newest plugins and the game they were made for. It needs an empty upstream/.
+"""
+import argparse
 import json
 from pathlib import Path
 import subprocess
@@ -36,9 +40,22 @@ def checkout(upstream, name, pin):
 
 
 if __name__ == '__main__':
-    pins = json.loads((ROOT / 'upstream.lock').read_text(encoding='utf-8'))
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument('--latest', action='store_true')
+    options = parser.parse_args()
+    lock = ROOT / 'upstream.lock'
+    pins = json.loads(lock.read_text(encoding='utf-8'))
     upstream = ROOT / 'upstream'
     upstream.mkdir(exist_ok=True)
+    if options.latest:
+        if any(upstream.iterdir()):
+            parser.error('--latest needs an empty upstream folder')
+        newest = subprocess.check_output(['git', 'ls-remote', pins['plugins']['url'], 'HEAD'], text=True).split()[0]
+        pins['plugins']['sha'] = newest
+        checkout(upstream, 'rodecomp-plugins', pins['plugins'])
+        link = subprocess.check_output(['git', '-C', upstream / 'rodecomp-plugins', 'ls-tree', 'HEAD', 'rodecomp'], text=True).split()[2]
+        pins['game']['sha'] = pins['plugins']['game_gitlink'] = link
+        lock.write_text(json.dumps(pins, indent=2) + '\n', encoding='utf-8', newline='\n')
     checkout(upstream, 'rodecomp', pins['game'])
     checkout(upstream, 'rodecomp-plugins', pins['plugins'])
     # The preview scenes and the look of the desktop manager have a pin of their own.

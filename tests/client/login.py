@@ -5,9 +5,11 @@
 Needs scripts/link_modes.py. Screenshots go to build/login/. Without an account it types
 placeholder text and does not log in. With --select the page reads the folder itself.
 --address tests a running installed copy instead of starting a server.
+--relay tests a running relay (see the folder relay), which must allow the page https://127.0.0.1:8444.
 """
 import asyncio
 from contextlib import nullcontext
+from copy import deepcopy
 from pathlib import Path
 import statistics
 import sys
@@ -16,7 +18,7 @@ from playwright.async_api import async_playwright
 
 ROOT=Path(__file__).resolve().parents[2]
 sys.path.insert(0,str(ROOT/'local'))
-from serve import Gateway, arguments, serve
+from serve import DEFAULT, Gateway, arguments, serve
 
 
 def track_connections():
@@ -259,18 +261,26 @@ async def main():
     parser.add_argument('--query',default='',help='page options, such as ?ActorLookup=0 to turn a plugin off')
     parser.add_argument('--select',action='store_true',help='select the folder in the page instead of serving its files')
     parser.add_argument('--address',help='page of a running installed copy; implies --select')
+    parser.add_argument('--relay',help='connect through this relay, such as ws://127.0.0.1:8787, to rAthena on this machine')
     options=parser.parse_args()
     if not options.content: parser.error('--content is needed')
     if options.address:
         if options.disconnect: parser.error('--disconnect needs the server started here')
         options.select=True
+    config,port=None,0
+    if options.relay:
+        if options.address or options.disconnect: parser.error('--relay does not work with --address or --disconnect')
+        config,port=deepcopy(DEFAULT),8444
+        config['relay']={'address':options.relay,'server':'127.0.0.1'}
+        # The page's own gateway must not be able to help.
+        config['game'].update(login=1,character=2,map=3)
     if options.gpu and options.browser!='chromium': parser.error('--gpu is for Chromium')
     if options.exit and not options.enter: parser.error('--exit needs --enter')
     if options.disconnect and not options.enter: parser.error('--disconnect needs --enter')
     cut=track_connections() if options.disconnect else None
     if (options.play or options.models or options.crowd) and not options.enter: parser.error('--play, --models and --crowd need --enter')
     if bool(options.account)!=bool(options.password): parser.error('--account and --password go together')
-    async with nullcontext((options.address,'')) if options.address else serve(None if options.select else options.content,options.font) as (address,pin):
+    async with nullcontext((options.address,'')) if options.address else serve(None if options.select else options.content,options.font,port,config) as (address,pin):
         # Playwright needs a loop with subprocess support, unlike the server's.
         state=await asyncio.to_thread(asyncio.run,drive(address,pin,options.seconds,options.account,options.password,options.enter,options.play,options.gpu,cut,options.exit,options.character,options.cycles,options.browser,options.models,options.content if options.select else None,options.crowd,options.query))
     assert not state['error'] and state['frames']>120

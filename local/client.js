@@ -19,10 +19,12 @@ graphics.deleteTexture=function(texture) { if (texture) --textures; deleteTextur
 // folder: the files the player selected, or null. stream: read the server's files, and keep them for
 // the next visit. With neither, the files come from a test's content server.
 // ports: the phase behind each port the game server names, such as {6121:'character',5121:'map'}.
+// relay: {address,server} when a relay or a tunnel carries the connections instead of this page's server, or null.
+// A tunnel is a server such as wss://play.example.com, and needs no relay. font: the address of the font.
 // plugins: the plugins that are on, each with all its settings, such as {ActorLookup:{Verify:false}}.
 // preview: the scene of a preview, as the RO_PREVIEW_ values that platform/plugins/preview/scene.cpp reads.
 // No server is contacted.
-async function start({canvas,content,folder,stream:streamed,windowState,plugins,ports,preview}) {
+async function start({canvas,content,folder,stream:streamed,windowState,plugins,ports,relay,font,preview}) {
     scene=preview;
     enter('capabilities');
     const probe=new OffscreenCanvas(1,1).getContext('webgl2');
@@ -31,9 +33,11 @@ async function start({canvas,content,folder,stream:streamed,windowState,plugins,
     enter('mount');
     const [{contentFs,fetchSync,openServer},{Stream},{createText},{createSound,encodeScreenshot},{windowSettings}]=
         await Promise.all(['files','stream','text','media','window-settings'].map(name => import(`./${name}.js`)));
+    const ways=relay && await import('./relay.js');
+    const relayed=relay ? relay.server.startsWith('wss://') ? ways.openTunnel(relay.server) : ways.openRelay(relay) : null;
     // A scene plays a recording, and its login screen has no server to reach.
     const connection=scene ? {state:'closed',generation:0,pending:0,connect() { this.state='failed'; return ++this.generation; },
-        close() { this.state='closed'; },read() { return this.state; },write() { return this.state; }} : new Stream();
+        close() { this.state='closed'; },read() { return this.state; },write() { return this.state; }} : new Stream(relayed ?? undefined);
     const list=name => JSON.parse(new TextDecoder().decode(fetchSync(name)));
     const remote=streamed ? await (await import('./remote.js')).openRemote(state => post('download',state),!scene) : null;
     const files=folder || remote ? await (await import('./folder.js')).openFolder(folder ?? remote.files,list('replaced.json')) : openServer(content);
@@ -59,7 +63,7 @@ async function start({canvas,content,folder,stream:streamed,windowState,plugins,
         let at=4+length;
         for (const [id,size] of JSON.parse(new TextDecoder().decode(bytes.subarray(4,at)))) files[id]=bytes.subarray(at,at+=size);
     }));
-    const fonts=await createText([fetchSync('/font')]);
+    const fonts=await createText([fetchSync(font)]);
     const decoders=new Map([[949,'euc-kr'],[129,'euc-kr'],[65001,'utf-8'],[0,'windows-1252'],[874,'windows-874'],[932,'shift_jis'],[936,'gbk'],[950,'big5'],
         ...Array.from({length:9},(_,i) => [1250+i,`windows-${1250+i}`])]
         .map(([page,name]) => [page,new TextDecoder(name)]));
@@ -101,6 +105,11 @@ async function start({canvas,content,folder,stream:streamed,windowState,plugins,
         // The server knows the real addresses. The page only says which phase comes next.
         takeGameRoute(address,port,override) {
             if (scene) return '';
+            if (relayed) {
+                const route=relayed.route(address,port,override);
+                if (!route) post('log',{text:`The relay gave no pass for ${address}:${port}`});
+                return route;
+            }
             // The account server's port field is unset; its built-in address text names port 6900.
             const wanted=Number(override.split(':')[1]) || port;
             const phase=wanted===6900 ? 'login' : ports[wanted];

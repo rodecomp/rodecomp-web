@@ -5,6 +5,7 @@ names the version new players get and the one before it. The source checkout has
 files are served where they are built.
 """
 import hashlib
+from html import escape
 import json
 from pathlib import Path
 import re
@@ -23,6 +24,7 @@ PAGES={'/shell.js':('local/shell.js','text/javascript'),
        '/landing.js':('local/landing.js','text/javascript'),
        '/fluid.js':('local/fluid.js','text/javascript'),
        '/remote.js':('local/remote.js','text/javascript'),
+       '/relay.js':('local/relay.js','text/javascript'),
        '/saved.js':('local/saved.js','text/javascript'),
        '/startup.json':('local/startup.json','application/json'),
        '/replaced.json':('local/replaced.json','application/json'),
@@ -59,6 +61,23 @@ def turned_on(found,chosen):
     """{plugin: whether it is on}. found is manifests.json. A plugin without a choice is on when it is recommended."""
     recommended=found.get('recommended',[]) # Versions from before the list have none.
     return {name:chosen.get(name,name in recommended) for name in found['plugins']}
+
+
+def choices(found,chosen,settings):
+    """What the game's page gets: {plugin: {on, settings}}, with every setting. settings holds the changed ones."""
+    on=turned_on(found,chosen)
+    return {name:{'on':on[name],'settings':{key:settings.get(name,{}).get(key,declared['default']) for key,declared in manifest.get('settings',{}).items()}}
+            for name,manifest in found['plugins'].items()}
+
+
+def fill(text,values):
+    """The page with its {{names}} replaced."""
+    for name,value in values.items(): text=text.replace('{{'+name+'}}',escape(value))
+    return text
+
+
+# A preview inside the dashboard. The dashboard's page sends it the rest.
+PREVIEW=dict(art='',icon='data:,',preview='yes',content='',choose='',stream='',relay='',ports='{}',plugins='{}')
 
 
 def identify(contents):

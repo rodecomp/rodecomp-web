@@ -17,7 +17,6 @@ from copy import deepcopy
 from datetime import datetime, timedelta, timezone
 import gzip
 import hashlib
-from html import escape
 import ipaddress
 import json
 import os
@@ -47,9 +46,12 @@ CONFIG=ROOT/'server.json'
 # page.address is empty for a page on this machine only. page.proxy means that a web server in front
 # provides HTTPS. Without a proxy or certificate files, a certificate is made at every start.
 # plugins says which are on, settings holds their changed settings: {"Zoom":{"Factor":2}}.
+# relay.address is a relay from the folder relay, such as wss://relay.example.com. Players then connect through it to
+# relay.server, or to the server in the page's address (?server=ro.example.com), and game is not used. A relay.server such as
+# wss://play.example.com is a Cloudflare Tunnel and needs no relay.address.
 DEFAULT={'game':{'host':HOST,'login':6900,'character':6121,'map':5121},
          'page':{'address':'','listen':HOST,'port':8443,'proxy':False,'certificate':'','key':''},
-         'data':{'folder':''},'plugins':{},'settings':{},'font':'','art':''}
+         'relay':{'address':'','server':''},'data':{'folder':''},'plugins':{},'settings':{},'font':'','art':''}
 # The pictures the landing page can use from the folder in art. Each one is optional.
 # scene.html is an animated background; its layers are the WebP files in the folder scene, and its 3D model the .bin file there.
 ART={'background.webp':'image/webp','phone.webp':'image/webp','logo.webp':'image/webp','crest.webp':'image/webp','icon.png':'image/png','scene.html':'text/html; charset=utf-8'}
@@ -217,17 +219,12 @@ async def serve(folder,font,port=0,config=None):
     def index():
         if pages.version in ready: return ready[pages.version]
         found=json.loads(pages.text(release.PLUGINS))
-        on=release.turned_on(found,config['plugins'])
-        def plugin(name,manifest):
-            changed=config['settings'].get(name,{})
-            return {'on':on[name],
-                    'settings':{key:changed.get(key,setting['default']) for key,setting in manifest.get('settings',{}).items()}}
-        values={'base':pages.base(),'art':' '.join(name.partition('.')[0] for name in pages.art),
+        values={'base':pages.base(),'font':'/font','art':' '.join(name.partition('.')[0] for name in pages.art),
                 'icon':'/art/icon.png' if 'icon.png' in pages.art else 'data:,','preview':'','content':f'http://{HOST}:{files.server_port}' if files else '','choose':'' if files else 'yes','stream':'yes' if data else '',
                 'ports':json.dumps({str(game[phase]):phase for phase in ('character','map')}),
-                'plugins':json.dumps({name:plugin(name,manifest) for name,manifest in found['plugins'].items()})}
-        text=pages.text(release.INDEX)
-        for name,value in values.items(): text=text.replace('{{'+name+'}}',escape(value))
+                'relay':json.dumps(config['relay']) if any(config['relay'].values()) else '',
+                'plugins':json.dumps(release.choices(found,config['plugins'],config['settings']))}
+        text=release.fill(pages.text(release.INDEX),values)
         if pages.version:
             ready.clear()
             ready[pages.version]=text.encode()

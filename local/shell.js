@@ -168,6 +168,22 @@ for (const [name,value] of new URLSearchParams(location.search)) {
     const now=chosen.settings[key];
     chosen.settings[key]=Array.isArray(now) ? (value ? value.split(',') : []) : typeof now==='string' ? value : Number(value);
 }
+// With a relay, the page's address may name the game server: ?server=ro.example.com or ?server=1.2.3.4:6900.
+// ?server=wss://play.example.com is a tunnel, which needs no relay.
+const relay=document.body.dataset.relay ? JSON.parse(document.body.dataset.relay) : null;
+if (relay) {
+    relay.server=(new URLSearchParams(location.search).get('server') ?? relay.server).trim();
+    const tunnel=relay.server.startsWith('wss://');
+    if (!/^(wss:\/\/)?[a-z\d.-]+(:\d+)?$/i.test(relay.server) || !tunnel && !relay.address) {
+        end('No game server',relay.dashboard ? 'Open the link that your server gives its players. Do you run a server? ' :
+            'Add the address of your server to the address of this page, for example ?server=ro.example.com');
+        if (relay.dashboard) document.querySelector('#message').append(Object.assign(document.createElement('a'),{href:relay.dashboard,textContent:'Make its link here.'}));
+        await new Promise(() => {});
+    }
+    // A link can name any server, and it gets the player's password.
+    const named=document.querySelector('#server');
+    named.textContent=`Game server: ${relay.server.replace('wss://','')}`; named.hidden=false;
+}
 // In the dashboard's preview, the dashboard's page around this one sends the folder and the plugins.
 const preview=document.body.dataset.preview ? await new Promise(resolve => {
     addEventListener('message',({source,origin,data}) => { if (source!==parent || origin!==location.origin) return; if (data.input) worker.postMessage(data.input); else resolve(data); });
@@ -197,7 +213,7 @@ if (!preview) { fit(); addEventListener('resize',fit); }
 const offscreen=canvas.transferControlToOffscreen();
 show('Starting the game…');
 worker.postMessage({kind:'start',canvas:offscreen,content:document.body.dataset.content,folder,stream,
-    ports:JSON.parse(document.body.dataset.ports),
+    ports:JSON.parse(document.body.dataset.ports),relay,font:new URL(document.body.dataset.font,document.baseURI).href,
     plugins:preview ? preview.plugins : Object.fromEntries(Object.entries(plugins).filter(([,{on}]) => on).map(([name,{settings}]) => [name,settings])),
     preview:preview?.scene,
     windowState:preview ? null : localStorage.getItem(storageKey)},[offscreen]);

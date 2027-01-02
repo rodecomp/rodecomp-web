@@ -280,9 +280,7 @@ def preview(name):
     """A file of the web game for the preview inside the page, with its type, or None."""
     files=release.files(ROOT)
     if name=='':
-        text=files[release.INDEX].read_text(encoding='utf-8')
-        for key,value in dict(base='/preview/',art='',icon='data:,',preview='yes',content='',choose='',stream='',ports='{}',plugins='{}').items(): text=text.replace('{{'+key+'}}',value)
-        return text.encode(),'text/html; charset=utf-8'
+        return release.fill(files[release.INDEX].read_text(encoding='utf-8'),dict(release.PREVIEW,base='/preview/',font='/font')).encode(),'text/html; charset=utf-8'
     if name=='font':
         from local import serve # Only the game's server needs its packages.
         path=load().get('font') or serve.korean_font()
