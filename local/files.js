@@ -11,6 +11,20 @@ export function fetchSync(url) {
     return new Uint8Array(request.response);
 }
 
+// The font without the tables that only font editors use (TSI0 and so on). Browsers refuse a font in which one is
+// empty, as in NanumGothic. Takes their entries out of the font's list of tables, in place.
+export function playableFont(bytes) {
+    const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength), count=view.getUint16(4);
+    let kept=0;
+    for (let i=0;i<count;i++) {
+        const at=12+i*16;
+        if (String.fromCharCode(...bytes.subarray(at,at+3))==='TSI') continue;
+        bytes.copyWithin(12+kept++*16,at,at+16);
+    }
+    view.setUint16(4,kept);
+    return bytes;
+}
+
 // Reads files from the loopback content server.
 export function openServer(base) {
     return {index:JSON.parse(new TextDecoder().decode(fetchSync(base+'/index'))),

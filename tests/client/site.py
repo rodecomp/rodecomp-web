@@ -65,6 +65,12 @@ async def drive(address,content):
         await game.locator('#folder').wait_for()
         assert await game.inner_text('#server')=='Game server: play.example.com'
         assert not await game.locator('#start').is_visible()
+        # The same way as the game's worker: browsers refuse some fonts.
+        await game.evaluate('''async () => {
+            const {playableFont}=await import(new URL('files.js',document.querySelector('script[type=module]').src));
+            const answer=await fetch(document.body.dataset.font);
+            await new FontFace('test',playableFont(new Uint8Array(await answer.arrayBuffer()))).load();
+        }''')
         await game.goto(address)
         await game.locator('#message a').wait_for()
         assert await game.evaluate("document.querySelector('#message a').href")==address+'dashboard/'

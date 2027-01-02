@@ -3,6 +3,9 @@
   "name": "rodecomp-relay",
   "main": "src/index.js",
   "compatibility_date": "2026-12-17",
+  // For a relay of your own, use a domain of your Cloudflare account, or remove this line to get a workers.dev address.
+  "routes": [{ "pattern": "relay.rodecomp.online", "custom_domain": true }],
+  "workers_dev": false,
   "durable_objects": { "bindings": [{ "name": "RELAY", "class_name": "Relay" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Relay"] }],
   // Counted per Cloudflare location, so these limits are approximate.

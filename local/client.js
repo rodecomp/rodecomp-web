@@ -31,7 +31,7 @@ async function start({canvas,content,folder,stream:streamed,windowState,plugins,
     if (!probe) throw new Error('WebGL 2 is not available in this browser');
     probe.getExtension('WEBGL_lose_context')?.loseContext();
     enter('mount');
-    const [{contentFs,fetchSync,openServer},{Stream},{createText},{createSound,encodeScreenshot},{windowSettings}]=
+    const [{contentFs,fetchSync,openServer,playableFont},{Stream},{createText},{createSound,encodeScreenshot},{windowSettings}]=
         await Promise.all(['files','stream','text','media','window-settings'].map(name => import(`./${name}.js`)));
     const ways=relay && await import('./relay.js');
     const relayed=relay ? relay.server.startsWith('wss://') ? ways.openTunnel(relay.server) : ways.openRelay(relay) : null;
@@ -63,7 +63,7 @@ async function start({canvas,content,folder,stream:streamed,windowState,plugins,
         let at=4+length;
         for (const [id,size] of JSON.parse(new TextDecoder().decode(bytes.subarray(4,at)))) files[id]=bytes.subarray(at,at+=size);
     }));
-    const fonts=await createText([fetchSync(font)]);
+    const fonts=await createText([playableFont(fetchSync(font))]);
     const decoders=new Map([[949,'euc-kr'],[129,'euc-kr'],[65001,'utf-8'],[0,'windows-1252'],[874,'windows-874'],[932,'shift_jis'],[936,'gbk'],[950,'big5'],
         ...Array.from({length:9},(_,i) => [1250+i,`windows-${1250+i}`])]
         .map(([page,name]) => [page,new TextDecoder(name)]));
